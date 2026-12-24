@@ -3,13 +3,14 @@ import { audience } from '../world/bloodCourt.js';
 import { easeFraming, titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
 import { liftOf, dropDepth, SHAFT_DEPTH, FALL_TIME, LAND_TIME, flipTime } from '../world/air.js';
+import { braid } from './spiritRope.js';
 import { chasmOutline } from './chasms.js';
 import { inChasm } from '../world/chasms.js';
 // Draws the current player with paint(), lifted to its height.
 import { pocketAt } from '../core/constants.js';
 import { wreck } from '../world/tide.js';
 import { input, player, state, curSlot, localSlot } from '../core/state.js';
-import { keep } from './gradients.js';
+import { keep, light } from './gradients.js';
 import { ctx, W, H, setZoom, zoom } from './canvas.js';
 import { layerOf } from '../world/layers.js';
 import { frontSettings, ZOOM, withinZoom } from '../save/settings.js';
@@ -119,11 +120,30 @@ function shaftBody(paint) {
   const { x, y } = player;
   const depth = dropDepth(player.fallT || 0) / SHAFT_DEPTH;
   const cover = sin(PI * depth);
+  if (player.ropeRide) {
+    const t = state.time;
+    const foot = y - liftOf(player);
+    const sway = sin(depth * PI) * sin(t * 3) * 6;
+    ctx.save();
+    if (curSlot === localSlot) braid(ctx, x, foot - depth * SHAFT_DEPTH, t, sway);
+    else ctx.globalAlpha *= 1 - cover * 0.34;
+    ctx.translate(sway, foot - y);
+    light(ctx, x + 18, y - 19, 79, '#46f9d757');
+    paint();
+    for (let i = 0; i < 12; i++) {
+      const f = (i / 12 + t * 0.93) % 1;
+      ctx.fillStyle = i % 3 ? '#aafff0' : '#ffe68c';
+      ctx.globalAlpha = cover * (1 - f);
+      ctx.fillRect(x + 16 + sin(i * 112 + t) * f * 29, y - 25 - f * 68, 2, 3 + f * 3);
+    }
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(x, y - liftOf(player) - 16);
   if (curSlot === localSlot) {
     ctx.save();
-    ctx.globalAlpha *= cover;
+    ctx.globalAlpha *= cover * 0.67;
     const width = 90 + (1 - cover) * W;
     ctx.scale(width, width * 0.84);
     ctx.fillStyle = keep('shaft walls', () => {

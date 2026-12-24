@@ -11,6 +11,7 @@ try {
   const result = await page.evaluate(async () => {
     const D = window.__riftboundDebug;
     const { chasms, nearChasm, inChasm, onRopeBridge, chasmRoute } = await import('/src/world/chasms.js');
+    const { onShelf } = await import('/src/world/crossings.js');
     const { tryMove, collides } = await import('/src/world/collision.js');
     const { regions } = await import('/src/world/regions.js');
     const { nearPath, rockFace } = await import('/src/world/scarps.js');
@@ -44,8 +45,10 @@ try {
         const center = (a + v) / 2;
         check(nearChasm(u, center, 2), at('gap in no-spawn mask'));
         if (!b || Math.abs(u - x) > b.wide) {
-          check(inChasm(u, center, 0) && collides(u, center, r), at('open floor'));
-          check(inChasm(u, a - r * 0.6, r) && inChasm(u, v + r * 0.6, r), at('missing edge'));
+          check(inChasm(u, center, 0) !== onShelf(c, u, center), at('open floor'));
+          check(!!collides(u, center, r) !== onShelf(c, u, center, r), at('blocked shelf or open pit'));
+          for (const edge of [a - r * 0.6, v + r * 0.6])
+            check(inChasm(u, edge, r) !== onShelf(c, u, edge, r), at('missing edge'));
         }
         for (const z of [a, center, v]) {
           check(!nearPath(u, z, 65) && !rockFace(u, z, 55), at('touching scarp'));
@@ -61,7 +64,8 @@ try {
       // rather than alternating forever between the direct bearing and the last avoidance step.
       const actor = { x: x + c.rx * 0.21, y: y - c.ry - 66, r: 16 };
       const target = { x: actor.x, y: y + c.ry + 66 };
-      let remaining = 1000;
+      // Four units per step. A full detour around a great rift can exceed 4,000 units.
+      let remaining = Math.max(1000, Math.ceil((2 * c.rx + 2 * c.ry + 600) / 4));
       while (remaining-- > 0 && Math.hypot(target.x - actor.x, target.y - actor.y) > 14) {
         const next = chasmRoute(actor, target),
           heading = Math.atan2(next.y - actor.y, next.x - actor.x);

@@ -2,6 +2,7 @@
 import { viewCache } from './viewCache.js';
 import { expeditions, entranceAt } from '../world/expeditions.js';
 import { expeditionPins } from './expeditionPins.js';
+import { ropes } from '../world/underlands.js';
 import { aeris, launchPad } from '../world/sky.js';
 import { halls } from '../world/caves.js';
 import { denAt } from '../world/bellCaves.js';
@@ -302,6 +303,7 @@ function markPlaces({ g, scale, small, chart, pocket, put }) {
     mark(aeris, aeris.name, '✦', '#c2f6ff', 14);
     mark(launchPad, 'Sky Relay', '⚑', '#fff2a0', 14);
   }
+  if (chart === 'deep') for (const exit of ropes) mark(exit, exit.name + ' · Rope to surface', '↑', '#a0f7da', small ? 13 : 16);
   if (chart === 'deep')
     for (const hall of halls)
       if (hall.kind === 'entrance') mark(hall, hall.name + ' · Lift to surface', '↑', '#a0f7da', small ? 13 : 16);

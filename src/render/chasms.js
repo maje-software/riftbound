@@ -1,5 +1,8 @@
 // Projected fracture walls, abyss lights and timber crossings. Only nearby chasms are baked and cached.
-import {fault} from '../world/faults.js';
+import { carveWatchers, stirRift } from './riftEyes.js';
+import { chartShelves } from './riftGardens.js';
+import { launchLights, paintPlatforms } from './launch.js';
+import { fault } from '../world/faults.js';
 import { cavePitAt, chasms } from '../world/chasms.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2, terrainHash } from '../core/math.js';
@@ -304,9 +307,13 @@ function bake(c) {
     { north, south, ys, path } = openingOf(c);
   const left = Math.floor(c.x - c.rx - 100),
     top = Math.floor(Math.min(...ys) - 224);
-  const tile = stillCanvas(2 * c.rx + 200, Math.ceil(Math.max(...ys) + 175 - top));
+  const wide = 2 * c.rx + 200,
+    high = Math.ceil(Math.max(...ys) + 175 - top);
+  const scale = Math.min(1, 3200 / wide);
+  const tile = stillCanvas(Math.ceil(wide * scale), Math.ceil(high * scale));
   const g = tile.getContext('2d');
-  const art = { c, tile, left, top, north, south, path, rnd, springs: [], lamps: [], stars: [] };
+  const art = { c, tile, left, top, wide, high, north, south, path, rnd, springs: [], lamps: [], stars: [] };
+  g.scale(tile.width / wide, tile.height / high);
   g.translate(-left, -top);
   g.lineJoin = g.lineCap = 'round';
   for (let i = 5; i > 0; i--) edge(g, path, i * 18, '#140e2616');
@@ -315,6 +322,7 @@ function bake(c) {
   g.save();
   g.clip(path);
   rockWall(g, art);
+  carveWatchers(g, art, palette[c.zone][5]);
   for (let i = 0; i < c.n * 2; i++) {
     const k = 1 + Math.floor(rnd(i + 340) * Math.max(1, c.n - 3));
     const [x, y] = mix(mix(north[k], south[k], 0.74), mix(north[k + 1], south[k + 1], 0.62), rnd(i + 109));
@@ -328,6 +336,7 @@ function bake(c) {
     if (c.ridge && !c.pit) spring(g, art, c.n - a - 1);
   }
   if (c.bridge) walkway(g, art);
+  paintPlatforms(g, c);
   return art;
 }
 function diamond(path, x, y, w, h) {
@@ -366,6 +375,7 @@ function shimmer(g, art, t) {
     }
     glow(g, x, y + 2, 2.1 * w, 13 + 3 * Math.sin(5 * t + x), spark);
   }
+  stirRift(g, art, t);
   for (const [x, y, color = '#ffaf35'] of art.lamps)
     glow(g, x, y, 38 + 4 * Math.sin(t * 7 + x), 39 + 3 * Math.cos(t * 8 + y), color);
 }
@@ -397,12 +407,29 @@ export function drawChasms() {
     cache.delete(c);
     cache.set(c, art);
     shown++;
-    ctx.drawImage(art.tile, art.left, art.top);
+    ctx.drawImage(art.tile, art.left, art.top, art.wide, art.high);
+    ctx.save();
+    launchLights(ctx, c);
+    ctx.restore();
     shimmer(ctx, art, state.time);
-    warning(ctx,fault(c,state.time));
+    warning(ctx, fault(c, state.time));
   }
   // Never one that is in view, or a wide view with four of them would paint them all anew in every frame.
   while (cache.size > Math.max(SPARE, shown)) cache.delete(cache.keys().next().value);
+}
+// The view from below sees the same rim, deck and stone piers, with a clear aperture.
+export function overheadCut(g, c) {
+  const { north, south, path } = openingOf(c);
+  g.save();
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = '#000';
+  g.fill(path);
+  g.restore();
+  edge(g, path, 28, '#181324');
+  edge(g, path, 12, palette[c.zone][2]);
+  const art = { c, north, south, path, lamps: [], rnd: (i) => terrainHash(c.seed, i, 771) };
+  if (c.bridge) walkway(g, art);
+  paintPlatforms(g, c);
 }
 export function chartChasms(g, coastal = false) {
   g.save();
@@ -416,6 +443,8 @@ export function chartChasms(g, coastal = false) {
     g.fillStyle = '#130e22';
     g.fill(p);
     edge(g, p, 15, flow + '86');
+    chartShelves(g, c);
+    if (c.steps) for (const a of c.steps) spot(g, a.x, a.y, a.r, a.r, '#8fffe5');
     if (c.bridge) {
       const { x, top, bottom } = c.bridge;
       stroke(g, 119, night, x, top, x, bottom);

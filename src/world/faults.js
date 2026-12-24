@@ -19,8 +19,9 @@ export function fault(c, time) {
   if (!kind) return;
   const age = ((time + Math.abs(c.seed % 8)) % 9) - 5,
     warn = 2;
-  const x = c.x + c.rx * 0.18,
-    y = c.y + c.ry + 54;
+  // Place a great rift warning on its actual south rim, away from the approach.
+  const [x, bank] = c.steps ? c.south[Math.floor(c.n * 0.65)] : [c.x + c.rx * 0.18, c.y + c.ry];
+  const y = bank + 54;
   return {
     kind,
     x,
@@ -34,7 +35,7 @@ export function fault(c, time) {
 }
 export function faultAt(x, y, time) {
   for (const c of chasms) {
-    if (Math.abs(c.x - x) > 350 || Math.abs(c.y - y) > 600) continue;
+    if (Math.abs(c.x - x) > (c.steps ? c.rx : 350) || Math.abs(c.y - y) > (c.steps ? c.ry + 120 : 600)) continue;
     const f = fault(c, time);
     if (
       f &&

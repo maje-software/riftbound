@@ -1,9 +1,10 @@
 // The Underroads: cave mouths, halls, tunnels, chasms, crystal veins and what lives down there. Under the ground map (+DEEP).
+import { skylights } from './crossings.js';
+import { carveUnderlands, localRock, wildFloor, insidePass, inPool, ropes, roofs } from './underlands.js';
 import { inBasin, keepWall, blackwakeAt, sideDoors } from './citadel.js';
-import { chasms as fractures, cavePits as chasms, cavePitAt, overChasm } from './chasms.js';
+import { chasms as fractures, cavePits as chasms, cavePitAt, openCut, overChasm } from './chasms.js';
 import { harbourGround } from './harbours.js';
-import { DEEP, far, world } from '../core/constants.js';
-import { clamp } from '../core/math.js';
+import { DEEP, OVERWORLD_WIDTH, far, world } from '../core/constants.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { chests } from './chests.js';
@@ -26,6 +27,7 @@ export function openingAt(x, y) {
       if (overChasm(liftCuts.get(m), x, y)) return m;
     } else if (Math.abs(x - m.x) < THROAT.rx && ((x - m.x) / THROAT.rx) ** 2 + ((y - m.y) / THROAT.ry) ** 2 < 1) return m;
   }
+  return openCut(x, y);
 }
 // A jump can clear the opening. Guests wait for the same contact their host checks.
 export const shaftAtFeet = (a) => !a.alt && !a.jumpT && !a.surfaceId && !a.caged && openingAt(a.x, a.y);
@@ -104,28 +106,33 @@ export const LAKE = 0.55; // share of a lake hall's radius that is water
 export const hallEdge = (h, a) => h.r * (0.9 + 0.06 * Math.sin(a * 4 + h.seed) + 0.05 * Math.sin(a * 7 + h.seed * 3));
 // Is there room for a circle of radius r? Flying also crosses water and chasms.
 export function inCave(x, y, r = 0, flying = false, jumping = false) {
+  if (x < r || x > OVERWORLD_WIDTH - r || y < DEEP + r || y > DEEP + world.h - r) return false;
   if (inBasin(x, y, r)) return !keepWall(x, y, r, flying);
+  const cell = localRock(x, y);
+  if (!cell && roofs.length) return false;
   if (!flying) {
     if (!jumping && cavePitAt(x, y, r * 0.5)) return false;
-    for (const h of halls) if (h.kind === 'lake' && Math.hypot(x - h.x, (y - h.y) * 1.25) < h.r * LAKE + r * 0.5) return false;
+    if (cell && inPool(cell, x, y, r * 0.5)) return false;
+    for (const h of cell ? cell.old : halls)
+      if (h.kind === 'lake' && Math.hypot(x - h.x, (y - h.y) * 1.25) < h.r * LAKE + r * 0.5) return false;
   }
-  for (const h of halls) {
-    const d = Math.hypot(x - h.x, y - h.y);
-    if (d < h.r && d < hallEdge(h, Math.atan2(y - h.y, x - h.x)) - r) return true;
-  }
-  for (const t of tunnels) {
-    if (x < t.box[0] || x > t.box[2] || y < t.box[1] || y > t.box[3]) continue;
-    for (let i = 1; i < t.line.length; i++) {
-      const [ax, ay] = t.line[i - 1],
-        wx = t.line[i][0] - ax,
-        wy = t.line[i][1] - ay,
-        k = clamp(((x - ax) * wx + (y - ay) * wy) / (wx * wx + wy * wy), 0, 1);
-      if (Math.hypot(x - ax - wx * k, y - ay - wy * k) < t.half - r) return true;
+  if (cell && wildFloor(cell, x, y, r)) return true;
+  for (const h of cell ? cell.old : halls) {
+    if (h.line) {
+      if (insidePass(h, x, y, r)) return true;
+    } else {
+      const d = Math.hypot(x - h.x, y - h.y);
+      if (d < h.r && d < hallEdge(h, Math.atan2(y - h.y, x - h.x)) - r) return true;
     }
   }
+  if (!cell) for (const t of tunnels) if (insidePass(t, x, y, r)) return true;
   return false;
 }
-export const hallAt = (x, y) => blackwakeAt(x, y) || halls.find((h) => Math.hypot(x - h.x, y - h.y) < h.r);
+export const hallAt = (x, y) =>
+  blackwakeAt(x, y) ||
+  halls.find((h) => Math.hypot(x - h.x, y - h.y) < h.r) ||
+  ropes.find((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < 260 ** 2) ||
+  localRock(x, y)?.rooms.find((o) => o.name && (x - o.x) ** 2 + (y - o.y) ** 2 < 566 ** 2);
 function dig(a, b, half, rng, wild) {
   const through = [[a.x, a.y]],
     d = Math.hypot(b.x - a.x, b.y - a.y),
@@ -233,6 +240,11 @@ export function setupCaves() {
   });
   digBellRoad();
   digShafts();
+  for (const m of mouths) {
+    const c = liftCuts.get(m);
+    skylights.push(c ? { x: c.x, y: c.y, rx: c.rx, ry: c.ry, cut: c, m } : { ...THROAT, x: m.x, y: m.y, m });
+  }
+  for (const c of fractures) if (c.launch) skylights.push({ x: c.x, y: c.y, rx: c.rx, ry: c.ry, cut: c, m: c.launch });
   const routes = createRng(deriveSeed(worldSeed, 'blackwake'));
   for (const door of sideDoors) dig(named(door.name), door, 149, routes, 227);
 }
@@ -364,5 +376,44 @@ function digShafts() {
       );
     }
     chests.push({ x, y: h.y + 246, rarity: 'Common', opened: false, legacyId: 4200 + i });
+  }
+}
+
+// Append new finds after the historic placement streams. IDs are per rock cell,
+// so a missing site never renumbers its neighbours or moves an old chest claim.
+export function setupUnderlands() {
+  const nodes = carveUnderlands(halls, tunnels, mouths);
+  const rng = createRng(deriveSeed(worldSeed, 'underroads:denizens'));
+  const safe = (x, y, r) =>
+    inCave(x, y, r) &&
+    !inBasin(x, y) &&
+    !halls.some((h) => Math.hypot(h.x - x, h.y - y) < h.r + 320) &&
+    !ropes.some((m) => Math.hypot(m.x - x, m.y - y) < 440);
+  for (const h of nodes) {
+    const { x, y, id } = h;
+    const kind = rng(),
+      ore = rng(),
+      cache = rng(),
+      offset = (rng() - 0.5) * 317;
+    if (h.name || !safe(x, y, 136) || !safe(x - 70, y - 38, 38) || !safe(x + 57, y + 52, 24)) continue;
+    if (ore < 0.7 && safe(x + 235, y + offset, 62)) veins.push({ x: x + 235, y: y + offset, id: 'lode-' + id });
+    const hasChest = cache < 0.16;
+    const legacyId = 12000 + id;
+    if (hasChest) chests.push({ x, y, rarity: kind < 0.2 ? 'Rare' : 'Common', opened: false, legacyId });
+    if (!hasChest && kind > 0.53) continue;
+    const mob = hasChest && kind < 0.2 ? 'crystalGolem' : kind < 0.31 ? 'caveCrawler' : 'gloomSeer';
+    const hp = mob === 'crystalGolem' ? 1300 : mob === 'caveCrawler' ? 200 : 174;
+    const power = 1 + x / 65000;
+    enemies.push(
+      guardMob(mob, x - 70, y - 38, Math.round(hp * power), {
+        damage: Math.round((mob === 'crystalGolem' ? 30 : 15) * power),
+        respawnDelay: 92,
+        ...(hasChest ? { guardId: legacyId } : {}),
+        ...(mob === 'gloomSeer' ? { range: 235, shotCd: 1.2 } : {}),
+        ...(mob === 'crystalGolem' ? { r: 34, speed: 78, rare: true } : {}),
+      }),
+    );
+    if (mob === 'caveCrawler')
+      enemies.push(guardMob(mob, x + 57, y + 52, Math.round(hp * power), { damage: 17, respawnDelay: 90 }));
   }
 }

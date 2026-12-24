@@ -1,4 +1,5 @@
 // Fixed terrain shared by walking, aim and hill shading. Never reads the simulation's random state.
+import { skylights, shelfHeight, apronDistance } from './crossings.js';
 import { citadel, ramp } from './citadel.js';
 import { terraces, terraceWeight } from './terraces.js';
 import { scarps, lip, nearbyRims } from './scarps.js';
@@ -253,6 +254,14 @@ function build(layer) {
   tieredGround(field, layer);
   if (!layer) surfaceFeatures(field);
   if (layer === 2) {
+    // Catch daylight on the upper shelves. Outside the lip these descend into
+    // the old hills, with the same slope bound as the rest of the terrain.
+    for (const o of skylights) {
+      brush(field, o.x, o.y, Math.hypot(o.rx + 1040, o.ry + 1040), (z, d, dx, dy) => {
+        const distance = apronDistance(o, o.x + dx, o.y + dy);
+        return blend(shelfHeight + (z - 50) * 0.11, z, smooth(105, 1010, distance));
+      });
+    }
     // Blackwake's oval measures 562 by 395 from its centre. Leave room for the
     // ground mesh and two spline controls past every edge. Grade the apron
     // down to the surrounding roads within the same neighbour limit as hills.

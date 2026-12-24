@@ -432,6 +432,47 @@ async function online() {
   await guest.evaluate(() => __riftboundDebug.interact());
   await guestNear('cave');
   await guest.waitForFunction(() => document.querySelector('#mapFrame canvas').getAttribute('aria-label') === 'Minimap');
+  // Both the guided launch and the stones use guest movement samples. Only the host
+  // may change the floor, even though a bridge above it stays open for the host.
+  const [rope, start, landing] = await host.evaluate(async () => {
+    const { chasms } = await import('/src/world/chasms.js');
+    const [start, landing] = chasms.find((c) => c.steps).steps;
+    return [chasms.find((c) => c.launch && c.bridge).launch, start, landing];
+  });
+  await moveGuest(start.x, start.y);
+  await guest.evaluate(() => __riftboundDebug.act({ type: 'jump' }));
+  await host.waitForFunction(
+    ({ x, y }) => {
+      const a = __riftboundDebug.peek().slots[1].avatar;
+      return !a.jumpT && !a.fallT && Math.hypot(a.x - x, a.y - y) < 3;
+    },
+    { timeout: 9000 },
+    landing,
+  );
+  await moveGuest(rope.x, rope.y);
+  await guest.evaluate(() => __riftboundDebug.act({ type: 'jump' }));
+  await Promise.all(
+    [host, guest].map((p) =>
+      p.waitForFunction(
+        (name) => {
+          const rider = __riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar;
+          return rider.ropeRide === name && rider.shaftUntil > 0 && rider.fallT > 0;
+        },
+        { timeout: 9000 },
+        rope.name,
+      ),
+    ),
+  );
+  for (const p of [host, guest]) {
+    await p.waitForFunction(
+      ({ x, y }) => {
+        const a = __riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar;
+        return a.hp > 0 && !a.shaftUntil && !a.fallT && Math.hypot(a.x - x, a.y - y - __riftboundDebug.DEEP) < 3;
+      },
+      { timeout: 10000 },
+      rope.target,
+    );
+  }
   await host.evaluate(() => {
     __riftboundDebug.peek().slots[1].progress.skyborne = true;
   });

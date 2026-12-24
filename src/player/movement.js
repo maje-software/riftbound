@@ -177,7 +177,10 @@ export function updateLocalPlayer(dt) {
     return;
   }
   if (state.talentsPaused || state.shopOpen) return;
-  advanceJump(dt);
+  if (advanceJump(dt)) {
+    afterMove();
+    return;
+  }
   if (falling(dt) || fights().some((f) => f.suspended?.())) return;
   if (dazed()) {
     player.dash = 0;

@@ -1,5 +1,7 @@
 // What you do on the other layers: going in and out of caves, mining, wind rings, talking to Aeris. (Written as an entry
 // of encounters/fights.js, so hints, the E key, minimap and online sync work by themselves.)
+import { descents } from './crossings.js';
+import { crossingAt } from './chasms.js';
 import { upper } from './spans.js';
 import { DEEP } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
@@ -10,7 +12,7 @@ import { grantCurrency } from '../items/loot.js';
 import { airborne, backOnFeet } from '../player/flight.js';
 import { protect } from '../player/damage.js';
 import { dismount } from '../player/mounts.js';
-import { DROP_TIME, LAND_TIME, SHAFT_DEPTH, dropDepth, shaftTime } from './air.js';
+import { DROP_TIME, ROPE_TIME, LAND_TIME, SHAFT_DEPTH, dropDepth, shaftTime } from './air.js';
 import { setSupport } from './elevation.js';
 import { gainXp, progress } from '../player/progress.js';
 import { didService } from '../player/service.js';
@@ -28,7 +30,8 @@ const near = (o, r, y = player.y) => Math.hypot(o.x - player.x, o.y - y) < r;
 const mouthHere = () =>
   layerOf(player.y) === 'sky' || airborne() || player.jumpT || upper(player.surfaceId)
     ? null
-    : mouths.find((m) => near(m, layerOf(player.y) === 'deep' ? 70 : 85, groundY(player.y)));
+    : mouths.find((m) => near(m, layerOf(player.y) === 'deep' ? 70 : 85, groundY(player.y))) ||
+      (layerOf(player.y) === 'deep' && descents.find((m) => near(m.target, 92, groundY(player.y))));
 const veinHere = () => veins.find((v) => near(v, 62) && grown(v));
 // The wind rings around the current player: there are 1,700 and this runs in every tick up there. Two may overlap.
 const ringsHere = () => windRings.filter((q) => (q.x - player.x) ** 2 + (q.y - player.y) ** 2 < 4900);
@@ -54,20 +57,25 @@ function descend(m) {
   if (!player.shaftUntil) {
     dismount();
     backOnFeet();
-    player.shaftUntil = state.time + DROP_TIME;
+    // The rope catches a guided leap and a free jump onto the braid. The rest
+    // of the chasm stays open for a fast unassisted fall.
+    if (m.target && near(m.target, 24)) player.ropeRide = m.name;
+    player.shaftUntil = state.time + (player.ropeRide ? ROPE_TIME : DROP_TIME);
     player.dash = player.walkBlend = state.rockHop = 0;
     state.moveTarget = null;
     burst(player.x, player.y, '#c1a482', 10);
     gameSfx('dash');
   }
   player.fallT = shaftTime(player, state.time);
-  if (m && dropDepth(player.fallT) >= SHAFT_DEPTH / 2) {
+  // Make the lower terrain live early enough for a gradual reveal through the rim.
+  if (m && dropDepth(player.fallT) >= SHAFT_DEPTH * (player.ropeRide ? 0.05 : 0.5)) {
     Object.assign(player, belowMouth(m, player));
     setSupport(player);
     player.tp = (player.tp || 0) + 1;
-    visitMouth(m, true);
+    if (!player.ropeRide) visitMouth(m, true);
   }
   if (state.time >= player.shaftUntil) {
+    if (player.ropeRide) visitMouth({ name: player.ropeRide }, true);
     backOnFeet();
     player.landT = LAND_TIME;
     protect(1);
@@ -137,6 +145,11 @@ export const exploringFight = {
     const m = mouthHere();
     if (m)
       return onGround(player) ? 'JUMP IN  ·  E TO DESCEND BY ' + (m.tint ? 'LIFT' : 'ROPE') : 'E · CLIMB BACK TO THE SURFACE';
+    if (onGround(player) && !airborne() && !player.jumpT) {
+      const pad = crossingAt(player.x, player.y);
+      if (pad?.dive) return 'SPACE  ·  GRAB THE MAGIC ROPE';
+      if (pad) return 'SPACE  ·  HOP TO THE NEXT STONE     W / S  ·  CHOOSE DIRECTION';
+    }
     if (layerOf(player.y) === 'sky' && near(aeris, 80)) return 'E · SPEAK WITH AERIS';
     return signalHint() || (veinHere() ? 'E · MINE THE CRYSTAL VEIN' : '');
   },
@@ -154,6 +167,6 @@ export const exploringFight = {
     // destinations so redundant dots don't obscure the contours at low zoom.
     if (here === 'sky') return [];
     if (here === 'deep') return halls.filter((h) => h.kind === 'vault').map((h) => [h.x, h.y, '#ffd36d', 3]);
-    return mouths.map((m) => [m.x, m.y, m.tint || '#8ef3d9', 2, '↓', m.name + ' · Underroads']);
+    return [...mouths, ...descents].map((m) => [m.x, m.y, m.tint || '#8ef3d9', 2, '↓', m.name + ' · Underroads']);
   },
 };

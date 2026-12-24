@@ -1,4 +1,8 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { revealCave } from './descent.js';
+import { drawOverhang } from './overhang.js';
+import { layGalleries, drawPools } from './galleries.js';
+import { caveGarden, livingCaves } from './deepWilds.js';
 import { blackwakeFloor, blackwakeSkyline } from './blackwake.js';
 import { drawBanks } from './terraceArt.js';
 import { terrainZ } from '../world/elevation.js';
@@ -165,7 +169,10 @@ export function drawDeepScene() {
   ctx.lineCap = ctx.lineJoin = 'round';
   openGround('#0b0a13', 30, -14);
   openGround('#2c2837', 16, -20); // the wall behind, seen from above
+  layGalleries(floor);
   openGround(floor, 0);
+  caveGarden(lights);
+  drawPools(lights, state.time);
   blackwakeFloor(lights);
   drawBanks(ctx, cam.x, cam.y, W, H, 2);
   // The pits first: in the halls of the haul shafts the arch of the way out stands at the edge of one.
@@ -187,11 +194,14 @@ export function drawDeepScene() {
     }
   }
   projectLandscape();
+  livingCaves(lights);
+  drawOverhang(lights);
   blackwakeSkyline(lights);
   drawArchiveDoor();
   drawTradersAndChests(inView);
   for (const c of chests) shed(c.x, c.y, 130);
   drawCombat(inView);
+  revealCave();
   drawParty();
   ctx.restore();
   for (const s of slots) lights.push([s.avatar.x, s.avatar.y - 10, s === localSlot ? 430 : 300]);

@@ -48,7 +48,7 @@ import { applyProfile, freeColor, setupLobby, setupOrigins, setupProfile } from 
 import { setupPrologue } from './ui/prologue.js';
 import { setupMapFrame } from './ui/mapFrame.js';
 import { setupPanels } from './ui/panels.js';
-import { setupCaves } from './world/caves.js';
+import { setupCaves, setupUnderlands } from './world/caves.js';
 import { finishChests, initCovenantWorld, setupChests } from './world/chests.js';
 import { setupCollision } from './world/collision.js';
 import { setupDiscoveries } from './world/discoveries.js';
@@ -157,6 +157,7 @@ setupOutposts();
 setupRefuges();
 setupWayhouses();
 setupBurrows();
+setupUnderlands();
 finishChests();
 clearGateways();
 setupForestBandits(outposts);

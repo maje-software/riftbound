@@ -441,5 +441,20 @@ function finish(a, t, rig, drift, dead, portrait, cue) {
       rig.freeY -= 7 * rig.guard;
     }
   }
+  if (a.ropeRide && !dead) {
+    // Face the strand, tuck the weapon away and let the weight hang below the hands.
+    Object.assign(rig, {
+      dir: 1,
+      face: 0.35,
+      stored: true,
+      drawing: false,
+      guard: 0,
+      lean: -0.11,
+      yaw: 0.85,
+      haul: Math.sin(t * 8.2),
+      x: -2,
+      y: -3 + Math.sin(t * 16.4) * 1.25,
+    });
+  }
   return rig;
 }

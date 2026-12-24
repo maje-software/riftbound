@@ -1,4 +1,5 @@
 // Mainland and island fractures. Movement, approaches, the atlas and both banks use the same irregular outline.
+import { greatCuts, jumpPad, onShelf, onStone, surveyCut } from './crossings.js';
 import { clamp, terrainHash, segmentHitsCircle } from '../core/math.js';
 import { crownBounds, tideWall } from './tide.js';
 import { DEEP, OVERWORLD_WIDTH } from '../core/constants.js';
@@ -10,10 +11,10 @@ const sites = {
   forest: [
     [15020, 5700, 960, 330, 1],
     [15630, 14900, 670, 270, 2],
-    [23630, 9700, 670, 270, 0],
-    [8020, 11650, 475, 270, 0],
+    [23630, 9700, 840, 535, 0, 1],
+    [8020, 11650, 641, 442, 0, 2],
     [26520, 6720, 475, 270, 0],
-    [8150, 21220, 475, 270, 0],
+    [8150, 21220, 702, 487, 0, 3],
     [23150, 7450, 204, 136, 0],
     [7520, 18660, 435, 275, 0],
     [19900, 11970, 210, 140, 0],
@@ -240,7 +241,7 @@ const coastal = [
   ['shadow', 96384, 9374, 529, 220, 1],
   ['shadow', 94473, 8882, 442, 180],
 ];
-function fracture(zone, [x, y, rx, ry, span]) {
+function fracture(zone, [x, y, rx, ry, span, maze], great) {
   const seed = (x * 37 + y * 67) | 0,
     rnd = (i) => terrainHash(seed, i, 314159);
   const n = 2 * Math.ceil(rx / (32 + rnd(1) * 14)),
@@ -249,6 +250,7 @@ function fracture(zone, [x, y, rx, ry, span]) {
     south = [];
   const pitch = (rnd(2) - 0.5) * 0.67,
     bend = rnd(3) * 6.28;
+  const broad = great || maze;
   const pit = rx < 390,
     ridge = rnd(5) > 0.5;
   for (let i = 0; i <= n; ++i) {
@@ -256,9 +258,16 @@ function fracture(zone, [x, y, rx, ry, span]) {
       v = x + rx * u;
     const taper = Math.pow(Math.max(0, 1 - u * u), pit ? 0.46 : 0.67);
     const kink = 0.19 * Math.sin(u * 5 + bend) + 0.075 * Math.sin(u * 12 - bend);
-    const mid = pitch * u + (pit ? 0.36 : 1) * kink * taper + 0.06 * (rnd(i + 30) - 0.5);
-    const thick = taper * ((pit ? 0.83 : 0.6) + 0.12 * Math.sin(u * 7 + bend) + 0.07 * Math.sin(u * 5 - bend));
-    const edge = (side) => y + ry * clamp(mid + side * thick * (0.86 + 0.26 * rnd(i + side * 110)), -1, 1);
+    const bendU = (Math.sign(u) * Math.max(0, Math.abs(u) - 0.18)) / 0.82;
+    const mid = broad
+      ? 0.16 * Math.sin(bendU * 5 + bend) + 0.07 * Math.sin(bendU * 11)
+      : pitch * u + (pit ? 0.36 : 1) * kink * taper + 0.06 * (rnd(i + 30) - 0.5);
+    const thick = broad
+      ? taper * (0.69 + 0.13 * Math.sin(bendU * 9) + 0.07 * Math.cos(bendU * 17 + bend))
+      : taper * ((pit ? 0.83 : 0.6) + 0.12 * Math.sin(u * 7 + bend) + 0.07 * Math.sin(u * 5 - bend));
+    const tooth = (side) =>
+      broad ? 1 + (Math.abs(u) < 0.18 ? 0.03 : 0.1) * (rnd(i + side * 110) - 0.5) : 0.86 + 0.26 * rnd(i + side * 110);
+    const edge = (side) => y + ry * clamp(mid + side * thick * tooth(side), -1, 1);
     north.push([v, edge(-1)]);
     south.push([v, edge(1)]);
   }
@@ -270,11 +279,14 @@ function fracture(zone, [x, y, rx, ry, span]) {
     const material = ['cinder', 'shadow', 'ashfall', 'march', 'abyss', 'cairn', 'glass'].includes(zone) ? 'cobble' : 'wood';
     bridge = { x, material, top: Math.min(...bank) - 62, bottom: Math.max(...toe) + 62, wide: 64, fragile: span === 2 };
   }
-  return { x, y, rx, ry, zone, bridge, points, north, south, n, step, seed, pit, ridge, coastal: x > OVERWORLD_WIDTH };
+  const c = { x, y, rx, ry, zone, maze, bridge, points, north, south, n, step, seed, pit, ridge, coastal: x > OVERWORLD_WIDTH };
+  surveyCut(c, section, great);
+  return c;
 }
 export const chasms = [
   ...Object.entries(sites).flatMap(([zone, list]) => list.map((o) => fracture(zone, o))),
   ...coastal.map(([zone, ...o]) => fracture(zone, o)),
+  ...greatCuts.map(([zone, site, name]) => fracture(zone, site, name)),
 ];
 const key = (x, y) => Math.floor(x / 512) + Math.floor(y / 512) * 256;
 const grid = new Map();
@@ -287,7 +299,9 @@ for (const c of chasms) {
       grid.get(k).push(c);
     }
 }
-const interpolate = (a, b, k) => a[1] + (b[1] - a[1]) * k;
+function interpolate(a, b, k) {
+  return a[1] + (b[1] - a[1]) * k;
+}
 function section(c, x, side) {
   const d = clamp((x - c.x + c.rx) / c.step, 0, c.n);
   const i = Math.min(c.n - 1, Math.floor(d));
@@ -323,10 +337,30 @@ export function nearChasm(x, y, r = 0) {
   const found = r > 380 ? chasms : grid.get(key(x, y));
   if (found)
     for (const c of found) {
+      if (c.launch && Math.abs(x - c.launch.x) < 110 + r && Math.abs(y - c.launch.y) < 118 + r) return true;
+      if (c.steps && Math.abs(x - c.x) < 164 + r && Math.abs(y - c.y) < c.ry + 140 + r) return true;
       if (c.bridge && Math.abs(x - c.x) < 96 + r && y > c.bridge.top - 100 - r && y < c.bridge.bottom + 100 + r) return true;
       if (overChasm(c, x, y, r)) return true;
     }
   return false;
+}
+function hasFloor(c, x, y, r) {
+  if (onShelf(c, x, y, r)) return true;
+  if (c.bridge && Math.abs(x - c.x) <= c.bridge.wide - r) return true;
+  if (c.steps && Math.abs(x - c.x) < 200) for (const p of c.steps) if (onStone(p, x, y, r)) return true;
+  return false;
+}
+export function crossingAt(x, y) {
+  const found = grid.get(key(x, y));
+  if (found)
+    for (const c of found) {
+      const pad = jumpPad(c, x, y);
+      if (pad) return pad;
+    }
+}
+export function openCut(x, y) {
+  const found = grid.get(key(x, y));
+  if (found) for (const c of found) if (c.launch && overChasm(c, x, y) && !hasFloor(c, x, y, 0)) return c.launch;
 }
 export function inChasm(x, y, r = 0) {
   if (y >= DEEP) return !!cavePitAt(x, y, r * 0.5);
@@ -334,7 +368,7 @@ export function inChasm(x, y, r = 0) {
   const found = r > 512 ? chasms : grid.get(key(x, y));
   if (found)
     for (const c of found) {
-      if (c.bridge && Math.abs(x - c.x) <= c.bridge.wide - r) continue;
+      if (hasFloor(c, x, y, r)) continue;
       if (overChasm(c, x, y, r)) return true;
     }
   return false;

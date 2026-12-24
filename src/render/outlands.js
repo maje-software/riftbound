@@ -18,7 +18,7 @@ const oval = (x, y, rx, ry, color) => {
   ctx.fill();
 };
 // Cut stone gives way to a dark vertical wall. The ellipse inside the rim is also the foot test.
-function paintThroat() {
+export function paintThroat() {
   const { rx, ry } = THROAT;
   oval(0, 9, rx + 31, ry + 18, '#12152688');
   const point = (i, pad) => {

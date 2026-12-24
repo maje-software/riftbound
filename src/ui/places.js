@@ -10,6 +10,7 @@ import { sea, ship, coast, decks, wreck } from '../world/tide.js';
 import { bells } from '../world/belfry.js';
 import { halls } from '../world/warren.js';
 import { works } from '../world/works.js';
+import { underRegion } from '../world/underlands.js';
 import { hallAt } from '../world/caves.js';
 import { harbourGround } from '../world/harbours.js';
 import { strongholdAt } from '../world/strongholds.js';
@@ -201,7 +202,7 @@ const PLACES = [
   },
   () =>
     layerOf(player.y) !== 'ground' && {
-      zone: ['THE UNDERROADS', hallAt(player.x, player.y)?.name || 'Between the halls'],
+      zone: ['THE UNDERROADS', hallAt(player.x, player.y)?.name || underRegion(player.x, player.y)],
     },
   () => player.surfaceId && { advice: SKYBREAK[player.surfaceId] || belowSkybreak(), zone: landZone() },
 ];

@@ -180,6 +180,17 @@ export function balance(a, t, r, m, dead, portrait) {
 const contact = Math.PI / (2 * STRIDE * GAIT);
 export function legChain(v, s) {
   const { a, rig: r, fem, turn } = v;
+  if (r.haul !== undefined) {
+    const brace = s * r.haul;
+    return {
+      hip: s * 5,
+      kneeX: 12 + 5 * s + brace * 3,
+      kneeY: 3 + brace * 3,
+      dx: -2 + 9 * s + brace * 5,
+      dy: 16 + brace * 5,
+      roll: 0.25 + brace * 0.35,
+    };
+  }
   if (r.ride) {
     // Only the near leg crosses the saddle cloth. Keep the heel below the knee and
     // the toe in the iron, even when aiming back over the tail or landing a jump.

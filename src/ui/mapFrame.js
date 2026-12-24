@@ -1,4 +1,5 @@
 // The local minimap, scouting gestures, and atlas navigation across both continents.
+import { belowDaylight } from '../world/air.js';
 import { updateSignal } from './signal.js';
 import { surfaceKey, projectCoast, unprojectCoast, fitSurface, worldChart } from '../render/worldChart.js';
 import { statePlan } from '../render/stateCharts.js';
@@ -79,7 +80,9 @@ export function mapFrame() {
     ? `◎ ${Math.round(Math.hypot(target.x - player.x, target.y - player.y) / 10)} m`
     : focus()
       ? ''
-      : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
+      : chart === 'deep'
+        ? `▼ ${(belowDaylight(player) / 10).toFixed(1)} m`
+        : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
   if (far.textContent !== reading) {
     far.textContent = reading;
     far.style.color = pinned ? '' : '#ffe4ac';

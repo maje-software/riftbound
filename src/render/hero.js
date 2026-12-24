@@ -334,6 +334,14 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
         hand.y = idleY + (hand.y - idleY) * hold - Math.sin(hold * Math.PI) * 4;
       } else hand = { x: idleX, y: idleY };
     }
+    if (rig.haul !== undefined) {
+      const x = 18 - bodyX,
+        y = (-17 - s * 8 + s * rig.haul * 6 - 18 * (1 - height)) / height - bodyY;
+      hand = {
+        x: (x * Math.cos(lean) + y * Math.sin(lean)) / breadth - shoulder,
+        y: y * Math.cos(lean) - x * Math.sin(lean) + 13,
+      };
+    }
     if (s < 0) guard = { x: hand.x + shoulder, y: hand.y - 13 };
     const { elbowX, elbowY } = elbow(hand, s, drawing, gripping);
     sleeve(g, b, v, s, hand, elbowX, elbowY);
@@ -375,7 +383,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   faceArt(g, b, v, kit.head?.base || null);
   g.restore();
   pauldron(g, b, v, -1, leftCap);
-  if (!a.portraitStill) offhand(g, b, v, guard, lean, gripping, dead);
+  if (!a.portraitStill && !a.ropeRide) offhand(g, b, v, guard, lean, gripping, dead);
   g.restore();
   if (back) carried();
   if (!behind) sword();

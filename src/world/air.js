@@ -1,4 +1,5 @@
 // Vertical displacement is shared by the renderer and combat. Support Z remains the floor below the actor.
+import { shelfHeight } from './crossings.js';
 import { onGround } from './layers.js';
 import { pocketAt } from '../core/constants.js';
 import { wreck } from './tide.js';
@@ -6,11 +7,20 @@ import { DRUM_HEIGHT, drumAt } from './disputes.js';
 import { CLASS_DEFS } from '../player/classes.js';
 export const FALL_TIME = 1.15;
 // Heights within a connecting shaft are relative to its own lip, independent of regional terrain.
-// Halfway through the rock the coordinate frame changes from the upper floor to the lower one.
+// A rope brakes at both ends. Preserve the free-fall clock used by wings and ordinary openings.
 export const DROP_TIME = 0.64,
+  ROPE_TIME = 2.4,
   SHAFT_DEPTH = 192;
+// Distance down from the local rim, counting air time above the lower shelf.
+export const belowDaylight = (a) => SHAFT_DEPTH + shelfHeight - (a.z || 0) - liftOf(a);
 export const dropDepth = (t) => SHAFT_DEPTH * Math.min(1, t / DROP_TIME) ** 2;
-export const shaftTime = (a, now) => Math.max(0.001, Math.min(DROP_TIME, DROP_TIME + now - a.shaftUntil));
+export function shaftTime(a, now) {
+  if (!a.ropeRide) return Math.max(0.001, Math.min(DROP_TIME, DROP_TIME + now - a.shaftUntil));
+  const t = Math.min(1, Math.max(0, 1 + (now - a.shaftUntil) / ROPE_TIME));
+  // Invert the parabolic drop, so every existing height query sees the same eased descent.
+  return Math.max(0.001, DROP_TIME * t * Math.sqrt(3 - 2 * t));
+}
+export const ropeDepth = (a) => dropDepth(a.fallT || 0) / SHAFT_DEPTH;
 // One ballistic arc in world units. Keep support untouched for ledges, upper decks and target picking.
 export const canFlip = (a) => !a.mount && !!CLASS_DEFS[a.classId]?.flips;
 export const JUMP_TIME = 0.58;

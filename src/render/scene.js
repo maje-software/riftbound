@@ -55,6 +55,7 @@ import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
 import { drawGore } from './gore.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { rememberRim } from './descent.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
 import { drawEmberwatch } from './emberwatch.js';
@@ -229,6 +230,7 @@ function scene(realm, place) {
   drawCrossing();
   drawCombat(inView, { stains: false });
   lap('draw.combat');
+  rememberRim();
   drawParty(true);
   for (const a of art) a.front?.();
   lap('draw.party');

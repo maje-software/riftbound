@@ -223,7 +223,7 @@ const PAGES = {
       ) +
       article(
         'Descending into the Underroads',
-        `Walk or jump into a glowing cave mouth or jump down a lamp-marked lift shaft. Follow the tunnels on your minimap or open the underground atlas with ${key('m')}. Press ${key('e')} under a daylight arch to climb out. Ordinary ravines and pits inside the caves are still dangerous.`,
+        `Jump into a glowing cave mouth or a lamp-marked lift shaft. At marked ravines, press ${key(' ')} on the turquoise sigil to catch the magic rope. At broken crossings, tap ${key(' ')} once per stone. Hold ${key('w')} or ${key('s')} to choose a direction. Jump sideways to drop below. Follow the tunnels on your minimap or open the underground atlas with ${key('m')}. Press ${key('e')} at an arch or magic rope to climb out. The depth beneath the rim is shown on your minimap. Ordinary ravines and pits inside the caves are still dangerous.`,
       ) +
       article(
         'Vesperra and the Underroads',

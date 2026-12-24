@@ -82,6 +82,7 @@ const suites = [
   ['Crossroads roadside events and combat', 'tests/crossroads.mjs'],
   ['Wayfinder saves and quest directions', 'tests/wayfinder.mjs'],
   ['Terraces swing timers and progression', 'tests/cadence.mjs'],
+  ['Underroads skylights and basalt steps', 'tests/skylights.mjs'],
   ['Chasms and rope bridges', 'tests/chasms.mjs'],
   ['Terraces plateau and basin crossings', 'tests/terraces.mjs'],
   ['Terraces merchant illustrations', 'tests/shop-icons.mjs'],

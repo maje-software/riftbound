@@ -8,14 +8,60 @@ import { setSupport, terrainZ } from '../world/elevation.js';
 import { lip, rockFace } from '../world/scarps.js';
 import { arcZ, canFlip, launchJump, JUMP_TIME, LAND_TIME, MAX_JUMP_TIME } from '../world/air.js';
 import { openingAt } from '../world/caves.js';
-import { inChasm } from '../world/chasms.js';
+import { crossingAt, inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
 import { fragileGap } from '../world/faults.js';
+
+// A guided jump uses the same movement samples as a free jump. The far end is always
+// chosen locally from the surveyed path, never from an interaction sent to the host.
+const hops = new WeakMap();
+function takeSpring() {
+  const previous = hops.get(player);
+  hops.delete(player);
+  const pad = crossingAt(player.x, player.y);
+  if (!pad || player.caged || player.surfaceId) return;
+  const k = state.input.keys;
+  const direction = Number(!!(k.s || k.arrowdown)) - Number(!!(k.w || k.arrowup));
+  let target = pad.dive,
+    step;
+  if (target && direction > 0) return;
+  if (!target) {
+    if (!direction && (k.a || k.d || k.arrowleft || k.arrowright)) return;
+    const { path, i } = pad;
+    step = direction || (i === 0 ? 1 : i === path.length - 1 ? -1 : previous?.target === path[i] ? previous.step : -1);
+    target = path[i + step];
+    if (!target) return;
+  }
+  state.moveTarget = null;
+  player.face = Math.atan2(target.y - player.y, target.x - player.x);
+  hops.set(player, { step, target, x: player.x, y: player.y, z: player.z, tp: player.tp, endZ: terrainZ(target.x, target.y) });
+}
+function springStep() {
+  const hop = hops.get(player);
+  if (!hop || hop.tp !== player.tp || player.dash || player.alt) {
+    hops.delete(player);
+    return false;
+  }
+  const t = Math.min(1, player.jumpT / JUMP_TIME);
+  player.x = hop.x + (hop.target.x - hop.x) * t;
+  player.y = hop.y + (hop.target.y - hop.y) * t;
+  player.jumpZ = hop.z + (hop.endZ - hop.z) * t;
+  setSupport(player);
+  if (t < 1) return true;
+  player.jumpT = player.flipAt = 0;
+  delete player.jumpZ;
+  if (!openingAt(player.x, player.y)) {
+    player.landT = LAND_TIME;
+    gameSfx('touchdown');
+  }
+  return true;
+}
 
 export function jump() {
   if (!mayAct()) return;
   if (charging() || player.jumpT || player.landT || player.alt || player.fallT || player.dash > 0 || player.mounting) return;
   launchJump(player);
+  takeSpring();
   player.jumpT = 0.001;
   player.drumLaunch = !!drumAt(player.x, player.y);
   player.flipAt = 0;
@@ -77,6 +123,7 @@ export function advanceJump(dt) {
   if (player.landT) player.landT = Math.max(0, player.landT - dt);
   if (!player.jumpT || charging()) return; // A midair Charge owns the descent on both the host and the casting client.
   player.jumpT += dt;
+  if (springStep()) return true;
   const fieldJump = Number.isFinite(player.jumpZ);
   if (fieldJump) {
     if (player.jumpT < JUMP_TIME / 2) return;

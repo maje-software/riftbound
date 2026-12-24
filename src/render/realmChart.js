@@ -1,4 +1,6 @@
 // Atlas silhouettes use the same tunnel widths and island contours as movement.
+import { chartGalleries } from './galleries.js';
+import { camps } from '../world/underlands.js';
 import { basinOutline, citadel, wards, watch, ways, lava, pylonX, ramp, rampWidth } from '../world/citadel.js';
 import { halls, hallEdge, chasms, tunnels, belfries, LAKE, noteColors } from '../world/caves.js';
 import { islands, islandEdge, sailCourse, launchPad } from '../world/sky.js';
@@ -47,6 +49,7 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
     if (names) labels.push({ x: X(q.x), y: Y(q.y), text, color, dy });
   }
   if (deep) {
+    chartGalleries(g, w, h, X, Y, s);
     for (const t of tunnels) {
       if (X(t.box[0]) > w || X(t.box[2]) < 0 || Y(t.box[1]) > h || Y(t.box[3]) < 0) continue;
       path(t.line, '#947299', Math.max(3, 2 * t.half * s + 2));
@@ -176,6 +179,10 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
         stone(q.x, q.y, Math.max(3 / s, 91), Math.max(3 / s, 91), done ? '#443b52' : q.colour);
         if (s > 0.039) note(q, q.name + (done ? ' ✓' : ''), done ? '#beb5bf' : q.colour);
       }
+    }
+    for (const q of camps) {
+      stone(q.x, q.y, Math.max(4 / s, 92), Math.max(4 / s, 92), '#ffc267');
+      note(q, q.name, '#ffdc96');
     }
     for (const q of chasms) stone(q.x, q.y, q.r, q.r, '#060c1d');
     for (const q of belfries)

@@ -99,7 +99,8 @@ export function prettyKey(id) {
     .join('+');
 }
 // Texts name the default keys ('E · OPEN'). Shows the ones that the player has chosen in their place.
-export const withKeys = (text) => (text || '').replace(/\b[EFTQMZ]\b/g, (key) => prettyKey(key.toLowerCase()));
+export const withKeys = (text) =>
+  (text || '').replace(/\b(?:[EFTQMZWS]|SPACE)\b/g, (key) => prettyKey(key === 'SPACE' ? ' ' : key.toLowerCase()));
 // The same for use inside HTML: a key can be & or <.
 export const keyHtml = (id) => safe(prettyKey(id));
 export function actionKey(e) {

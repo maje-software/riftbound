@@ -1,6 +1,7 @@
 // Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
 import { riskyDeck, fragileGap } from '../world/faults.js';
 import { altAt, jumpHeight } from '../world/air.js';
+import { descents } from '../world/crossings.js';
 import { inChasm } from '../world/chasms.js';
 import { slip } from './precipice.js';
 import { spanAt } from '../world/spans.js';
@@ -36,6 +37,7 @@ export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 // Standing at once, wherever they are put: no flight, jump, fall or landing goes on.
 export function backOnFeet(p = player) {
   if (p.shaftUntil) p.shaftUntil = 0;
+  if (p.ropeRide) p.ropeRide = '';
   Object.assign(p, { alt: 0, flying: false, climbing: false, holdFly: 0, boost: 0, bank: 0, airVX: 0, airVY: 0 });
   Object.assign(p, { jumpT: 0, flipAt: 0, landT: 0, fallT: 0, edgeT: 0, fallLocked: false, landing: null });
 }
@@ -211,7 +213,8 @@ function crossLayers(layer, ascending) {
   else if (
     layer === 'deep' &&
     player.alt >= FLIGHT.caveRoof &&
-    mouths.some((m) => Math.hypot(m.x - player.x, m.y - groundY(player.y)) < 80)
+    (mouths.some((m) => Math.hypot(m.x - player.x, m.y - groundY(player.y)) < 80) ||
+      descents.some((m) => Math.hypot(m.target.x - player.x, m.target.y - groundY(player.y)) < 92))
   )
     changeLayer(0, 0.4, 'BACK IN THE DAYLIGHT');
 }

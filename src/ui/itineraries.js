@@ -11,6 +11,7 @@ import { player } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { citadel, wards } from '../world/citadel.js';
 import { descents } from '../world/crossings.js';
+import { reaches } from '../world/shafts.js';
 import { camps, ropes } from '../world/underlands.js';
 import { halls, mouths } from '../world/caves.js';
 import { launchPad, islands } from '../world/sky.js';
@@ -41,14 +42,24 @@ function trails(chart) {
         h.name,
         h,
         h.kind === 'entrance'
-          ? 'Follow the tunnel to the lift back up.'
+          ? 'Press ' + prettyKey('e') + ' by the lanterns and hold ' + prettyKey('w') + ' to climb out.'
           : h.kind === 'lake'
             ? 'Look for a passage along the shore.'
             : 'Follow the lit tunnels.',
       ])
       .concat([
-        ...ropes.map((o) => [o.name + ' ↑', o, 'Climb the magic rope with ' + prettyKey('e') + ' to return to the surface.']),
-        ...camps.map((o) => [o.name, o, 'Look for a cluster of tents and a fire in the cavern.']),
+        ...ropes.map((o) => [
+          o.name + ' ↑',
+          o,
+          'Press ' + prettyKey('e') + ' to grab the rope and hold ' + prettyKey('w') + ' to climb.',
+        ]),
+        ...camps.map((o) => [
+          o.name,
+          o,
+          reaches.has(o.name)
+            ? 'Press ' + prettyKey('e') + ' at the fire and hold ' + prettyKey('w') + ' to reach the high ledges.'
+            : 'Look for a cluster of tents and a fire in the cavern.',
+        ]),
         ...gates,
         [
           citadel.name,
@@ -80,7 +91,11 @@ function trails(chart) {
     ['Vesperra ferry', port, 'Take the ferry south of the Drowned Belfry with E.'],
     ...mouths
       .filter((m) => !m.tint)
-      .map((m) => [m.name, m, 'Jump into the opening or use E by the rope. Climb back out at the lanterns below.']),
+      .map((m) => [
+        m.name,
+        m,
+        'Press ' + prettyKey('e') + ' at the sinkhole to jump in. Steer onto a ledge or fall down the middle.',
+      ]),
     ...descents.map((m) => [m.name + ' ↓', m, 'Press ' + prettyKey(' ') + ' by the turquoise sigil to grab the magic rope.']),
     ...mouths
       .filter((m) => m.tint)

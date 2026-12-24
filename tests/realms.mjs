@@ -176,12 +176,22 @@ async function solo(seed) {
     // Down into a cave and up again.
     put(m0.x, m0.y + 70);
     D.interact();
-    D.step(dt, 2);
-    out.down = me.y > DEEP - 1000 && !D.collides(me.x, me.y, me.r);
+    D.step(dt, 15);
+    out.takeoff = !!me.dive && !me.ropeRide && me.diveT > 0 && me.diveT < 1 && me.y < WY;
+    D.render();
+    D.step(dt, 88);
+    out.plunge = !!me.dive && me.y > DEEP && me.fallT > 0;
+    D.render();
+    D.step(dt, 117);
+    out.down = out.takeoff && out.plunge && !me.dive && !me.fallT && me.y > DEEP - 1000 && !D.collides(me.x, me.y, me.r);
     D.render();
     D.interact();
-    D.step(dt, 2);
-    out.up = me.y < WY && !D.collides(me.x, me.y, me.r);
+    D.step(dt, 68);
+    const perched = me.dive?.stand === 6 && me.y > DEEP;
+    D.keys({ w: true });
+    for (let i = 0; i < 400 && me.dive; i++) D.step(dt);
+    D.keys({});
+    out.up = perched && !me.dive && me.y < WY && !D.collides(me.x, me.y, me.r);
     // Flying over a chasm to a vault; rock stops flying too.
     const c = P.chasms[0],
       v = P.halls.filter((h) => h.kind === 'vault').sort((a, b) => dist(a, c) - dist(b, c))[0],
@@ -334,7 +344,7 @@ async function online() {
     guest.waitForFunction(
       (name) => {
         const P = window.__riftboundDebug.peek(),
-          at = name === 'aeris' ? P.aeris : P.mouths[0];
+          at = name === 'aeris' ? P.aeris : P.mouths.find((m) => m.name === 'Millstone Cellar');
         return Math.hypot(P.player.x - at.x, P.player.y - at.y) < 90;
       },
       { timeout: 10000 },
@@ -358,8 +368,9 @@ async function online() {
   await host.evaluate(() => {
     const P = window.__riftboundDebug.peek(),
       g = P.slots[1].avatar;
-    g.x = P.mouths[0].x;
-    g.y = P.mouths[0].y + 70;
+    const cellar = P.mouths.find((m) => m.name === 'Millstone Cellar');
+    g.x = cellar.x;
+    g.y = cellar.y + 70;
     g.tp++;
   });
   await guestNear('cave');
@@ -367,10 +378,23 @@ async function online() {
   const deep = await Promise.all(
     [guest, host].map(async (p) => {
       const at = () => window.__riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar.y;
+      await p.waitForFunction(
+        () => {
+          const a = __riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar;
+          return a.dive && a.shaftUntil && !a.ropeRide;
+        },
+        { timeout: 10000 },
+      );
       await p
-        .waitForFunction(() => window.__riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar.y > 119000, {
-          timeout: 10000,
-        })
+        .waitForFunction(
+          () => {
+            const a = __riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar;
+            return a.y > 119000 && !a.shaftUntil && !a.dive;
+          },
+          {
+            timeout: 10000,
+          },
+        )
         .catch(() => {});
       return p.evaluate(at);
     }),
@@ -400,7 +424,7 @@ async function online() {
   const mouth = await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     P.slots[1].progress.skyborne = false;
-    return P.mouths[0];
+    return P.mouths.find((m) => m.name === 'Millstone Cellar');
   });
   await moveGuest(mouth.x, mouth.y + 109);
   await guest.waitForFunction(() => !__riftboundDebug.peek().slots.find((s) => !s.remote).progress.skyborne);
@@ -429,7 +453,59 @@ async function online() {
     'guest landed on the wrong floor or received duplicate discovery credit',
   );
   await guest.keyboard.press('m');
+  await host.evaluate((m) => {
+    const D = __riftboundDebug;
+    D.teleport(m.x, m.y + D.DEEP);
+    D.interact();
+  }, mouth);
   await guest.evaluate(() => __riftboundDebug.interact());
+  for (const p of [host, guest])
+    await p.waitForFunction(() => __riftboundDebug.peek().slots.every((s) => s.avatar.dive?.stand === 6), { timeout: 12000 });
+  const leftFrom = await guest.evaluate(() => {
+    __riftboundDebug.keys({ a: true });
+    return __riftboundDebug.peek().player.x;
+  });
+  for (const p of [host, guest])
+    await p.waitForFunction(
+      (x) => {
+        const a = __riftboundDebug.peek().slots.find((s) => s.name === 'Ben').avatar;
+        return a.dive?.stand === 6 && a.x < x - 15;
+      },
+      { timeout: 6000 },
+      leftFrom,
+    );
+  for (const p of [host, guest])
+    await p.waitForFunction(
+      async () => {
+        const { maw } = await import('/src/encounters/gravemaw.js');
+        return maw.mode === 'hunt' && maw.hits === 1;
+      },
+      { timeout: 8000 },
+    );
+  await host.evaluate(() => __riftboundDebug.keys({ s: true }));
+  await guest.evaluate(() => {
+    __riftboundDebug.keys({});
+    __riftboundDebug.act({ type: 'jump' });
+  });
+  await guest.waitForFunction(() => __riftboundDebug.peek().player.dive?.stand === 5, { timeout: 6000 });
+  await guest.evaluate(() => __riftboundDebug.keys({ w: true }));
+  await guest.waitForFunction(
+    () => {
+      const a = __riftboundDebug.peek().player;
+      return !a.dive && a.y < 59000;
+    },
+    { timeout: 20000 },
+  );
+  await guest.evaluate(() => __riftboundDebug.keys({}));
+  await host.evaluate(() => __riftboundDebug.keys({}));
+  await host.waitForFunction(
+    async () => {
+      const { maw } = await import('/src/encounters/gravemaw.js');
+      const a = __riftboundDebug.peek().player;
+      return maw.mode === 'sleep' && a.y > 119000 && !a.dive;
+    },
+    { timeout: 6000 },
+  );
   await guestNear('cave');
   await guest.waitForFunction(() => document.querySelector('#mapFrame canvas').getAttribute('aria-label') === 'Minimap');
   // Both the guided launch and the stones use guest movement samples. Only the host

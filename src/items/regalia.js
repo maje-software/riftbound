@@ -211,7 +211,7 @@ for (const [id, order] of Object.entries(orders)) {
 // (The same record also holds other things done once: vows, letters, pennants.)
 export const bossIds = [
   ...['belfry', 'mine', 'warren', 'verdant', 'blood', 'horror', 'matriarch', 'void', 'maw', 'nhal'],
-  ...['orun', 'orryx', 'hemon', 'greenbell', 'bluebell', 'vaelrath', 'vorrakai', 'beacon', 'briar'],
+  ...['orun', 'orryx', 'hemon', 'greenbell', 'bluebell', 'vaelrath', 'vorrakai', 'beacon', 'briar', 'gravemaw'],
 ];
 export const victories = (p) => bossIds.filter((id) => p.bosses?.includes(id)).length;
 export function patternLock(slot, p, level) {

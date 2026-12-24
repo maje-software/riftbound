@@ -55,6 +55,8 @@ import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
 import { drawGore } from './gore.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { solidSection } from '../world/shafts.js';
+import { paintSection } from './shaftView.js';
 import { rememberRim } from './descent.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
@@ -64,7 +66,7 @@ import { encounterArt } from './encounterArt.js';
 import { drawContinuousGround } from './ground.js';
 import { drawVignette } from './minimap.js';
 import { drawMountain } from './mountain.js';
-import { drawCaveMouths, drawLifts, drawLedges } from './outlands.js';
+import { drawCaveMouths, drawMouthNames, drawLifts, drawLedges } from './outlands.js';
 import { drawPerson } from './people.js';
 import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument } from './trees.js';
@@ -115,6 +117,13 @@ function drawFrame() {
   locatePointer();
   const realm = pocketAt(player.x, player.y),
     place = placeOf(realm);
+  if (player.dive && solidSection(player.dive)) {
+    openView(ctx);
+    paintSection();
+    ctx.restore();
+    drawVignette();
+    return;
+  }
   if (!place?.flat && !inKiln(player)) beginLandscape();
   try {
     scene(realm, place);
@@ -231,7 +240,9 @@ function scene(realm, place) {
   drawCombat(inView, { stains: false });
   lap('draw.combat');
   rememberRim();
-  drawParty(true);
+  drawMouthNames();
+  if (player.dive) paintSection();
+  else drawParty(true);
   for (const a of art) a.front?.();
   lap('draw.party');
   wildlife();

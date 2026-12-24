@@ -124,6 +124,15 @@ const USES = [
   { find: () => waystoneNear(), hint: () => 'M · ATLAS / F · FORGE' },
 ];
 export function interactHint() {
+  if (player.rising)
+    return player.rising.lift ? 'HOLD W · RAISE LIFT   /   S · LOWER' : 'HOLD W · CLIMB ROPE   /   S · LOWER YOURSELF';
+  if (player.dive) {
+    if (player.dive.to >= 0) return player.dive.to ? 'HOLD W · KEEP CLIMBING' : 'RETURNING TO DAYLIGHT';
+    if (player.dive.sealed && player.dive.stand === 1) return 'S · DROP BACK TO CAMP';
+    return player.dive.stand
+      ? 'SPACE · JUMP UP   /   HOLD W · CLIMB   /   S · DROP'
+      : 'A / D · STEER TO A LEDGE   /   HOLD S · FALL THROUGH';
+  }
   for (const u of USES) {
     const it = u.find();
     if (it) return u.hint(it);
@@ -131,7 +140,7 @@ export function interactHint() {
   return '';
 }
 export function interact(receipt) {
-  if (!present()) return;
+  if (!present() || player.shaftUntil) return;
   for (const u of USES) {
     const it = u.use && u.find();
     if (it) return u.use(it, receipt);

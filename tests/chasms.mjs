@@ -131,7 +131,16 @@ try {
       D.interact();
       D.step(1 / 60, 2);
       D.render();
-      check(Math.abs(hero.y - shaft.y - 60) < 2 && !collides(hero.x, hero.y, r), 'ascent ' + shaft.name);
+      check(hero.rising?.lift && hero.y > DEEP && !hero.rising.t, 'lift skipped the climb ' + shaft.name);
+      D.keys({ w: true });
+      D.step(1 / 60, 47);
+      D.keys({});
+      D.render();
+      check(hero.rising?.t > 0.5 && hero.rising.t < 0.6, 'lift travel ' + shaft.name);
+      D.keys({ w: true });
+      D.step(1 / 60, 47);
+      D.keys({});
+      check(!hero.rising && Math.abs(hero.y - shaft.y - 60) < 2 && !collides(hero.x, hero.y, r), 'ascent ' + shaft.name);
     }
     // Both map and fog must project the far side of Vesperra beyond tile column 255.
     const eastern = chasms.filter((c) => c.coastal && c.bridge).sort((a, b) => b.x - a.x)[0];

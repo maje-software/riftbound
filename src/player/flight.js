@@ -1,7 +1,6 @@
 // Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
 import { riskyDeck, fragileGap } from '../world/faults.js';
 import { altAt, jumpHeight } from '../world/air.js';
-import { descents } from '../world/crossings.js';
 import { inChasm } from '../world/chasms.js';
 import { slip } from './precipice.js';
 import { spanAt } from '../world/spans.js';
@@ -16,7 +15,7 @@ import { freeFlight } from '../core/session.js';
 import { player, state } from '../core/state.js';
 import { inFight, sceneRunning } from '../encounters/rules.js';
 import { progress } from './progress.js';
-import { inCave, mouths } from '../world/caves.js';
+import { inCave } from '../world/caves.js';
 import { collides } from '../world/collision.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
 
@@ -37,6 +36,11 @@ export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 // Standing at once, wherever they are put: no flight, jump, fall or landing goes on.
 export function backOnFeet(p = player) {
   if (p.shaftUntil) p.shaftUntil = 0;
+  if (p.rising) p.rising = null;
+  if (p.dive) {
+    p.dive = null;
+    p.diveT = 0;
+  }
   if (p.ropeRide) p.ropeRide = '';
   Object.assign(p, { alt: 0, flying: false, climbing: false, holdFly: 0, boost: 0, bank: 0, airVX: 0, airVY: 0 });
   Object.assign(p, { jumpT: 0, flipAt: 0, landT: 0, fallT: 0, edgeT: 0, fallLocked: false, landing: null });
@@ -205,17 +209,10 @@ export function glide(dt, { dx, dy, speed }) {
     if (!blockedInAir(player.x, player.y + uy)) player.y += uy;
   }
 }
-// Up through the clouds, down through a gap between the islands, out of a cave's mouth.
+// Up through the clouds or down through a gap between the islands. A cave roof stops wing flight.
 function crossLayers(layer, ascending) {
   if (layer === 'ground' && ascending && player.alt >= 1)
     changeLayer(SKY, 0.5, visitedSky() ? '' : 'ABOVE THE CLOUDS · LAND ON AN ISLAND, OR LET GO TO FALL');
   else if (layer === 'sky' && !player.alt && collides(player.x, player.y, player.r)) changeLayer(0, 0.97);
-  else if (
-    layer === 'deep' &&
-    player.alt >= FLIGHT.caveRoof &&
-    (mouths.some((m) => Math.hypot(m.x - player.x, m.y - groundY(player.y)) < 80) ||
-      descents.some((m) => Math.hypot(m.target.x - player.x, m.target.y - groundY(player.y)) < 92))
-  )
-    changeLayer(0, 0.4, 'BACK IN THE DAYLIGHT');
 }
 const visitedSky = () => progress().waypoints.includes('sky');

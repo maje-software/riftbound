@@ -1,4 +1,6 @@
 // Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
+import { nearHole } from '../world/caves.js';
+import { shaftDepth, JUMP_TIME } from '../world/air.js';
 import { GAIT } from '../core/constants.js';
 import { heldForm, loadShot, twoHanded } from '../items/loadout.js';
 import { LOOSE, bowFrame } from './castArt.js';
@@ -440,6 +442,49 @@ function finish(a, t, rig, drift, dead, portrait, cue) {
       rig.freeX -= 3 * rig.guard;
       rig.freeY -= 7 * rig.guard;
     }
+  }
+  // Roll the shoulders over the knees. Release both shins just before landing.
+  const overHole = a.jumpT && !a.flipAt && !rig.ride && nearHole(a);
+  if (!dead && !portrait && a.dive?.stand) {
+    const { wait, vx, stride } = a.dive;
+    const facing = vx ? Math.sign(vx) : a.x > a.dive.x ? -1 : 1;
+    const pace = Math.min(1, Math.abs(vx) / 217);
+    Object.assign(rig, {
+      stored: true,
+      drawing: false,
+      fall: 0,
+      guard: 0,
+      dir: facing,
+      face: facing > 0 ? 0.65 : Math.PI - 0.65,
+      step: Math.sin(stride * 0.085) * pace,
+      run: pace,
+      phase: stride * 0.085,
+      dx: 1,
+      dy: 0,
+      x: 0,
+      y: wait * 46 + 1.35 * Math.sin(t * 3),
+      lean: wait * 2 + 0.13 * pace,
+      yaw: 0.72,
+    });
+  } else if (!dead && !portrait && (a.dive || overHole)) {
+    const jump = a.dive?.to >= 0 ? Math.sin((Math.PI * a.dive.time) / a.dive.duration) : 1;
+    const curl = a.dive ? jump * ease(a.diveT, 0, 0.56) * ease(shaftDepth(a), 0.97, 0.63) : ease(a.jumpT / JUMP_TIME, 0.04, 0.47);
+    Object.assign(rig, {
+      curl,
+      dir: 1,
+      face: 1.3,
+      stored: true,
+      drawing: false,
+      guard: 0,
+      step: 0,
+      rest: 0,
+      run: 0,
+      lean: 0.12 * curl,
+      yaw: 0.26,
+      look: 0.4 * curl,
+      x: -1.3 * curl,
+      y: 3 * curl,
+    });
   }
   if (a.ropeRide && !dead) {
     // Face the strand, tuck the weapon away and let the weight hang below the hands.

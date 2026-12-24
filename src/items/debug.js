@@ -18,6 +18,7 @@ import { relics as refuges } from '../encounters/refuges.js';
 import { PRIZES as dragons } from '../encounters/wyrm.js';
 import { LIGHT_LOOT } from '../encounters/maw.js';
 import { ORRERY } from '../encounters/warren.js';
+import { tongue } from '../encounters/gravemaw.js';
 import { HEART } from '../encounters/works.js';
 import * as prizes from './prizes.js';
 import { evidenceTaken, fieldGear, fieldPattern, leaveEvidence } from './field.js';
@@ -103,6 +104,7 @@ export function debugItems() {
   for (const base of Object.values(refuges)) fixed(base, 'Rare', 'Refuge');
   for (const [id, base] of Object.entries(dragons))
     fixed(base, id === 'greenbell' || id === 'bluebell' ? 'Rare' : 'Legendary', 'Kiln of Kings');
+  fixed(tongue, 'Epic', 'Gravemaw');
   for (const base of [hourglass, vein]) fixed(base, 'Legendary', 'Boss');
   for (const base of arena) for (const rarity of ['Rare', 'Epic']) rolled(base, rarity, 'Arena');
   for (const base of dungeon) rolled(base, 'Rare', 'Verdant Covenant');

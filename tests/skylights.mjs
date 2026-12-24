@@ -112,6 +112,15 @@ try {
       check(!a.ropeRide && !a.shaftUntil, 'rope did not release ' + m.name);
       D.interact();
       tick(4);
+      check(chartKey() === 'deep' && a.rising && a.ropeRide === m.name, 'climb skipped ' + m.name);
+      D.keys({ w: true });
+      tick(65);
+      D.keys({});
+      tick(10);
+      check(a.rising && a.rising.t > 0.4 && a.rising.t < 0.5, 'rope climb or pause ' + m.name);
+      D.keys({ w: true });
+      for (let i = 0; i < 100 && a.rising; i++) tick(1);
+      D.keys({});
       check(chartKey() === 'ground' && !a.fallT && Math.abs(a.y - m.y - 60) < 2, 'rope failed ' + m.name);
     }
     const cell = 51,

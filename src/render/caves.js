@@ -1,4 +1,6 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { PIT_DEPTH } from '../world/shafts.js';
+import { paintSection } from './shaftView.js';
 import { revealCave } from './descent.js';
 import { drawOverhang } from './overhang.js';
 import { layGalleries, drawPools } from './galleries.js';
@@ -10,7 +12,7 @@ import { projectLandscape } from '../render/hills.js';
 import { bellHall, deepLake } from './bellworks.js';
 import { glow } from './landscape.js';
 import { hash2 } from '../core/math.js';
-import { enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
+import { player, enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
 import { drawArchiveDoor } from '../encounters/archive.draw.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx, inView, stillCanvas } from './canvas.js';
@@ -202,12 +204,18 @@ export function drawDeepScene() {
   for (const c of chests) shed(c.x, c.y, 130);
   drawCombat(inView);
   revealCave();
-  drawParty();
+  if (player.dive) paintSection();
+  else drawParty();
   ctx.restore();
   for (const s of slots) lights.push([s.avatar.x, s.avatar.y - 10, s === localSlot ? 430 : 300]);
   for (const p of projectiles) shed(p.x, p.y, 110);
   for (const p of enemyShots) shed(p.x, p.y, 110);
-  drawDarkness();
+  if (player.dive) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, 1 - (PIT_DEPTH - player.dive.depth) / 160));
+    drawDarkness();
+    ctx.restore();
+  } else drawDarkness();
   // Dust in the light.
   ctx.fillStyle = '#bfe8ff';
   for (let i = 0; i < 40; i++) {

@@ -304,7 +304,7 @@ export function bellHall(h) {
       o(d * 71, -42, 8, 16, '#ffbf62');
       glow(d * 71, -42, 69, '#ff8b32', 0.81);
     }
-    plaque('↑  RETURN TO THE SURFACE  ·  ' + prettyKey('e'), 0, -80);
+    plaque('↑  CLIMB TO THE SURFACE  ·  ' + prettyKey('e'), 0, -80);
   } else if (h.kind === 'vault') {
     for (let i = 0; i < 33; i++) o(Math.sin(i * 7) * 96, 15 + Math.cos(i * 4) * 36, 8, 4, i % 3 ? brass : ivory);
     eye(0, -106, 0.36, c);

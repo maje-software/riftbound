@@ -2,6 +2,7 @@
 import { terrainHash as rand } from '../core/math.js';
 import { state, player } from '../core/state.js';
 import { worldSeed } from '../core/seed.js';
+import { reaches } from '../world/shafts.js';
 import { camps, ropes, underRegion, localRock, inPool, wildFloor } from '../world/underlands.js';
 import { terrainZ } from '../world/elevation.js';
 import { W, H, ctx, cam, inView } from './canvas.js';
@@ -290,6 +291,14 @@ function camp(q, lights) {
   }
   pitCrew(x, y, t);
   title(x, y - 270, q.name.toUpperCase());
+  if (reaches.has(q.name)) {
+    for (let i = 0; i < 3; i++) {
+      const v = y - 78 - i * 15 - 5 * Math.sin(t * 3 - i);
+      stroke(ctx, 4, '#150f24', x - 12, v, x, v - 8, x + 12, v);
+      stroke(ctx, 2, '#ffd886', x - 12, v, x, v - 8, x + 12, v);
+    }
+    title(x, y + 95, '↑ CRYSTAL SHELVES');
+  }
 }
 function bats(x, y, t, k) {
   for (let i = 0; i < 5; i++) {

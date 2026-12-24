@@ -18,7 +18,8 @@ import { guardMob } from './sky.js';
 
 export const mouths = []; // { x, y, name } on the ground; the hall below has the same x and y (+DEEP)
 // A cave mouth uses its painted ellipse. The whole cut behind a lift platform connects to the hall.
-export const THROAT = { rx: 68, ry: 40 };
+export const THROAT = { rx: 56, ry: 35 };
+export const nearHole = (a) => mouths.find((m) => !m.tint && Math.hypot(a.x - m.x, a.y - m.y) < 85);
 const liftCuts = new Map();
 export function openingAt(x, y) {
   if (y < 0 || y > world.h) return;

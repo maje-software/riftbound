@@ -1,5 +1,5 @@
 // Controllable parabolic jump. Walking and dashing still obey walls, ledges and the underlying walkable layer.
-import { player, state } from '../core/state.js';
+import { player, curSlot, state } from '../core/state.js';
 import { charging } from './onslaught.js';
 import { mayAct } from './ready.js';
 import { gameSfx } from '../core/events.js';
@@ -7,7 +7,7 @@ import { drumAt } from '../world/disputes.js';
 import { setSupport, terrainZ } from '../world/elevation.js';
 import { lip, rockFace } from '../world/scarps.js';
 import { arcZ, canFlip, launchJump, JUMP_TIME, LAND_TIME, MAX_JUMP_TIME } from '../world/air.js';
-import { openingAt } from '../world/caves.js';
+import { nearHole, openingAt } from '../world/caves.js';
 import { crossingAt, inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
 import { fragileGap } from '../world/faults.js';
@@ -18,9 +18,14 @@ const hops = new WeakMap();
 function takeSpring() {
   const previous = hops.get(player);
   hops.delete(player);
-  const pad = crossingAt(player.x, player.y);
-  if (!pad || player.caged || player.surfaceId) return;
+  if (player.caged || player.surfaceId) return;
   const k = state.input.keys;
+  let pad = crossingAt(player.x, player.y);
+  if (!pad && !(k.a || k.d || k.w || k.s || k.arrowleft || k.arrowright || k.arrowup || k.arrowdown)) {
+    const hole = nearHole(player);
+    if (hole) pad = { dive: hole };
+  }
+  if (!pad) return;
   const direction = Number(!!(k.s || k.arrowdown)) - Number(!!(k.w || k.arrowup));
   let target = pad.dive,
     step;
@@ -59,6 +64,10 @@ function springStep() {
 
 export function jump() {
   if (!mayAct()) return;
+  if (player.dive) {
+    curSlot.sectionJump = true;
+    return;
+  }
   if (charging() || player.jumpT || player.landT || player.alt || player.fallT || player.dash > 0 || player.mounting) return;
   launchJump(player);
   takeSpring();

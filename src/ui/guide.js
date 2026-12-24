@@ -223,7 +223,11 @@ const PAGES = {
       ) +
       article(
         'Descending into the Underroads',
-        `Jump into a glowing cave mouth or a lamp-marked lift shaft. At marked ravines, press ${key(' ')} on the turquoise sigil to catch the magic rope. At broken crossings, tap ${key(' ')} once per stone. Hold ${key('w')} or ${key('s')} to choose a direction. Jump sideways to drop below. Follow the tunnels on your minimap or open the underground atlas with ${key('m')}. Press ${key('e')} at an arch or magic rope to climb out. The depth beneath the rim is shown on your minimap. Ordinary ravines and pits inside the caves are still dangerous.`,
+        `Press ${key('e')} at a glowing sinkhole to jump in. Steer with ${key('a')} or ${key('d')} to land on a gold-edged ledge. Fall down the middle or hold ${key('s')} to drop through. At a ravine, tap ${key(' ')} on the turquoise seal to grab the rope or once per stone to cross. Choose a direction with ${key('w')} or ${key('s')}. Ordinary ravines and pits inside caves are still dangerous.`,
+      ) +
+      article(
+        'Climbing back to daylight',
+        `Follow an up arrow on the underground atlas (${key('m')}). Press ${key('e')} at the arch, rope or lift, then hold ${key('w')} to climb. Tap ${key(' ')} on a ledge to jump up just one level. Look for gold arrows above campfires. Those climbs lead to miners’ caches. Hold ${key('s')} to drop back to camp.`,
       ) +
       article(
         'Vesperra and the Underroads',

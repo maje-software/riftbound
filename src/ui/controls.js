@@ -211,6 +211,8 @@ function keyDown(e) {
   }
   if (SCROLLS.includes(k)) e.preventDefault();
   if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
+  // A climb clears the held key at the lip. OS repeats must not walk the hero straight back into the opening.
+  if (e.repeat && (k === 'w' || k === 'arrowup') && !input.keys[k]) return;
   input.keys[k] = true;
   if (HOLD[k]) HOLD[k]();
   else if (!e.repeat) PRESS[k]?.(e, k);

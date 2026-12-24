@@ -1,9 +1,9 @@
 // On the ground map: cave mouths and the high ledges.
 import { hash2 } from '../core/math.js';
-import { state } from '../core/state.js';
+import { state, player } from '../core/state.js';
 import { ctx, stillCanvas, inView } from './canvas.js';
 import { drawMushroom } from './caves.js';
-import { circle, fade, poly, still, tau } from './battlePaint.js';
+import { fade, poly, still, tau } from './battlePaint.js';
 import { light } from './gradients.js';
 import { mouths, THROAT } from '../world/caves.js';
 import { terrainZ } from '../world/elevation.js';
@@ -17,51 +17,105 @@ const oval = (x, y, rx, ry, color) => {
   ctx.ellipse(x, y, rx, ry, 0, 0, 6.283);
   ctx.fill();
 };
-// Cut stone gives way to a dark vertical wall. The ellipse inside the rim is also the foot test.
-export function paintThroat() {
+// Raw turf broken over a hollow. Keep the walkable lip tight to the contact ellipse.
+export function paintThroat(m) {
   const { rx, ry } = THROAT;
-  oval(0, 9, rx + 31, ry + 18, '#12152688');
-  const point = (i, pad) => {
-    const a = (i * tau) / 22;
-    return [Math.cos(a) * (rx + pad), Math.sin(a) * (ry + pad * 0.66)];
+  const [grass, moss, tip, deep, rock, stone] = crownTones[regionAt(m.x, m.y).id] || crownTones.plains;
+  const rand = (i) => hash2(i, m.x + m.y);
+  const n = 32;
+  const point = (i, extra = 0) => {
+    const a = (i * tau) / n;
+    return [Math.cos(a) * (rx + extra), Math.sin(a) * (ry + extra * 0.72)];
   };
-  for (let i = 0; i < 22; i++) {
-    const rand = hash2(i, 51),
-      width = 16 + 10 * rand;
-    const a = point(i, 0),
-      b = point(i + 1, 0),
-      c = point(i + 1, width),
-      d = point(i, width);
-    const face = [a, b, c, point(i + 0.5, width + 4), d];
-    poly(
-      face.map(([x, y]) => [x, y + 6]),
-      '#2d2537',
-      '#201926',
-      2,
-    );
-    poly(face, rand < 0.33 ? '#655973' : rand < 0.66 ? '#837284' : '#73697a', '#292136', 1.6);
-    poly([d, c, point(i + 0.6, width - 6)], rand > 0.62 ? '#91a879' : '#c2a798');
-    poly([a, b, point(i + 0.8, 5)], '#494059');
-  }
-  circle(0, 0, rx, ry, fade(0, -ry, 0, ry, '#47344b', '#111327', '#050714'), 0, '#151020', 2);
+  const edge = Array.from({ length: n }, (_, i) => point(i, 5 + 13 * rand(i)));
+  const lip = edge.map((_, i) => point(i, rand(i + 40) * 6 - 3));
+  poly(edge, deep + '80');
+  poly(lip, fade(0, -ry, 0, ry, '#302b45', '#09091e', '#050611'), '#121020', 3);
   ctx.save();
   ctx.clip();
-  for (let i = 11; i < 22; i++) {
-    const a = point(i, 0),
-      b = point(i + 1, 0);
-    poly([a, b, [b[0] * 0.72, 28], [a[0] * 0.72, 28]], i % 2 ? '#241c32' : '#17172a', '#121023', 1.4);
-    poly([a, b, [a[0] * 0.92, a[1] + 9]], '#544363');
+  // Deep facets behind a few roots and cool seams of light.
+  for (let i = n / 2; i < n; i++) {
+    const a = lip[i],
+      b = lip[(i + 1) % n],
+      c = [a[0] * 0.8, 28 + 15 * rand(i + 60)];
+    poly([a, b, [b[0] * 0.81, 39], c], i % 3 ? '#302841' : '#201e34');
+    poly([a, b, c], i % 2 ? '#48405b' : '#3a354d');
+    poly([a, b, [a[0] * 0.96, a[1] + 8]], stone);
+    if (i % 4 === 0) poly([a, [a[0] + 3, a[1] + 4], [a[0] * 0.94, a[1] + 22]], '#79edce');
   }
-  oval(0, 23, 56, 26, '#090e1e');
-  // Rope ladder fastened to the far lip.
-  for (const x of [-42, -23]) beam(x, -36, x + 6, 30, 2, '#ba8754');
-  for (let i = 0; i < 7; i++) beam(-43 + i, -29 + i * 9, -22 + i, -30 + i * 9, 3, '#c38b55');
-  ctx.fillStyle = fade(0, -21, 0, 30, '#05071400', '#070d20e6');
-  ctx.fillRect(-rx, -21, rx * 2, 56);
+  ctx.fillStyle = fade(0, -ry, 0, 22, '#08051a00', '#070c2490', '#050617');
+  ctx.fillRect(-rx - 4, -ry - 4, rx * 2 + 8, ry * 2 + 8);
+  for (const i of [18, 21, 22, 27, 30]) {
+    const [x, y] = lip[i];
+    const d = 9 + rand(i + 80) * 16;
+    poly(
+      [
+        [x - 3, y],
+        [x + 4, y],
+        [x + 1, y + d * 0.48],
+        [x + 3, y + d],
+        [x - 2, y + d * 0.6],
+      ],
+      moss,
+      '#181727',
+      1,
+    );
+    poly(
+      [
+        [x - 2, y + d * 0.5],
+        [x - 6, y + d * 0.37],
+        [x - 1, y + d * 0.31],
+      ],
+      tip,
+    );
+  }
   ctx.restore();
-  for (const x of [-42, -23]) {
-    beam(x, -43, x, -28, 5, '#99633e');
-    oval(x, -42, 3.6, 2.3, '#f7d597');
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n,
+      a = lip[i],
+      b = lip[j],
+      c = edge[j],
+      d = edge[i];
+    const u = point(i + 0.45, 5);
+    poly([a, b, c, d], i % 5 === 0 ? rock : moss);
+    poly([a, b, u], i < n / 2 ? stone : deep);
+    if (rand(90 + i) > 0.33) {
+      const [x, y] = d,
+        h = 4 + rand(i + 75) * 9;
+      poly([[x - 6, y + 2], [x - 8, y - h], [x - 2, y - 3], [x + 4, y - h * 0.8], [x + 3, y + 3], u], grass);
+      poly(
+        [
+          [x - 6, y + 2],
+          [x - 8, y - h],
+          [x - 3, y],
+        ],
+        tip,
+      );
+    }
+    if (i % 5 === 1) {
+      const [x, y] = u;
+      poly(
+        [
+          [x - 7, y + 3],
+          [x - 3, y - 6],
+          [x + 5, y - 7],
+          [x + 9, y + 1],
+          [x + 1, y + 5],
+        ],
+        rock,
+        deep,
+        1,
+      );
+      poly(
+        [
+          [x - 7, y + 3],
+          [x - 3, y - 6],
+          [x + 5, y - 7],
+          [x + 1, y - 1],
+        ],
+        stone,
+      );
+    }
   }
 }
 export function drawCaveMouths() {
@@ -69,8 +123,9 @@ export function drawCaveMouths() {
     if (!inView(m.x, m.y, 190)) continue;
     if (m.tint) continue;
     ctx.save();
-    ctx.translate(m.x, m.y);
-    still('Underroads open shaft', 224, 152, 73, paintThroat);
+    const y = m.y;
+    ctx.translate(m.x, y);
+    still('sinkhole ' + m.name, 184, 144, 78, () => paintThroat(m));
     light(ctx, 0, 22, 65 + 4 * Math.sin(state.time * 2), '#42e3ef88', 0.4);
     for (let i = 0; i < 11; i++) {
       const k = (state.time * 0.48 + hash2(i, 8)) % 1;
@@ -78,16 +133,24 @@ export function drawCaveMouths() {
       oval((hash2(i, 2) - 0.5) * 84 + Math.sin(5 * k + i) * 5, 19 - k * 51, 1.2, 1.9, '#acfffc');
     }
     ctx.restore();
-    drawMushroom(m.x - 92, m.y + 30, 1.4, 170, 1);
-    drawMushroom(m.x + 94, m.y + 26, 1.2, 280, 2);
+    drawMushroom(m.x - 62, y + 19, 0.83, 170, 1);
+    drawMushroom(m.x - 73, y + 12, 0.54, 158, 3);
+    drawMushroom(m.x + 60, y - 7, 0.76, 274, 2);
+  }
+}
+// Keep the entrance name clear of the nearby plants and out of the fading surface.
+export function drawMouthNames() {
+  for (const m of mouths) {
+    if (m.tint || !inView(m.x, m.y, 190) || player.dive?.name === m.name) continue;
+    const y = m.y - terrainZ(m.x, m.y);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold 14px Georgia';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#0b0a12bb';
     ctx.fillStyle = '#eadcc2';
-    ctx.strokeText(m.name.toUpperCase(), m.x, m.y - 77);
-    ctx.fillText(m.name.toUpperCase(), m.x, m.y - 77);
+    ctx.strokeText(m.name.toUpperCase(), m.x, y - 65);
+    ctx.fillText(m.name.toUpperCase(), m.x, y - 65);
     ctx.restore();
   }
 }

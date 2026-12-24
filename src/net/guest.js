@@ -1,5 +1,6 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
-import { LAND_TIME, shaftTime } from '../world/air.js';
+import { shaftKeys } from '../world/shafts.js';
+import { LAND_TIME, advanceShaft } from '../world/air.js';
 import { upper } from '../world/spans.js';
 import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
@@ -322,7 +323,12 @@ function netGuestApply(m) {
         // A shaft is host-timed, even for the player who normally predicts their own falls.
         if (s.avatar.shaftUntil) {
           s.avatar.dash = 0;
-          s.avatar.fallT = shaftTime(s.avatar, state.time);
+          if (s.avatar.dive) {
+            s.avatar.x = s.hostX;
+            s.avatar.y = s.hostY;
+            setSupport(s.avatar);
+          }
+          advanceShaft(s.avatar, state.time);
         } else if (dropping) {
           s.avatar.fallT = 0;
           s.avatar.landT = LAND_TIME;
@@ -483,6 +489,7 @@ export function netGuestSend(dt) {
       jf: a.flipAt ? +a.flipAt.toFixed(3) : undefined,
       jl: a.landT ? +a.landT.toFixed(3) : undefined,
       ds: a.dash > 0 ? +a.dash.toFixed(3) : undefined,
+      climb: a.dive || a.rising ? shaftKeys(localSlot.live.keys, localSlot.sectionJump) : undefined,
       ft: a.fallT ? +a.fallT.toFixed(3) : undefined,
       bank: a.alt ? +(a.bank || 0).toFixed(2) : undefined,
       hold: !!input.holdAttack,
@@ -490,5 +497,6 @@ export function netGuestSend(dt) {
     },
     'host',
   );
+  localSlot.sectionJump = false;
   via.length = 0;
 }

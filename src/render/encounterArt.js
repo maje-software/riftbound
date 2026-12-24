@@ -1,4 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { drawGravemaw, drawBells } from '../encounters/gravemaw.draw.js';
 import {drawCourtFoe} from '../encounters/hemon.draw.js';
 import { drawTitan, drawTitanGround, drawTitanHazards } from '../encounters/titan.draw.js';
 import { drawBreachGround, drawBreachHazards, drawInvader, drawBreachSky } from '../encounters/breach.draw.js';
@@ -33,6 +34,7 @@ import { clockmaker, foundryGate } from '../encounters/works.draw.js';
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
+    gravemaw: { section: drawGravemaw, ledges: drawBells },
     muster:residentArt,
     titan: { rigid:true, mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
     breach: { rigid:true, ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },

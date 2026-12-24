@@ -49,7 +49,7 @@ function ceiling(o, x, y, s) {
   else {
     g.save();
     g.translate(o.x, o.y - z);
-    onSurface(g, paintThroat);
+    onSurface(g, () => paintThroat(o.m));
     g.globalCompositeOperation = 'destination-out';
     g.beginPath();
     g.ellipse(0, 0, o.rx - 1, o.ry - 1, 0, 0, Math.PI * 2);
@@ -73,6 +73,7 @@ function ceiling(o, x, y, s) {
 
 export function drawOverhang(lights) {
   if (!mainland) return;
+  if (player.dive) return;
   const depth = belowDaylight(player);
   if (depth > 274) return;
   let opening,

@@ -2,10 +2,10 @@
 import { ctx, cam, canvas, liveCanvas, W, H } from './canvas.js';
 import { player } from '../core/state.js';
 import { terrainSmooth as smooth } from '../core/math.js';
-import { ropeDepth, SHAFT_DEPTH } from '../world/air.js';
+import { shaftDepth, SHAFT_DEPTH } from '../world/air.js';
 
 let surface, rim;
-// Once per ride, before painting any party members. No copy of the rider or HUD.
+// Once per descent, before painting any party members. No copy of the rider or HUD.
 export function rememberRim() {
   if (!player.ropeRide || rim?.until === player.shaftUntil) return;
   const scale = Math.min(canvas.width / W, 2048 / W, 1440 / H);
@@ -29,7 +29,7 @@ export function rememberRim() {
 }
 export function revealCave() {
   if (!player.ropeRide || rim?.until !== player.shaftUntil) return;
-  const d = ropeDepth(player);
+  const d = shaftDepth(player);
   if (d > 0.96) return;
   const x = player.x - rim.x,
     y = player.y - player.z - SHAFT_DEPTH - rim.y;

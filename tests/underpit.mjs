@@ -42,14 +42,17 @@ try {
       for (let i = 0; i < 30 && !a.shaftUntil; i++) tick(1);
       D.keys({});
       const lip = { x: a.x, y: a.y };
+      if (!m.tint) check(a.dive?.name === m.name && !a.ropeRide && a.diveT === 1, 'jump repeated at ' + m.name);
       tick(8);
       check(a.shaftUntil && chartKey() === 'ground' && liftOf(a) < 0, 'no descent into ' + m.name);
-      tick(22);
+      tick(m.tint ? 22 : 76);
+      if (!m.tint) check(a.dive.depth > 500 && a.dive.depth < 800 && !a.dive.stand, 'shaft depth or centre route at ' + m.name);
       check(a.shaftUntil && chartKey() === 'deep' && liftOf(a) > 0, 'no lower approach at ' + m.name);
-      tick(32);
+      tick(m.tint ? 32 : 100);
       check(!a.fallT && !a.shaftUntil && !state.dead && a.hp === hp, 'unsafe arrival at ' + m.name);
       check(!collides(a.x, a.y, a.r) && progress().depths.includes(m.name), 'blocked landing at ' + m.name);
       if (!m.tint) check(Math.hypot(a.x - lip.x, groundY(a.y) - lip.y) < 0.01, 'jump displaced at ' + m.name);
+      tick(12); // Let the landing crouch finish before attempting the next jump.
     }
     const first = mouths[0];
     D.teleport(first.x, first.y + 60);
@@ -63,11 +66,42 @@ try {
     D.keys({ w: true });
     tick(14);
     D.keys({});
-    tick(50);
-    check(chartKey() === 'deep' && progress().depths.length === mouths.length, 'repeat walk-in discovery');
-    D.interact();
-    tick(50);
-    check(chartKey() === 'ground' && !a.fallT, 'climb returned inside the opening');
+    check(a.dive && !a.ropeRide && liftOf(a) > 0, 'walk-in did not start the leap');
+    tick(220);
+    check(
+      !a.dive && !a.shaftUntil && chartKey() === 'deep' && progress().depths.length === mouths.length,
+      'repeat walk-in discovery',
+    );
+    function climb() {
+      D.interact();
+      tick(70);
+      check(a.dive?.stand === 6 && chartKey() === 'deep', 'first ledge skipped');
+      D.act({ type: 'jump' });
+      tick(62);
+      check(a.dive?.stand === 5, 'single jump overshot its shelf');
+      D.keys({ w: true });
+      const steps = new Set([a.dive.stand]);
+      for (let i = 0; i < 420 && a.dive; i++) {
+        tick(1);
+        if (a.dive?.stand) steps.add(a.dive.stand);
+      }
+      D.keys({});
+      tick(12);
+      check(
+        steps.size === 5 && chartKey() === 'ground' && !a.fallT && !a.dive,
+        'climb missed a landing or returned inside the opening',
+      );
+    }
+    climb();
+    // Jumping in place at the rim targets the centre without a second takeoff.
+    D.act({ type: 'jump' });
+    tick(18);
+    check(a.jumpT && !a.shaftUntil && a.y < first.y + 40, 'standing jump missed the opening');
+    tick(22);
+    check(a.dive?.name === first.name && a.diveT === 1 && !a.ropeRide, 'standing jump missed the tuck');
+    tick(190);
+    check(chartKey() === 'deep' && !a.shaftUntil && !a.dive && !a.fallT, 'standing jump did not land');
+    climb();
     progress().skyborne = true;
     D.keys({ ' ': true });
     tick(48);
@@ -75,9 +109,76 @@ try {
     tick(48);
     check(a.alt && !a.shaftUntil && chartKey() === 'ground', 'open wings fell through the mouth');
     D.keys({});
-    tick(124);
+    tick(260);
     check(!a.alt && !a.fallT && chartKey() === 'deep', 'folded wings missed the descent');
     progress().skyborne = false;
+    const { maw, cellar, tongue } = await import('/src/encounters/gravemaw.js');
+    const { reaches } = await import('/src/world/shafts.js');
+    const { camps } = await import('/src/world/underlands.js');
+    const mill = mouths.find((m) => m.name === cellar);
+    const landOn = (level) => {
+      D.keys({ w: true });
+      for (let i = 0; i < 150 && a.dive?.stand !== level; i++) tick(1);
+      D.keys({});
+      check(a.dive?.stand === level, 'failed to reach shelf ' + level + ' in ' + a.dive?.name);
+    };
+    const drop = () => {
+      D.keys({ s: true });
+      tick(212);
+      D.keys({});
+      check(!a.dive && !a.fallT && chartKey() === 'deep' && !collides(a.x, a.y, a.r), 'blocked floor on drop');
+    };
+    D.teleport(mill.x, mill.y + 71);
+    D.interact();
+    tick(34);
+    D.keys({ d: true });
+    tick(55);
+    D.keys({});
+    check(a.dive?.stand === 1, 'could not steer onto the first ledge');
+    drop();
+    const walkOut = (n) => {
+      landOn(n);
+      D.keys(n % 2 ? { d: true } : { a: true });
+      tick(60);
+      D.keys({});
+    };
+    const climbFromFloor = () => {
+      D.teleport(mill.x, mill.y + D.DEEP);
+      D.interact();
+      walkOut(6);
+    };
+    climbFromFloor();
+    check(maw.mode === 'hunt' && maw.hits === 1, 'missed the hidden encounter');
+    tick(156);
+    D.render();
+    check(maw.target === 6, 'missing strike warning');
+    tick(120);
+    check(!a.dive && maw.mode === 'sleep', 'claw strike or reset failed');
+    for (let round = 0; round < 2; round++) {
+      climbFromFloor();
+      for (const id of [5, 4, 2]) walkOut(id);
+      D.render();
+      check(maw.mode === 'broken' && progress().bosses.includes('gravemaw'), 'bells did not defeat the boss');
+      check(curSlot.bag.filter((it) => it.name === tongue.name).length === 1, 'missing or repeated trinket');
+      drop();
+    }
+    for (const name of reaches) {
+      const q = camps.find((h) => h.name === name);
+      D.teleport(q.x, q.y);
+      D.interact();
+      D.keys({ w: true });
+      tick(360);
+      D.keys({});
+      check(a.dive?.stand === 1 && progress().highCaches.includes(name), 'cache or sealed roof at ' + name);
+      D.render();
+      drop();
+    }
+    const { heroData, readHero } = await import('/src/save/hero.js');
+    const save = readHero(JSON.stringify(heroData()));
+    check(
+      save?.progress.highCaches.length === reaches.size && save.bag.some((it) => it.name === tongue.name),
+      'climb rewards lost on save',
+    );
     const shaft = pits.find((c) => c.shaft),
       vault = pits.find((c) => !c.shaft);
     check(shaft && vault, 'missing pit family');

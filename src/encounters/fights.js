@@ -27,7 +27,7 @@ import { eliteFight } from '../enemies/elites.js';
 import { rareFight } from '../enemies/rares.js';
 import { mercyFight } from '../quests/shipwreck.js';
 import { talkFight } from '../quests/talk.js';
-import { exploringFight } from '../world/exploring.js';
+import { exploringFight, gravemawFight } from '../world/exploring.js';
 import { worksFight } from './works.js';
 
 // Each fight is described at the end of its own file. Everything except id, busy and reset is optional:
@@ -88,6 +88,7 @@ export function fights() {
     matriarchFight,
     ancientFight,
     exploringFight,
+    gravemawFight,
     warFight,
     eliteFight,
     rareFight,

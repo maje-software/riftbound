@@ -4,6 +4,7 @@ import { auraPulses } from '../enemies/auras.js';
 import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
+import { solidSection } from '../world/shafts.js';
 import { drawDanger } from './shapes.js';
 import { drawScenery } from './destruction.js';
 import { indexSites } from '../world/siteIndex.js';
@@ -242,6 +243,8 @@ function paintMember(s) {
 }
 export function drawMember(s) {
   const a = s.avatar;
+  // A teammate deep in a shaft is hidden by the rock from either floor.
+  if (a.dive && a.dive.name !== localSlot.avatar.dive?.name && solidSection(a.dive)) return;
   ctx.save();
   const foot = project(a.x, a.y, a.z);
   ctx.translate(0, foot.y - a.y);

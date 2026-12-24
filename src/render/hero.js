@@ -1,6 +1,6 @@
 // One articulated hero, from the ground contacts and hips up to the spine, hands, head and wing roots.
 import { reins } from './riding.js';
-import { elbow } from './kinematics.js';
+import { elbow, legChain } from './kinematics.js';
 import { cloak } from './cloaks.js';
 import { pinions } from './pinions.js';
 import { helmShadow } from './greatHelms.js';
@@ -286,7 +286,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     if (v.ranger) quiver(g, b, v);
     g.restore();
   }
-  boots(g, b, v);
+  if (rig.curl === undefined) boots(g, b, v);
   if (ride) reins(g, v);
   const breadth = v.breadth;
   g.save();
@@ -300,6 +300,15 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   // Connect the neck and shoulder line before overlapping collars, pauldrons and the head.
   p(v.skin, [-6, -23, 7, -23, 9, -12, -8, -12]);
   outfit(g, b, v);
+  if (rig.curl !== undefined) {
+    // The raised legs overlap the coat and sit behind the forearms.
+    g.save();
+    g.scale(1 / breadth, 1);
+    g.rotate(-lean);
+    g.translate(-bodyX, -bodyY);
+    boots(g, b, v);
+    g.restore();
+  }
   // Cast the lower rim onto the collar, leaving the chest insignia readable.
   if (!back) oval(1.6 * turn, -16.8, kit.head?.design?.rear ? 14 : 11, 3.7, '#0a061c63');
 
@@ -334,6 +343,14 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
         hand.y = idleY + (hand.y - idleY) * hold - Math.sin(hold * Math.PI) * 4;
       } else hand = { x: idleX, y: idleY };
     }
+    if (rig.curl !== undefined) {
+      const k = rig.curl;
+      const { kneeX, kneeY } = legChain(v, s);
+      const x = kneeX - 2.8 * s - bodyX,
+        y = kneeY + 8 - bodyY;
+      hand.x += ((x * Math.cos(lean) + y * Math.sin(lean)) / breadth - shoulder - hand.x) * k;
+      hand.y += (y * Math.cos(lean) - x * Math.sin(lean) + 13 - hand.y) * k;
+    }
     if (rig.haul !== undefined) {
       const x = 18 - bodyX,
         y = (-17 - s * 8 + s * rig.haul * 6 - 18 * (1 - height)) / height - bodyY;
@@ -343,7 +360,11 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
       };
     }
     if (s < 0) guard = { x: hand.x + shoulder, y: hand.y - 13 };
-    const { elbowX, elbowY } = elbow(hand, s, drawing, gripping);
+    let { elbowX, elbowY } = elbow(hand, s, drawing, gripping);
+    if (rig.curl) {
+      elbowX += (s * 3 - elbowX) * rig.curl;
+      elbowY += (13 - elbowY) * rig.curl;
+    }
     sleeve(g, b, v, s, hand, elbowX, elbowY);
     g.restore();
     if (s > 0) pauldron(g, b, v, s, shoulder);
@@ -383,7 +404,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   faceArt(g, b, v, kit.head?.base || null);
   g.restore();
   pauldron(g, b, v, -1, leftCap);
-  if (!a.portraitStill && !a.ropeRide) offhand(g, b, v, guard, lean, gripping, dead);
+  if (!a.portraitStill && !a.ropeRide && !a.dive && rig.curl === undefined) offhand(g, b, v, guard, lean, gripping, dead);
   g.restore();
   if (back) carried();
   if (!behind) sword();

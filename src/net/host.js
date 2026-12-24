@@ -149,6 +149,12 @@ function guestState(s, d) {
   const busy = s.sim.talentsPaused || s.sim.shopOpen;
   s.live.holdAttack = !busy && !!d.hold;
   s.live.aimWorld = pointOf(d.aim);
+  // Guests send directions, never a ledge or a height. Preserve a tap between host ticks.
+  if (a.dive || a.rising) {
+    const k = follows && !busy && Number.isInteger(d.climb) && d.climb >= 0 && d.climb < 32 && (d.climb & 3) !== 3 ? d.climb : 1;
+    s.sectionKeys = k | (s.sectionKeys & 16);
+    return;
+  }
   // While a charge is in flight the host advances it, then confirms the endpoint via tp.
   if (a.shaftUntil || charging(a) || !follows || !pointOf(d)) return;
   // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).

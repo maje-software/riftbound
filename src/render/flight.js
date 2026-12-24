@@ -120,6 +120,54 @@ function shaftBody(paint) {
   const { x, y } = player;
   const depth = dropDepth(player.fallT || 0) / SHAFT_DEPTH;
   const cover = sin(PI * depth);
+  if (player.dive) {
+    const arc = player.diveT;
+    if (arc < 0.35) {
+      ctx.save();
+      dust(x, y + 7, arc / 0.35, 10, false);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(x, y - liftOf(player) - 15);
+    if (player.dive.stand) {
+      ctx.fillStyle = '#08052199';
+      ctx.beginPath();
+      ctx.ellipse(0, 32, 24, 6, 0, 0, tau);
+      ctx.fill();
+    } else ctx.rotate(0.14 * sin(PI * arc) - 0.13 * cover);
+    if (curSlot !== localSlot) ctx.globalAlpha *= 1 - cover * 0.36;
+    if (cover > 0 && !player.dive.stand) {
+      ctx.save();
+      ctx.globalAlpha *= cover * 0.74;
+      light(ctx, 0, 0, 75, '#66ffe746');
+      for (let i = 0; i < 14; i++) {
+        const u = (i % 2 ? -1 : 1) * (36 + ((i * 23) % 68));
+        const v = 92 - ((i * 97 + depth * 300) % 195);
+        ctx.fillStyle = i % 3 ? '#83ece4a6' : '#fff3bb';
+        ctx.fillRect(u, v, 1.4, 3 + (i % 4) * 3);
+      }
+      ctx.restore();
+    }
+    ctx.translate(-x, 15 - y);
+    paint();
+    ctx.restore();
+    return;
+  }
+  if (player.rising?.lift) {
+    ctx.save();
+    ctx.translate(0, -liftOf(player));
+    for (let i = -2; i <= 2; i++) {
+      ctx.fillStyle = i % 2 ? '#855441' : '#ac7652';
+      ctx.fillRect(x - 39, y + 13 + i * 5, 78, 5);
+    }
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#dfb272';
+      ctx.fillRect(x + s * 37, y - 260, 3, 278);
+    }
+    paint();
+    ctx.restore();
+    return;
+  }
   if (player.ropeRide) {
     const t = state.time;
     const foot = y - liftOf(player);

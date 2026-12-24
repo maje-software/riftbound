@@ -72,6 +72,11 @@ export function boots(g, b, v) {
       oval(2, -7, 1.4, 1.4, '#fff8c6');
     }
     g.restore();
+    if (rig.curl && !rank) {
+      oval(kneeX, kneeY, 6 * size, 6, ink);
+      oval(kneeX, kneeY, 5 * size, 5, hide);
+      oval(kneeX - 0.6, kneeY - 2.3, 3.4 * size, 1.6, shine);
+    }
     if (rank) {
       g.save();
       g.translate(kneeX, kneeY);

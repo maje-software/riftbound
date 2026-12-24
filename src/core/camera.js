@@ -4,7 +4,7 @@ import { titan, titanBody } from '../encounters/titan.js';
 import { palaces } from '../world/palaces.js';
 import { courtSide } from '../world/states.js';
 import { keepWeight } from '../world/citadel.js';
-import { liftOf, ropeDepth } from '../world/air.js';
+import { liftOf, shaftDepth } from '../world/air.js';
 import { focus } from './scout.js';
 import { DUNGEON_BOUNDS, FAR_ROOMS, MAW_GATE, OVERWORLD_WIDTH, pocketAt, world } from './constants.js';
 import { clamp, terrainSmooth } from './math.js';
@@ -54,7 +54,14 @@ function openView(p, realm) {
   // Track projected feet, including the entire jump and flight arc. Leave the camera
   // on the last floor for a plunge into the abyss. Scout targets have no height.
   // Let the rider travel down the screen before the camera settles onto the cave floor.
-  const lag = p.ropeRide ? Math.min(62, H * 0.09) * Math.sin(Math.PI * ropeDepth(p)) : 0;
+  // Pull sideways with the climber but keep the opposite takeoff edge visible.
+  const span = p.dive ? terrainSmooth(0, 0.17, shaftDepth(p)) * terrainSmooth(1, 0.84, shaftDepth(p)) : 0;
+  const centre = p.x + (p.dive ? p.dive.x - p.x : 0) * span * Math.min(0.84, W / 900);
+  const lag = p.dive
+    ? -Math.min(46, H * 0.065) * span
+    : p.ropeRide
+      ? Math.min(62, H * 0.09) * Math.sin(Math.PI * shaftDepth(p))
+      : 0;
   const height = (p.z || 0) + (p.fallT && !p.shaftUntil ? 0 : liftOf(p)) + lag;
   const roof = realm && realm !== 'tide' ? Math.min(H * 0.15, 86) : 0;
   let gate = 0,
@@ -69,7 +76,7 @@ function openView(p, realm) {
     if (weight) lift = weight * clamp(p.y - height - giant.y + giant.z + 275 - H * 0.38, 0, H * 0.17);
   }
   return {
-    x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
+    x: clamp(centre - W / 2, 0, Math.max(0, cameraRight() - W)),
     y: clamp(p.y - H / 2 - height - Math.max(roof, gate, hold, lift), top, top + Math.max(0, world.h - H)),
   };
 }

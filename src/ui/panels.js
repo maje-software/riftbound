@@ -1,5 +1,5 @@
 // Bag, gear, character, talents and shop panels, tooltips.
-import { destination, family, paired, canWield } from '../items/loadout.js';
+import { equipmentSlot, dual, fitsPicker, weaponLock, family, paired, canWield } from '../items/loadout.js';
 import { talentPauseHint } from '../player/talents.js';
 import { prettyKey, withKeys } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
@@ -16,6 +16,7 @@ import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
 import { STATS, statLine, statUnit } from '../items/attributes.js';
 import { MOST_ENCHANTS } from '../items/forge.js';
+import { setPowers, legendaryPower } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
 import { attackFloor, setPieces, attackSpeedFromLevel, recoveryTime, sheetTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
@@ -68,38 +69,42 @@ const unit = (key) => (key === 'interval' ? ' s' : statUnit(key));
 function tierNote(name, preview = gear) {
   const current = setPieces(name),
     after = preview === gear ? current : setPieces(name, preview);
-  const { size: max, tiers } = tierSets.get(name);
+  const { size: max, tiers, style, order } = tierSets.get(name);
+  const spec = order === player.classId && collection();
   const count = after === current ? current + '/' + max + ' equipped' : current + ' → ' + after + '/' + max + ' after swap';
   const rows = tiers.map(({ pieces, stats, power }) => {
-    const active = current >= pieces,
-      next = after >= pieces;
+    const eligible = !!(stats || power || spec?.attuned);
+    const active = eligible && current >= pieces,
+      next = eligible && after >= pieces;
     const state = next ? (active ? 'active' : 'gained') : active ? 'lost' : 'locked';
     const mark = { active: '✓', gained: '+', lost: '−', locked: '◇' }[state];
-    const effect = power ? '+' + power + '% Damage' : statLine(stats);
+    let effect = power
+      ? '+' + power + '% Damage'
+      : stats
+        ? statLine(stats)
+        : spec
+          ? spec.full + (spec.attuned ? ' ' + spec.echo : '')
+          : 'Specialisation bonus';
+    if (pieces === max) effect += '<small>' + setPowers[style].text + '</small>';
     return `<span class="${state}"><b>${mark} ${pieces} pieces</b> ${effect}</span>`;
   });
   return `<section class="tierNote"><strong>${name}<em>${count}</em></strong>${rows.join('')}</section>`;
 }
 function itemExtras(it, worn) {
-  const set = it.order && it.order === player.classId && collection(worn ? gear : { ...gear, [it.equipSlot]: it });
   const lines = [];
-  if (it.equipSlot === 'mainhand' && it.weapon)
+  if (dual(player.classId, it)) lines.push('Dagger · Either hand');
+  else if (it.equipSlot === 'mainhand' && it.weapon)
     lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || it.weapon);
   if (it.equipSlot === 'mainhand' && player.classId === 'ranger' && canWield('ranger', it.weapon)) {
     const haste = sheetTotals(worn ? null : it).haste;
     lines.push(recoveryTime(0, 1 + haste / 100, it.weapon).toFixed(2) + ' s between shots' + (worn ? '' : ' after swap'));
   }
-  if (it.rarity === 'Legendary' && it.equipSlot === 'mainhand')
-    lines.push(prettyKey('x') + ' · ' + arts[weaponType(it)].name + ' · ' + arts[weaponType(it)].text);
+  if (it.rarity === 'Legendary' && (it.equipSlot === 'mainhand' || (!worn && dual(player.classId, it))))
+    lines.push(prettyKey('x') + ' · Main hand · ' + arts[weaponType(it)].name + ' · ' + arts[weaponType(it)].text);
   if (it.qty > 1) lines.push('Quantity: ' + it.qty);
-  if (set) {
-    lines.push(
-      set.material + ' · ' + set.name + ' · ' + set.n + '/4 ' + (worn ? 'equipped' : 'after swap'),
-      '2 · ' + set.pair,
-      '4 · ' + set.full,
-      set.echo,
-    );
-  } else if (it.set && !tierSets.has(it.set)) lines.push(it.set);
+  const power = legendaryPower(it);
+  if (power) lines.push(power.text + (dual(player.classId, it) ? ' Matching daggers share this effect.' : ''));
+  if (it.set && !tierSets.has(it.set)) lines.push(it.set);
   if (it.gem) lines.push('Gem · ' + it.gem);
   if (it.enchant) lines.push('Enchanted · ' + it.enchant + '/' + MOST_ENCHANTS);
   if (it.lore) lines.push(it.lore);
@@ -144,7 +149,7 @@ function comparisonRows(table, columns, keys, before, after) {
 }
 // Compare the pieces first. A cap, set bonus or class conversion can make the actual character change different.
 function compareGear(it, other = false) {
-  const slot = destination(gear, it.equipSlot, other, browse?.slot);
+  const slot = equipmentSlot(player.classId, gear, it, other, browse?.slot);
   const old = gear[slot];
   const restricted = it.order || it.bound;
   const locked = restricted && restricted !== player.classId;
@@ -164,9 +169,9 @@ function compareGear(it, other = false) {
   const keys = Object.keys(title).filter((k) => old?.stats?.[k] || it.stats?.[k]);
   if (keys.length) comparisonRows(table, ['Item stats', 'Worn', 'Bag', 'Change'], keys, old?.stats, it.stats);
   const foot = document.createElement('div');
-  if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) {
+  if (weaponLock(player.classId, it)) {
     foot.className = 'statLoss';
-    foot.textContent = 'Rangers require a bow, crossbow or gun';
+    foot.textContent = weaponLock(player.classId, it);
   } else if (locked) {
     foot.className = 'statLoss';
     foot.textContent = 'Requires ' + classOf({ classId: restricted }).name;
@@ -184,8 +189,8 @@ function compareGear(it, other = false) {
   const notes = document.createElement('div');
   notes.className = 'compareNotes';
   const notesList = itemExtras(it, false);
-  if (!browse && paired(it.equipSlot))
-    notesList.unshift('Click · ' + labels[slot] + '    Shift-click · ' + labels[destination(gear, it.equipSlot, !other)]);
+  if (!browse && (paired(it.equipSlot) || dual(player.classId, it)))
+    notesList.unshift('Click · ' + labels[slot] + '    Shift-click · ' + labels[equipmentSlot(player.classId, gear, it, !other)]);
   notes.textContent = notesList.join('\n');
   itemHoverTip.replaceChildren(header, equipped, table, foot, notes);
   const preview = foot.className === 'statLoss' ? gear : { ...gear, [slot]: it };
@@ -256,14 +261,24 @@ export function renderBag() {
     .filter(
       ({ it }) =>
         !query ||
-        [it.name, it.rarity, it.equipSlot, it.type, it.set, it.material, it.bound, ...Object.keys(it.stats || {})]
+        [
+          it.name,
+          it.rarity,
+          it.equipSlot,
+          it.weapon === 'knives' ? 'dagger' : it.weapon,
+          it.type,
+          it.set,
+          it.material,
+          it.bound,
+          ...Object.keys(it.stats || {}),
+        ]
           .join(' ')
           .toLowerCase()
           .includes(query),
     )
     .filter(({ it }) =>
       browse
-        ? it.equipSlot === family(browse.slot)
+        ? fitsPicker(player.classId, it, browse.slot)
         : bagFilter === 'All' || (bagFilter === 'Gear' ? !!it.equipSlot : !it.equipSlot),
     )
     .sort(
@@ -288,9 +303,7 @@ function bagTile({ it, i }) {
     potion = it.id === 'item_potion_001',
     rarity = it.rarity || 'Common';
   const locked =
-    (it.order && it.order !== player.classId) ||
-    (it.bound && it.bound !== player.classId) ||
-    (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon));
+    (it.order && it.order !== player.classId) || (it.bound && it.bound !== player.classId) || weaponLock(player.classId, it);
   const what = it.equipSlot
     ? `data-equip="${i}" ${locked ? 'aria-disabled="true"' : ''} style="--rarity:${rarityColors[rarity] || '#bcb1e6'}"`
     : potion || it.tonic
@@ -320,7 +333,9 @@ export function renderGear() {
     el.dataset.label = labels[slot];
     const detail =
       itemTooltip(it && { ...it, equipSlot: slot }, labels[slot]) +
-      (it && paired(family(slot)) ? '\nRight-click to return to your bag.' : '') +
+      (it && (paired(family(slot)) || (slot === 'offhand' && dual(player.classId, it)))
+        ? '\nRight-click to return to your bag.'
+        : '') +
       (slot === 'cloak' && it ? '\nRight-click to return this cloak to your bag.' : '') +
       '\nClick to browse matching gear.';
     el.classList.toggle('empty', !it);
@@ -361,15 +376,8 @@ export function renderGear() {
   document.getElementById('characterStats').innerHTML =
     section('Attributes', ['vitality', 'attack', 'defense', 'strength', 'agility', 'intellect', 'spirit']) +
     section('Combat', ['interval', 'crit', 'haste', 'leech', 'damage', 'healing', 'reduction']);
-  const set = collection();
   const bonus = document.getElementById('kitBonus');
-  bonus.innerHTML = set?.n
-    ? `<div class="orderNote">
-      <strong>${set.name} · ${set.n}/4</strong>
-      <span class="${set.n >= 2 ? 'unlocked' : ''}">2 pieces · ${set.pair}</span>
-      <span class="${set.n >= 4 ? 'unlocked' : ''}">4 pieces · ${set.full}</span>
-    </div>`
-    : '';
+  bonus.innerHTML = '';
   for (const set of tierSets.keys()) if (setPieces(set)) bonus.insertAdjacentHTML('beforeend', tierNote(set));
 }
 export function renderTalents() {
@@ -445,8 +453,8 @@ export function renderShop() {
       </div>`;
     })
     .join('');
-  const shopSet = v?.wares.find((w) => tierSets.has(w.set))?.set;
-  if (shopSet) document.getElementById('shopOffers').insertAdjacentHTML('afterbegin', tierNote(shopSet));
+  for (const name of new Set(v?.wares.map((w) => w.set)))
+    if (tierSets.has(name)) document.getElementById('shopOffers').insertAdjacentHTML('afterbegin', tierNote(name));
   if (v?.hint)
     document.getElementById('shopOffers').insertAdjacentHTML('beforeend', `<p class="shopHint">${safe(withKeys(v.hint))}</p>`);
 }
@@ -480,7 +488,7 @@ export function setupPanels() {
   kit.addEventListener('click', inspect);
   kit.addEventListener('contextmenu', (e) => {
     const slot = e.target.closest('[data-slot]')?.dataset.slot;
-    if (!paired(family(slot))) return;
+    if (!paired(family(slot)) && !(slot === 'offhand' && dual(player.classId, gear[slot]))) return;
     e.preventDefault();
     if (gear[slot]) queueAction({ type: 'removeAccessory', slot });
   });

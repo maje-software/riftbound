@@ -1,4 +1,5 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { impact } from './insignia.js';
 import { weaponLight } from './weaponEffects.js';
 import { drawElements, elementArts } from './elements.js';
 import { chargeWake, ramStrike } from './firebrand.js';
@@ -514,6 +515,8 @@ function rally(f, k, color, turn, mark) {
 // One painter per style, each around (0, 0). f: the flash, k: how far it has got (0 to 1), foot: where it is drawn. Those in
 // shadeArts and elementArts fade by themselves, these are faded by drawAbilityFx().
 const FLASH_ART = {
+  insignia: (f, k) => impact(ctx, f.emblem, k),
+  legendHit: (f, k) => impact(ctx, f.emblem, k, true),
   // A bolt from the caster to a foe. look 'shade': a blade of shadow instead of lightning.
   fork(f, k, foot) {
     const dy = f.z || f.endZ ? project(f.x + f.dx, f.y + f.dy, f.endZ).y - foot.y : f.dy,

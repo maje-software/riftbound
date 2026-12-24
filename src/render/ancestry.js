@@ -1,4 +1,5 @@
 // Ancestry portraits and field models share the same face, hair and expression under every hood.
+import { insignia, houses } from './insignia.js';
 import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
 
@@ -727,6 +728,34 @@ export function helmet(g, b, v) {
     }
   }
   if (rank >= 2 && !ranger && !hemo && !necro) jewel(0, -13, rich ? 2.82 : 2.06, gem);
+  const house = v.kit.head.house;
+  if (houses[house]) {
+    g.save();
+    g.translate(0, -15);
+    if (house === 'valedorn' || house === 'necromancer' || house === 'warrior') {
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        const horn =
+          house === 'valedorn'
+            ? 'M6 4L14 -1L12 -10L17 -5L23 -14L22 -5L26 -6L19 1L11 6Z'
+            : house === 'necromancer'
+              ? 'M7 2Q23 -1 16 -13Q32 0 11 6Z'
+              : 'M6 3L6 -7L11 -4L14 -12L17 -10L16 3L11 6Z';
+        path(g, horn, trim, ink, 1.3);
+        jewel(13, 0, 2, gem);
+        g.restore();
+      }
+    } else if (house === 'mage' || house === 'caelune') {
+      g.rotate(0.18 * Math.sin(t * 1.4));
+      path(g, 'M-21 -4Q0 -19 21 -4Q0 -13 -21 -4Z', trim, ink, 1);
+      for (const x of [-21, 21]) jewel(x, -4, 2, gem);
+    } else if (house === 'hemomancer') {
+      path(g, 'M0 0L-17 -7L-10 -6L-10 -11L-3 -7L0 -13L3 -7L10 -11L10 -6L17 -7Z', trim, ink, 1);
+    }
+    if (!back) insignia(g, house, t, 0.76);
+    g.restore();
+  }
   if (relic) {
     const y = warrior ? -20 : mage ? -23 : -21;
     g.save();

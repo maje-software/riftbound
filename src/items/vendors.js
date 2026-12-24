@@ -2,7 +2,8 @@
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { gear } from '../core/state.js';
-import { HOLLOW, hollow, UNBURNT, vestments } from './sets.js';
+import { FACTIONS } from '../world/front.js';
+import { ABYSS, abyssFinery, warFinery, HOLLOW, hollow, UNBURNT, vestments } from './sets.js';
 import { victories } from './regalia.js';
 import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency } from './loot.js';
@@ -101,6 +102,20 @@ const STORES = [
   needsRank(
     'Warlord',
     relic('chest', 'Warlord’s Bulwark', 'Legendary', { vitality: 64, defense: 14, attack: 8 }, { marks: 160 }),
+  ),
+  ...Object.entries(FACTIONS).flatMap(([side, faction]) =>
+    warFinery.map(([slot, sun, moon, stats, coin]) => ({
+      ...relic(
+        slot,
+        side === 'sun' ? sun : moon,
+        'Epic',
+        stats,
+        { coin },
+        faction.name,
+        'Issued by the quartermaster of ' + faction.hold.name + '.',
+      ),
+      can: () => (progress().war?.side === side ? lacksRank('Champion') : 'Pledge to ' + faction.hold.name),
+    })),
   ),
 ];
 function needsRank(rank, ware) {
@@ -208,9 +223,15 @@ export const VENDORS = {
   smith: {
     title: 'THE FORGE',
     line: 'The smith’s finest work requires a dungeon or world boss victory.',
-    wares: SMITH.map((w) =>
-      w.rarity === 'Epic' ? { ...w, can: () => (victories(progress()) ? '' : 'Clear a dungeon or boss') } : w,
-    ),
+    wares: [
+      ...SMITH.map((w) =>
+        w.rarity === 'Epic' ? { ...w, can: () => (victories(progress()) ? '' : 'Clear a dungeon or boss') } : w,
+      ),
+      ...abyssFinery.map(([slot, name, stats, coin]) => ({
+        ...relic(slot, name, 'Epic', stats, { coin }, ABYSS, 'Tempered in the waters below the Rift.'),
+        can: () => (victories(progress()) >= 3 ? '' : 'Clear 3 different dungeons or world bosses'),
+      })),
+    ],
     hint: 'F opens the forge: craft, enchant and salvage, here as well.', // under the wares
   },
   alchemist: {

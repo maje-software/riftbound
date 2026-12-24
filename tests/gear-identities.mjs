@@ -14,6 +14,9 @@ try {
       const { setPieces, statTotals, xpToNext } = await import('/src/player/progress.js');
       const { myTrees, spentTotal, learnTalent, unspent } = await import('/src/player/talents.js');
       const { heroData, readHero, migrateHero } = await import('/src/save/hero.js');
+      const { tierSets } = await import('/src/items/sets.js');
+      const { setPowers } = await import('/src/items/powers.js');
+      const { dealSpellDamage } = await import('/src/player/combat.js');
       const check = (ok, msg) => {
         if (!ok) throw new Error(msg);
       };
@@ -42,7 +45,9 @@ try {
             spentTotal() === 1 && player.max - (player.talentHp || 0) === initial.hp && player.shotDamage === initial.atk,
             'round trip ' + id,
           );
+          check(debugSets().size === 6, 'five shared sets plus own class');
           for (const [set, n] of debugSets()) {
+            check(n === 13, 'incomplete set ' + set);
             const old = Object.values(gear)
               .filter(Boolean)
               .map((it) => it.id);
@@ -56,6 +61,31 @@ try {
             check(new Set(all.map((it) => it.id)).size === all.length, 'duplicate IDs');
             const saved = readHero(JSON.stringify(heroData()));
             check(saved && setPieces(set, saved.gear) === n, 'save ' + set);
+            if (id === 'shadowstalker') {
+              check(gear.mainhand.weapon === 'knives' && gear.offhand.weapon === 'knives', 'two weapons ' + set);
+              check(setPieces(set, { ...gear, offhand: { ...gear.mainhand } }) === 12, 'duplicate blade bonus');
+            }
+            const { style } = tierSets.get(set);
+            const power = setPowers[style];
+            const target = { x: player.x + 18, y: player.y, hp: 100000, max: 100000, r: 14 };
+            const flashes = () =>
+              S.frostNovaFx.filter((f) => f.style === 'insignia' && f.emblem === style && f.pid === slot.id).length;
+            const before = flashes();
+            if (style === 'mage') S.state.skillCooldowns[1] = 1.5;
+            // Practice and periodic damage never bank progress.
+            dealSpellDamage({ ...target, practice: true, received: 0 }, 1, 0);
+            dealSpellDamage(target, 1, 2, 'dot');
+            for (let i = 1; i < power.every; i++) dealSpellDamage(target, 1, 0);
+            check(flashes() === before, 'early proc ' + set);
+            dealSpellDamage(target, 1, 0);
+            check(flashes() === before + 1, 'proc ' + set);
+            if (style === 'warrior') check(player.barrier > 0, 'barrier');
+            if (style === 'shadowstalker') check(player.edges === 2, 'extra edges');
+            if (style === 'mage') check(S.state.skillCooldowns[1] === 0, 'recovery');
+            if (style === 'ranger') check(target.slow === 3, 'slow');
+            if (style === 'hollow' || style === 'unburnt') check(target.poison?.pid === slot.id, 'owned damage');
+            for (let i = 0; i < power.every; i++) dealSpellDamage(target, 1, 0);
+            check(flashes() === before + 1, 'cooldown ' + set);
             if (set === 'The Hollow') {
               check(gear.head.name === 'Veil of the Hollow', 'veil');
               const without = statTotals({ ...gear.head, set: null }),
@@ -77,6 +107,22 @@ try {
             saved.bag.every((it, i) => it.name === bag[i].name),
             'names changed after loading',
           );
+          if (id === 'shadowstalker') {
+            const shield = saved.bag.find((it) => it.name === 'Ember-Iron Shield');
+            const prev = saved.gear.offhand;
+            saved.gear.offhand = shield;
+            saved.bag.splice(saved.bag.indexOf(shield), 1, prev);
+            shield.enchant = 2;
+            shield.gem = 'Star Diamond';
+            const base = saved.avatar.max - shield.stats.vitality;
+            migrateHero(saved);
+            migrateHero(saved);
+            check(saved.bag.includes(shield) && shield.enchant === 2 && shield.gem === 'Star Diamond', 'shield lost');
+            check(
+              saved.gear.offhand?.weapon === 'knives' && saved.avatar.max === base + (saved.gear.offhand.stats.vitality || 0),
+              'legacy offhand',
+            );
+          }
           const sample = saved.bag.find((it) => it.name === 'Veil of the Hollow');
           Object.assign(sample, {
             name: 'Epic Veil of the Hollow',

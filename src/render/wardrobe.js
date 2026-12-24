@@ -1,4 +1,5 @@
 // Garment construction, class regalia and articulated layered shoulder pieces.
+import { houses, mantle, insignia } from './insignia.js';
 import { breastplate, pendant, charm, plume, pinion } from './goldwork.js';
 import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
@@ -156,6 +157,12 @@ function chest(g, b, v, c) {
   }
   if (!back) {
     if (rank >= 2) breastplate(g, c);
+    if (houses[c.house]) {
+      g.save();
+      g.translate(0, -7);
+      insignia(g, c.house, v.t, 0.68);
+      g.restore();
+    }
     if (v.kit.neck) {
       const link = v.kit.neck;
       draw(g, 'M-9 -14Q-5 -6 0 -6Q6 -8 9 -14L8 -10L0 -4L-7 -9Z', link.rim, ink, 0.6);
@@ -231,6 +238,7 @@ export function pauldron(g, b, v, s, x) {
     if (a.socket) b.jewel(4, 6, 2.35, a.gem);
   } else if (a.family === 'hollow') pinion(g, a);
   else if (a.family === 'unburnt') plume(g, a);
+  else if (houses[a.house]) mantle(g, a, v.t);
   else classPauldron(g, b, v, a);
   if (rank === 5 || a.enchant) {
     const glint = Math.sin(v.t * 2.1 + s) ** 8;

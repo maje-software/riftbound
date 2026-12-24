@@ -223,7 +223,7 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     if (rig.drawing) g.scale(0.77, 0.77);
     g.scale(0.52, 0.52);
     pendant(g, off, v.t);
-  } else if (v.stalker && !a.fallT && !dead) {
+  } else if (v.stalker && off && !a.fallT && !dead) {
     g.translate(guard.x, guard.y);
     g.rotate(3.32 - 4.85 * rig.second + rig.step * 0.1 - lean);
     g.scale(0.81, -0.81);
@@ -240,7 +240,7 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
       g.stroke();
       g.restore();
     }
-    fang(g, b, v, off?.gem || v.c, off || undefined);
+    fang(g, b, v, off.gem, off);
     if (v.rig.form === 'knives') weaponGlow(g, v, 'knives', true);
     if (!a.portraitStill) fingers(g, b, v, v.skin, 0);
     if (v.kit.ring) b.jewel(0, 0, 1.6, v.kit.ring.gem);

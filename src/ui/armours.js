@@ -11,7 +11,7 @@ import {
   enchantCost,
   enchantLock,
   forgeCosts,
-  hasPattern,
+  patternLocation,
   masterworkLock,
   salvageGold,
 } from '../items/forge.js';
@@ -19,7 +19,7 @@ import { rarityColors } from '../items/gear.js';
 import {
   orders,
   pattern,
-  patternSlots,
+  orderSlots,
   patternLock,
   patternPrice,
   pieceCount,
@@ -30,6 +30,8 @@ import {
   awakeningCost,
   signatureKind,
 } from '../items/regalia.js';
+import { tierSets } from '../items/sets.js';
+import { setPowers, legendaryPower } from '../items/powers.js';
 import { canWield } from '../items/loadout.js';
 import { patternsFor, lensCost } from '../items/reach.js';
 import { weapons, arts } from '../player/armory.js';
@@ -68,7 +70,10 @@ export function collection(worn = gear) {
     n,
     pair,
     full,
+    attuned: !!spec,
     echo: 'Every fourth primary cast removes 2s from signature recovery.',
+    tiers: tierSets.get(order.set).tiers,
+    proc: setPowers[cls].text,
   };
 }
 function ledger() {
@@ -83,7 +88,7 @@ function ledger() {
     c.material +
     ' · ' +
     c.n +
-    '/4 equipped</span></div>' +
+    '/13 equipped</span></div>' +
     '<div><span class="' +
     (c.n >= 2 ? 'unlocked' : '') +
     '">2 pieces · ' +
@@ -94,6 +99,16 @@ function ledger() {
     c.full +
     '</span><small>' +
     c.echo +
+    '</small>' +
+    c.tiers
+      .slice(2)
+      .map(
+        (t) =>
+          '<span class="' + (c.n >= t.pieces ? 'unlocked' : '') + '">' + t.pieces + ' pieces · ' + statLine(t.stats) + '</span>',
+      )
+      .join('') +
+    '<small>' +
+    c.proc +
     '</small></div></div>'
   );
 }
@@ -138,10 +153,10 @@ export function forgeView(btn) {
     body = !order
       ? '<p>Choose a class to see its patterns.</p>'
       : ledger() +
-        patternSlots
+        orderSlots
           .map((slot, i) => {
             const it = pattern(id, slot),
-              lock = hasPattern(slot) ? (gear[slot]?.order === id ? 'Equipped' : 'In bag') : patternLock(slot, p, player.level);
+              lock = patternLocation(slot) || patternLock(slot, p, player.level);
             return card(it, statLine(it.stats), 'order', slot, { coin: patternPrice[i] }, lock);
           })
           .join('') +
@@ -158,7 +173,7 @@ export function forgeView(btn) {
         .map((w) =>
           card(
             { ...w, equipSlot: 'mainhand', weapon: w.id },
-            w.id.toUpperCase() + ' · Base · ' + statLine(w.stats),
+            (w.id === 'knives' ? 'Dagger' : w.id.toUpperCase()) + ' · Base · ' + statLine(w.stats),
             'weapon',
             w.id,
             w.cost,
@@ -189,11 +204,13 @@ export function forgeView(btn) {
       (id === 'ranger' ? 'Moonpiercer, Evensong or Cometfall' : order ? awakenings[order.weapon][0] : 'one pattern') +
       '.</p>';
     body += [...patternsFor(id)]
+      .filter((w) => canWield(id, w.weapon))
+      .map((w) => ({ ...w, rarity: 'Legendary' }))
       .sort((a, b) => Number(b.weapon === order?.weapon) - Number(a.weapon === order?.weapon))
       .map((w) =>
         card(
-          { ...w, rarity: 'Legendary' },
-          w.weapon.toUpperCase() +
+          w,
+          (w.weapon === 'knives' ? 'Dagger' : w.weapon.toUpperCase()) +
             ' · ' +
             statLine(w.stats) +
             ' · ' +
@@ -201,7 +218,9 @@ export function forgeView(btn) {
             ' · ' +
             arts[w.weapon].name +
             ' · ' +
-            arts[w.weapon].text,
+            arts[w.weapon].text +
+            ' ' +
+            (legendaryPower(w)?.text || ''),
           'masterwork',
           w.weapon,
           lensCost,

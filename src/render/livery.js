@@ -1,5 +1,6 @@
 // Translate the small, shared equipment snapshot into material, cut and hardware per slot.
 import { weaponSignature } from '../items/loadout.js';
+import { houseOf, houses } from './insignia.js';
 import { relicDesign } from './relicArt.js';
 import { hashString } from '../rng.js';
 
@@ -82,6 +83,17 @@ const named = [
 // fields of each item, never the identity of a slot or a rolled loot serial alone.
 const painted = new WeakMap();
 const settings = new Map([
+  ['Bell Metal Band', 0],
+  ['Signet of the Smith', 3],
+  ['Gravekeeper’s Band', 2],
+  ['Mourning Seal', 1],
+  ['Blank Warrant', 1],
+  ['Last Confession', 3],
+  ['Captured Sunrise', 2],
+  ['Lion’s Medal', 0],
+  ['Captured Eclipse', 3],
+  ['Moth’s Medal', 1],
+
   ['Oath of the Hollow', 1],
   ['Coil of the Hollow', 3],
   ['Eye of the Hollow', 0],
@@ -100,6 +112,7 @@ function finish(classId, item, slot) {
     old &&
     old.classId === classId &&
     old.slot === slot &&
+    old.set === item.set &&
     old.name === name &&
     old.id === id &&
     old.weapon === weapon &&
@@ -122,14 +135,23 @@ function finish(classId, item, slot) {
     : source
       ? classId
       : named.find(([re]) => re.test(label))?.[1] || classId;
-  const [kind, base, shade, light, binding, colour] = finishes[family] || finishes.warrior;
+  const house = houseOf(item);
+  const finish = finishes[family] || finishes.warrior;
+  const [kind] = finish;
+  const [base, shade, light, binding, colour] = houses[house]?.colors || finish.slice(1);
   const rim = rank === 5 ? '#ffdb7b' : rank === 1 ? '#bf9572' : binding;
   const art = {
     design: relicDesign(item, slot, classId),
-    signature: slot === 'mainhand' ? weaponSignature(item, classId) : undefined,
+    house,
+    signature:
+      slot === 'mainhand' || (slot === 'offhand' && item.weapon === 'knives') ? weaponSignature(item, classId) : undefined,
     rank,
     label,
-    variant: /^(Dawn Signet|Coil of the Hollow)/.test(label) ? 1 : /^(Ash Band|Oath of the Hollow)/.test(label) ? 0 : shape % 3,
+    variant: /^(Dawn Signet|Coil of the Hollow|Ward of the Hollow|Hushblade)/.test(label)
+      ? 1
+      : /^(Ash Band|Oath of the Hollow|Fang of the Hollow|Alibi)/.test(label)
+        ? 0
+        : shape % 3,
     stamp: (shape >>> 8) % 5,
     cut: settings.get(label) ?? shape % 4,
     family,
@@ -142,7 +164,7 @@ function finish(classId, item, slot) {
     socket: !!gem,
     enchant,
   };
-  painted.set(item, { classId, slot, name, id, weapon, awakened, rarity, gem, source, enchant, art });
+  painted.set(item, { set: item.set, classId, slot, name, id, weapon, awakened, rarity, gem, source, enchant, art });
   return art;
 }
 export function attire(classId, look = {}) {

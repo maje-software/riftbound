@@ -1,4 +1,5 @@
 // Independently equipped cloaks. The same dyed fabrics identify the item on the hero and in the bag.
+import { houses, houseOf, insignia } from './insignia.js';
 import { furnaceSeal } from './relicArt.js';
 const dye = {
   road: ['#9c7152', '#5d4243', '#281c2c', '#d2ad83'],
@@ -16,8 +17,17 @@ const dye = {
   constellation: ['#a49cff', '#442e81', '#100825', '#fff0af'],
   star: ['#6fcbf5', '#3d5d9e', '#241644', '#ffeead'],
 };
+for (const [
+  house,
+  {
+    colors: [base, shade, light, rim],
+  },
+] of Object.entries(houses))
+  dye[house] = [light, base, shade, rim];
 const { abs, sin, min, max } = Math;
 export function cloakMotif(it) {
+  const house = houseOf(it);
+  if (houses[house]) return house;
   const name = it?.name || '';
   if (name === 'Shroud of the Hollow') return 'hollow';
   if (name === 'Travel Wrap') return 'wrap';
@@ -214,6 +224,7 @@ export function cloak(g, b, v) {
       b.jewel(0, 8, 3.2, '#ff6a28');
     }
     if (v.kit?.cloak?.design) furnaceSeal(g, t);
+    else if (houses[motif]) insignia(g, motif, t, 1.04);
     else badge(g, b, motif, metal, t);
     if (v.kit?.cloak?.socket) b.jewel(0, -8, 2.65, v.kit.cloak.gem);
     g.restore();

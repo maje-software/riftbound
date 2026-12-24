@@ -50,7 +50,7 @@ function rune(g, x, y, t, colors, tier, flash) {
   g.restore();
 }
 export function weaponGlow(g, v, form, secondary = false) {
-  const w = v.kit.weapon,
+  const w = secondary ? v.kit.offhand : v.kit.weapon,
     signature = w?.signature;
   if (!signature || v.rig.stored) return;
   const { tier, tone } = signature,

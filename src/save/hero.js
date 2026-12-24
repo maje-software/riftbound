@@ -4,7 +4,7 @@ import { bag, gear, curSlot, lootState, player, skills, state } from '../core/st
 import { newProgress } from '../core/progress.js';
 import { pocketAt } from '../core/constants.js';
 import { restoreIdentity } from '../items/identities.js';
-import { fitRanger } from '../items/loadout.js';
+import { fitRanger, fitDaggers } from '../items/loadout.js';
 import { meltOldWallet } from '../items/loot.js';
 import { validStyle } from '../player/appearance.js';
 import { mayWake, nearestStone } from '../player/death.js';
@@ -137,6 +137,7 @@ export function migrateHero(d) {
   for (const item of Object.values(d.gear)) restoreIdentity(item);
   for (const item of d.bag) restoreIdentity(item);
   fitRanger(player, d.gear, d.bag);
+  fitDaggers(player, d.gear, d.bag);
   carryTimers(d);
   // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
   player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));

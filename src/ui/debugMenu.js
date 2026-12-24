@@ -4,6 +4,8 @@ import { queueAction } from '../core/actions.js';
 import { NET } from '../core/session.js';
 import { bag, lootState, player } from '../core/state.js';
 import { debugItems, debugSets, maxDebugLevel } from '../items/debug.js';
+import { fitDrop, dual, hand } from '../items/loadout.js';
+import { legendaryPower } from '../items/powers.js';
 import { rarityColors } from '../items/gear.js';
 import { statLine } from '../items/attributes.js';
 import { safe } from './html.js';
@@ -57,13 +59,20 @@ export function refreshDebug(message) {
 
 export function mountDebug(el) {
   if (el.querySelector('#debugTools')) return refreshDebug();
-  const items = [...debugItems().values()].sort(
-    (a, b) =>
-      Object.keys(rarityColors).indexOf(b.item.rarity) - Object.keys(rarityColors).indexOf(a.item.rarity) ||
-      a.item.name.localeCompare(b.item.name),
-  );
+  const items = [...debugItems().values()]
+    .map((entry) => {
+      const item = { ...entry.item };
+      if (!item.bound || item.bound === player.classId) fitDrop(item, player.classId);
+      return { ...entry, item };
+    })
+    .sort(
+      (a, b) =>
+        Object.keys(rarityColors).indexOf(b.item.rarity) - Object.keys(rarityColors).indexOf(a.item.rarity) ||
+        a.item.name.localeCompare(b.item.name),
+    );
+  const matches = (slot, entry) => slot === entry.group || (hand(slot) && dual(player.classId, entry.item));
   const options = Object.entries(groups)
-    .map(([id, label]) => `<option value="${id}">${label} (${items.filter((e) => e.group === id).length})</option>`)
+    .map(([id, label]) => `<option value="${id}">${label} (${items.filter((e) => matches(id, e)).length})</option>`)
     .join('');
   const sets = [...debugSets()].map(([name, n]) => `<option value="${safe(name)}">${safe(name)} · ${n} pieces</option>`).join('');
   el.innerHTML = `<div class="debugHead"><strong id="debugStatus"></strong><span>Changes are saved to this character.</span></div>
@@ -92,9 +101,13 @@ export function mountDebug(el) {
     const term = normal(search.value.trim());
     const filtered = items.filter(
       ({ item, group, source }) =>
-        (!slot.value || slot.value === group) &&
+        (!slot.value || matches(slot.value, { item, group })) &&
         (!tier.value || tier.value === item.rarity) &&
-        normal([item.name, item.weapon, item.rarity, item.set, groups[group], source].join(' ')).includes(term),
+        normal(
+          [item.name, item.weapon, item.weapon === 'knives' ? 'dagger' : '', item.rarity, item.set, groups[group], source].join(
+            ' ',
+          ),
+        ).includes(term),
     );
     const first = page * size,
       entries = filtered.slice(first, first + size);
@@ -105,8 +118,17 @@ export function mountDebug(el) {
     pages.querySelector('[data-page="1"]').disabled = first + size >= filtered.length;
     root.querySelector('.debugList').innerHTML = entries
       .map(({ id, item, group, source }) => {
-        const detail = [item.rarity, groups[group], item.weapon, source].filter(Boolean).join(' · ');
-        const tip = [detail, item.desc || statLine(item.stats, ''), item.lore].filter(Boolean).join('\n');
+        const detail = [
+          item.rarity,
+          dual(player.classId, item) ? 'Dagger · Either hand' : groups[group],
+          item.weapon === 'knives' ? '' : item.weapon,
+          source,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const tip = [detail, item.desc || statLine(item.stats, ''), legendaryPower(item)?.text, item.lore]
+          .filter(Boolean)
+          .join('\n');
         return `<button class="debugItem" data-grant="${safe(id)}" title="${safe(tip)}" aria-label="Spawn ${safe(item.name)}">
         ${itemArt(item)}<span><b style="color:${rarityColors[item.rarity] || '#f1e1ba'}">${safe(item.name)}</b>
         <small>${safe(detail)}</small></span><i aria-hidden="true">+</i></button>`;

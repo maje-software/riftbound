@@ -99,7 +99,7 @@ export function ambush(f, u) {
   g.rotate((f.face || 0) * 0.15);
   glow(0, -5, r * 1.5, '#7a23ec', 0.8 * (1 - u));
   slice(0.85, r, u, -0.22 * r, false);
-  slice(2.32, r, (u - 0.14) / 0.86, 0.22 * r, false);
+  if (!f.single) slice(2.32, r, (u - 0.14) / 0.86, 0.22 * r, false);
   if (f.empowered) {
     for (let i = 0; i < 9; i++) {
       g.rotate(tau / 9);

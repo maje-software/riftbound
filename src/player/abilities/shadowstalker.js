@@ -1,7 +1,8 @@
 // Nightblades build Edges by landing hits. Death Mark cashes them in and prepares the next ambush.
+import { weaponSignature } from '../../items/loadout.js';
 import { elementHit } from '../../combat/elements.js';
 import { heightOf } from '../../combat/altitude.js';
-import { player as a, state } from '../../core/state.js';
+import { gear, player as a, state } from '../../core/state.js';
 import { RATES } from '../buffs.js';
 import { cue } from '../cues.js';
 import { protect } from '../damage.js';
@@ -37,6 +38,7 @@ export const shadowstalker = [
     const victim = foesNear(a.x, a.y, 99, false, a, 'melee').find(
       (t) => Math.cos(Math.atan2(t.y - a.y, t.x - a.x) - a.face) > 0.05,
     );
+    const second = gear.offhand?.weapon === 'knives';
     const empowered = open(),
       ambush = empowered && !(a.ambushRest > state.time);
     if (ambush) a.ambushRest = state.time + 9;
@@ -46,21 +48,22 @@ export const shadowstalker = [
     if (victim && !scenery) {
       const face = Math.atan2(victim.y - a.y, victim.x - a.x);
       cue(0, { aim: face, close: true });
-      flashFx('ambush', victim.x, victim.y, 58, 0.31, { face, empowered, z: heightOf(victim) });
+      flashFx('ambush', victim.x, victim.y, 58, 0.31, { face, empowered, single: !second, z: heightOf(victim) });
       const poisoned = victim.poison?.left > 0;
       strike(victim, d * (ambush ? 0.5 : 0.46), 0);
-      if (victim.hp > 0) strike(victim, d * (poisoned ? 0.365 : 0.3), 0);
+      if (second && victim.hp > 0) strike(victim, d * (poisoned ? 0.365 : 0.3), 0);
       build(empowered ? 3 : 2);
       return;
     }
     cue(0);
-    for (const off of [-0.145, 0, 0.145])
+    for (const off of second ? [-0.145, 0, 0.145] : [0])
       shoot(a.face + off, 690 + tal[1] * 45, {
         life: 0.71,
         r: 8,
         damage: d * (off === 0 ? 0.51 : 0.22),
         skill: 0,
         knife: true,
+        ...(off < 0 ? { finish: weaponSignature(gear.offhand, a.classId) } : {}),
         ...(scenery && off === 0 ? { site: scenery.id } : {}),
         edge: off === 0 ? (empowered ? 2 : 1) : 0,
         bloodBlade: a.bloodWeapon && off === 0,

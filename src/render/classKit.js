@@ -33,6 +33,17 @@ export function fang(g, b, v, magic, w = weaponFinish(v)) {
   const gem = v.a.bloodWeapon ? '#ff3652' : w.gem || magic;
   p('#482837', [-9, -2, 6, -3, 9, 1, -9, 2]);
   if (!rank) {
+    if (w.label === 'Paring Knife' || w.label === 'Work Knife') {
+      const paring = w.label === 'Paring Knife';
+      shape(
+        g,
+        paring ? 'M6 -3L31 -8Q26 3 6 4Z' : 'M6 -3L28 -10L35 -7L26 0L7 5Z',
+        ramp(8, -4, 3, 9, '#fefaff', '#838da4', '#f9d594'),
+      );
+      p(paring ? '#be6448' : '#83623c', [-10, -3, 7, -3, 7, 3, -10, 3], ink, 1);
+      oval(-6, 0, 1, 1, '#ffeeb1');
+      return;
+    }
     // A riveted handle and a keen but chipped kitchen edge.
     p('#9a7550', [-10, -3, 6, -3, 7, 3, -10, 3], ink, 1);
     for (const x of [-7, 3]) oval(x, 0, 1, 1, '#f2e4bd');

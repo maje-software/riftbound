@@ -1,5 +1,5 @@
 // Choosing an origin: what the class and race of the current hero change about them.
-import { fitRanger } from '../items/loadout.js';
+import { fitRanger, spareKnife } from '../items/loadout.js';
 import { validStyle } from './appearance.js';
 import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -27,6 +27,7 @@ export function equippedLook(worn) {
   for (const [k, v] of Object.entries(worn))
     if (v)
       look[k] = {
+        ...(v.set ? { set: v.set } : {}),
         ...(v.weapon ? { weapon: v.weapon } : {}),
         ...(v.material ? { material: v.material } : {}),
         ...(v.gem ? { gem: v.gem } : {}),
@@ -75,6 +76,11 @@ export function chooseOrigin(c, r, lock = false, body, styleCode) {
       icon,
       weapon,
     };
+  }
+  if (gear.offhand?.id === 'gear_spare_knife' && c !== 'shadowstalker') gear.offhand = null;
+  if (c === 'shadowstalker' && !gear.offhand && gear.mainhand?.id === 'gear_origin_shadowstalker') {
+    gear.mainhand.equipSlot = 'mainhand';
+    gear.offhand = { ...spareKnife, id: 'gear_spare_knife', stats: {} };
   }
   fitRanger(player, gear, bag);
   refreshAppearance();

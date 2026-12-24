@@ -83,17 +83,7 @@ function model(item, slot, id) {
     g.scale(zoom, zoom);
     g.rotate(angle);
     g.translate(-x, -y);
-    if (slot === 'mainhand') {
-      if (frame === 'knives') {
-        g.save();
-        g.translate(-5, -6);
-        g.rotate(0.12);
-        weapon(g, b, v);
-        g.restore();
-        g.translate(1, 6);
-      }
-      weapon(g, b, v);
-    }
+    if (slot === 'mainhand') weapon(g, b, v);
     if (slot === 'offhand') offhand(g, b, v, { x: 0, y: 0 }, 0, false, false);
     if (slot === 'cloak') cloak(g, b, v);
     if (slot === 'chest') outfit(g, b, v);
@@ -141,9 +131,10 @@ export function equipmentModel(it, slot, id) {
   slot = family(slot);
   id = it.order || it.bound || id || 'warrior';
   // Ignore the rolled serial and stat rolls. Merchant previews have neither.
-  const key = JSON.stringify([slot, id, it.name, it.rarity, it.weapon, it.material, it.gem, it.enchant, it.awakened]);
+  const key = JSON.stringify([slot, id, it.set, it.name, it.rarity, it.weapon, it.material, it.gem, it.enchant, it.awakened]);
   if (arrangements.has(key)) return arrangements.get(key);
   const item = {
+    set: it.set,
     name: it.name,
     rarity: it.rarity,
     weapon: it.weapon,
@@ -154,6 +145,9 @@ export function equipmentModel(it, slot, id) {
     equipSlot: slot,
   };
   fitDrop(item, id);
+  // Show one blade in each tile, even when the same dagger fits either hand.
+  if (item.weapon === 'knives') slot = 'mainhand';
+  else if (slot === 'offhand' && id === 'shadowstalker') id = 'warrior';
   const design = model(item, slot, id);
   if (arrangements.size >= 384) arrangements.delete(arrangements.keys().next().value);
   arrangements.set(key, design);

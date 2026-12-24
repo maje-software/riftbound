@@ -1,8 +1,8 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { newProgress } from '../core/progress.js';
-import { UNBURNT, ABYSS, HOLLOW, hollowTiers, abyssTiers, unburntTiers, unburntPower } from '../items/sets.js';
+import { UNBURNT, tierSets, unburntPower } from '../items/sets.js';
 import { loadShot } from '../items/loadout.js';
-import { orders, pieceCount, attunements } from '../items/regalia.js';
+import { countSet, setContribution, attunements } from '../items/regalia.js';
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
@@ -19,18 +19,8 @@ import { faithGives, pleases } from './faith.js';
 import { classOf, raceOf } from './origins.js';
 
 export { UNBURNT };
-// Only paired slots can hold a second copy of a set piece. Avoid allocating a Set in the combat loop.
 export function setPieces(name, items = gear) {
-  let n = 0;
-  for (const slot in items) if (items[slot]?.set === name) n++;
-  if (n >= 2) {
-    for (const key of ['ring', 'trinket']) {
-      const first = items[key],
-        second = items[key + '2'];
-      if (first?.set === name && second?.set === name && first.name === second.name) n--;
-    }
-  }
-  return n;
+  return countSet(items, name);
 }
 // A preview uses the same bonuses as a real swap. Attack and health already include the worn items.
 export function statTotals(swap = null) {
@@ -47,18 +37,24 @@ export function statTotals(swap = null) {
   const add = (stats) => {
     for (const k in stats) total[k] = (total[k] || 0) + stats[k];
   };
-  for (const slot in worn) add(worn[slot]?.stats);
-  const n = pieceCount(worn, player.classId);
-  if (n >= 2) {
-    add(orders[player.classId]?.pair);
-    if (n >= 4) add(attunements[specOf()?.id]);
+  // Only visit collections actually present. Mixed kits can activate several thresholds.
+  const counts = Object.create(null);
+  for (const slot in worn) {
+    const item = worn[slot];
+    if (!item) continue;
+    add(item.stats);
+    const name = setContribution(worn, slot);
+    if (name) counts[name] = (counts[name] || 0) + 1;
   }
-  const hollow = setPieces(HOLLOW, worn),
-    abyss = setPieces(ABYSS, worn),
-    unburnt = setPieces(UNBURNT, worn);
-  if (hollow) for (const tier of hollowTiers) if (hollow >= tier.pieces) add(tier.stats);
-  if (abyss) for (const tier of abyssTiers) if (abyss >= tier.pieces) add(tier.stats);
-  if (unburnt) for (const tier of unburntTiers) if (tier.stats && unburnt >= tier.pieces) add(tier.stats);
+  for (const name in counts) {
+    const set = tierSets.get(name);
+    if (!set || counts[name] < 2 || (set.order && set.order !== player.classId)) continue;
+    for (const tier of set.tiers)
+      if (counts[name] >= tier.pieces) {
+        if (tier.stats) add(tier.stats);
+        else if (set.order) add(attunements[specOf()?.id]);
+      }
+  }
   for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k) + talentGives(k);
   const base = player.max - (player.talentHp || 0) + change('vitality');
   total.vitality = swap ? Math.max(1, base + Math.round((base * talentGives('hp')) / 100)) : player.max;

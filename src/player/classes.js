@@ -115,13 +115,14 @@ export const CLASS_DEFS = {
     melee: 0.8,
     desc: 'Assassin · slash up close or throw knives, build five Edges, then execute your prey and vanish.',
     role: 'Assassin',
-    trait: 'Build Edges with knives, drain poisoned foes and spend your Edges to execute and vanish.',
+    trait:
+      'Equip a dagger in each hand. Build Edges with knives, drain poisoned foes and spend your Edges to execute and vanish.',
     seal: '#8742ba',
     duty: 'strike',
     primary: 'agility',
     leap: null,
     flips: true,
-    start: { name: 'Kitchen Knife', icon: '✧' },
+    start: { name: 'Kitchen Knife', icon: '✧', weapon: 'knives' },
     earned: { name: 'Saltsteel Twins', weapon: 'knives', icon: '✧', bonus: { crit: 2 } },
     names: ['Nightblades', 'Smoke Bomb', 'Fan of Knives', 'Crimson Recall', 'Death Mark'],
     labels: [

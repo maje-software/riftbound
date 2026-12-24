@@ -5,7 +5,7 @@ import {
   awakenings,
   patternLock,
   patternPrice,
-  patternSlots,
+  orderSlots,
   pattern,
   victories,
 } from './regalia.js';
@@ -31,10 +31,17 @@ export function enchantCost(it) {
   return { coin: [14, 27, 50][it.enchant || 0] || 0 };
 }
 export const salvageGold = (it) => ({ Poor: 1, Common: 2, Rare: 5, Epic: 25 })[it.rarity] || 0;
-export const hasPattern = (slot) =>
-  [gear[slot], ...bag].some((it) => it?.order && it.order === player.classId && it.equipSlot === slot);
+export function patternLocation(slot) {
+  const item = pattern(player.classId, slot);
+  if (!item) return '';
+  const match = (it) => it?.order === player.classId && it.name === item.name;
+  return Object.values(gear).some(match) ? 'Equipped' : bag.some(match) ? 'In bag' : '';
+}
+export const hasPattern = (slot) => !!patternLocation(slot);
 export const ownedMasterwork = (pattern) =>
-  [gear.mainhand, ...bag].some((it) => it?.rarity === 'Legendary' && it.name === pattern.name && it.weapon === pattern.weapon);
+  [gear.mainhand, gear.offhand, ...bag].filter(
+    (it) => it?.rarity === 'Legendary' && it.name === pattern.name && it.weapon === pattern.weapon,
+  ).length >= (player.classId === 'shadowstalker' && pattern.weapon === 'knives' ? 2 : 1);
 // Each gem of an enchantment adds this, so many times per item.
 export const ENCHANT = { attack: 3, vitality: 4 };
 export const MOST_ENCHANTS = 3;
@@ -72,7 +79,7 @@ export function frontAction(a) {
         !atForge() ||
         hasPattern(a.id) ||
         patternLock(a.id, p, player.level) ||
-        !pay({ coin: patternPrice[patternSlots.indexOf(a.id)] })
+        !pay({ coin: patternPrice[orderSlots.indexOf(a.id)] })
       )
         return;
       grantPattern(item, item.rarity);
@@ -92,7 +99,7 @@ export function frontAction(a) {
     }
     case 'masterwork': {
       const work = patternsFor(player.classId).find((w) => w.weapon === a.id);
-      if (!work || masterworkLock(work, p) || !atForge() || !pay(lensCost)) return;
+      if (!work || !canWield(player.classId, work.weapon) || masterworkLock(work, p) || !atForge() || !pay(lensCost)) return;
       const reward = grantPattern(work, 'Legendary');
       reward.lore = 'A white spark from the Maw, sealed beneath Moonglass.';
       toast('LEGENDARY · ' + work.name.toUpperCase());
@@ -109,9 +116,10 @@ export function frontAction(a) {
     case 'craft': {
       const i = a.tier;
       if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || craftLock(i, p) || !pay(forgeCosts[i])) return;
-      const pool = [...equipmentBases, ...moonPool(player.classId)].filter(
-        (it) => it.equipSlot !== 'mainhand' || !it.weapon || canWield(player.classId, it.weapon),
-      );
+      const pool = [...equipmentBases, ...moonPool(player.classId)].filter((it) => {
+        if (player.classId === 'shadowstalker' && it.equipSlot === 'offhand') return false;
+        return it.equipSlot !== 'mainhand' || !it.weapon || canWield(player.classId, it.weapon);
+      });
       addRelic(pool[Math.floor(simRng() * pool.length)], ['Common', 'Rare', 'Epic'][i]);
       break;
     }

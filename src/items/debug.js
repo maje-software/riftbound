@@ -24,7 +24,8 @@ import { evidenceTaken, fieldGear, fieldPattern, leaveEvidence } from './field.j
 import { addRelic, grantPattern, equipGeneratedSet, equipmentBases, namedRelics, POWER } from './gear.js';
 import { collectLoot, grantCurrency, lootItems, pickupGold } from './loot.js';
 import { moonPool, patternsFor } from './reach.js';
-import { orders, pattern, patternSlots } from './regalia.js';
+import { pattern, orderSlots } from './regalia.js';
+import { spareKnife } from './loadout.js';
 import { relicName } from './identities.js';
 import { ABYSS, tierSets } from './sets.js';
 import { giveTonic, TONICS } from './tonics.js';
@@ -47,7 +48,8 @@ export function debugItems() {
 
   // The template is captured before choosing a hero. Every spawn needs a fresh equipment ID.
   for (const [equipSlot, item] of Object.entries(newPlayerTemplate.gear))
-    if (item) fixed({ ...item, equipSlot, weapon: equipSlot === 'mainhand' ? 'sword' : item.weapon }, item.rarity, 'Starter');
+    if (item) fixed({ ...item, equipSlot, weapon: equipSlot === 'mainhand' ? 'knives' : item.weapon }, item.rarity, 'Starter');
+  fixed(spareKnife, 'Poor', 'Shadowstalker');
   for (const [id, origin] of Object.entries(CLASS_DEFS)) {
     fixed(
       { ...origin.start, bound: id, equipSlot: 'mainhand', stats: {}, lore: 'The weapon of your chosen origin.' },
@@ -55,7 +57,7 @@ export function debugItems() {
       origin.name,
     );
     fixed(firstWeapon(origin), 'Common', origin.name);
-    for (const slot of patternSlots) {
+    for (const slot of orderSlots) {
       const base = pattern(id, slot);
       fixed(base, base.rarity, origin.name);
     }
@@ -154,9 +156,8 @@ function feedback(message) {
 }
 export const maxDebugLevel = 999;
 export function debugSets() {
-  const sets = new Map([...tierSets].map(([name, set]) => [name, set.size]));
-  const order = orders[player.classId];
-  if (order) sets.set(order.set, patternSlots.length);
+  const sets = new Map();
+  for (const [name, set] of tierSets) if (!set.order || set.order === player.classId) sets.set(name, set.size);
   return sets;
 }
 

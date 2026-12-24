@@ -1,4 +1,5 @@
 // Class armour, its adaptive set bonuses and the final Moonwright awakenings.
+import { family, ranged } from './loadout.js';
 import { affinity } from './attributes.js';
 
 export const orders = {
@@ -108,7 +109,104 @@ export const attunements = {
   covenant: { healing: 8, damage: 7 },
 };
 export const patternSlots = ['hands', 'legs', 'head', 'chest'];
-export const patternPrice = [18, 32, 95, 220];
+// The four original armour recipes remain the entry point. Pattern IDs identify
+// individual designs, even when both designs fit either ring or trinket slot.
+export const orderSlots = [
+  ...patternSlots,
+  'shoulders',
+  'cloak',
+  'neck',
+  'ring',
+  'ring2',
+  'trinket',
+  'trinket2',
+  'mainhand',
+  'offhand',
+];
+export const patternPrice = [18, 32, 95, 220, 125, 145, 90, 70, 90, 90, 120, 230, 155];
+const extensions = {
+  warrior: [
+    'Foundry Towers',
+    'Apron of the Anvil',
+    'Bronze Throat',
+    'Bell Metal Band',
+    'Signet of the Smith',
+    'Pocket Crucible',
+    'First Hammerfall',
+    'Choirbreaker',
+    'Cathedral Guard',
+  ],
+  ranger: [
+    'Kestrel Wings',
+    'Briarwatch Hide',
+    'Pendant of the Hart',
+    'Watchthorn Loop',
+    'Band of the Swift',
+    'Pinecone Whistle',
+    'Seed of the Thicket',
+    'Briarwatch Longbow',
+    'Briarwatch Quiver',
+  ],
+  shadowstalker: [
+    'Raven Mantlets',
+    'Curtain of Silence',
+    'Stolen Breath',
+    'False Seal',
+    'Widow’s Loop',
+    'Blank Warrant',
+    'Last Confession',
+    'Hushblade',
+    'Alibi',
+  ],
+  mage: [
+    'Zodiac Arches',
+    'Chart of the Sky',
+    'Astral Meridian',
+    'Ring of Apogee',
+    'Ring of Perigee',
+    'Blue Astrolabe',
+    'Fallen Comet',
+    'Celestial Axis',
+    'Book of Orbits',
+  ],
+  necromancer: [
+    'Reliquary Spires',
+    'Pall of the Choir',
+    'Vertebrae Chain',
+    'Gravekeeper’s Band',
+    'Mourning Seal',
+    'Chipped Soulstone',
+    'Voiceless Hymn',
+    'Last Chorister',
+    'Book of Epitaphs',
+  ],
+  hemomancer: [
+    'Rose Petal Mantle',
+    'Vermilion Train',
+    'Garnet Pulse',
+    'Pulsekeeper’s Band',
+    'Red Vow',
+    'Heart in Glass',
+    'Surgeon’s Rose',
+    'Grail of Mercy',
+    'Ledger of Veins',
+  ],
+};
+const additions = [
+  { vitality: 16, defense: 6 },
+  { vitality: 20, haste: 5 },
+  { attack: 6, crit: 4 },
+  { attack: 5, haste: 3 },
+  { vitality: 12, crit: 3 },
+  { attack: 5, damage: 3 },
+  { vitality: 12, reduction: 2 },
+  { attack: 26, crit: 4 },
+  { attack: 7, vitality: 16 },
+];
+for (const [id, order] of Object.entries(orders)) {
+  order.pieces.push(...extensions[id]);
+  order.stats.push(...additions);
+}
 // Every dungeon and world boss. bossFell() (items/gear.js) records one under its id and complains about an id missing here.
 // (The same record also holds other things done once: vows, letters, pennants.)
 export const bossIds = [
@@ -120,34 +218,43 @@ export function patternLock(slot, p, level) {
   const wins = victories(p);
   if (slot === 'legs' && !wins && p.chests < 2 && level < 3) return 'Open 2 chests or reach level 3';
   if (slot === 'head' && wins < 1) return 'Clear a dungeon or world boss';
-  if (slot === 'chest' && wins < 2) return 'Clear 2 different dungeons or world bosses';
+  if ((slot === 'chest' || !patternSlots.includes(slot)) && wins < 2) return 'Clear 2 different dungeons or world bosses';
   return '';
 }
 export function pattern(id, slot) {
   const order = orders[id],
-    i = patternSlots.indexOf(slot);
+    i = orderSlots.indexOf(slot);
   if (!order || i < 0) return;
   const item = {
     order: id,
     set: order.set,
     bound: id,
     material: order.material,
-    equipSlot: slot,
+    equipSlot: family(slot),
+    weapon: slot === 'mainhand' || (id === 'shadowstalker' && slot === 'offhand') ? order.weapon : undefined,
     name: order.pieces[i],
     lore: order.lore,
     stats: { ...order.stats[i] },
-    rarity: i === 3 ? 'Epic' : 'Rare',
+    rarity: i >= 3 ? 'Epic' : 'Rare',
   };
   affinity(item, id);
   return item;
 }
-export function pieceCount(worn, id) {
-  if (!id) return 0;
+// Identical daggers may be worn together. Like duplicate rings they count only once toward a set.
+export function setContribution(worn, slot) {
+  const it = worn[slot];
+  if (!it?.set) return;
+  const other = slot === 'ring2' ? worn.ring : slot === 'trinket2' ? worn.trinket : slot === 'offhand' ? worn.mainhand : null;
+  if (other?.set !== it.set || other.name !== it.name) return it.set;
+}
+export function countSet(worn, name) {
   let n = 0;
-  for (const s of patternSlots) if (worn[s]?.order === id) n++;
+  if (name) for (const slot in worn) if (setContribution(worn, slot) === name) n++;
   return n;
 }
-import { ranged } from './loadout.js';
+export function pieceCount(worn, id) {
+  return orders[id] ? countSet(worn, orders[id].set) : 0;
+}
 export const signatureKind = (id, it) => (id === 'ranger' && ranged(it?.weapon) ? it.weapon : orders[id]?.weapon);
 export const awakenings = {
   gun: ['Cometfall', 'Three seeking rounds chase nearby enemies for 55% attack each.'],

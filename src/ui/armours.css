@@ -717,3 +717,12 @@
 #shopOffers .tierNote b {
   font-size: 13px;
 }
+
+.tierNote span:last-child {
+  grid-column: 1 / -1;
+}
+.tierNote small {
+  display: block;
+  font: inherit;
+  margin-top: 3px;
+}

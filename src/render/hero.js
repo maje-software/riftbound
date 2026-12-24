@@ -193,14 +193,16 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
       g.translate(rig.x, rig.y - 10);
       g.rotate(rig.lean);
       for (const side of [-1, 1]) {
+        const blade = side > 0 ? kit.weapon : kit.offhand;
+        if (!blade) continue;
         g.save();
         g.scale(side, 1);
         g.rotate(-0.66);
         p('#332439', [-22, -3, 17, -4, 17, 4, -17, 3, -24, 0]);
-        p(kit.weapon?.rim || gold, [13, -6, 17, -8, 16, 0, 17, 8, 13, 6]);
+        p(blade.rim || gold, [13, -6, 17, -8, 16, 0, 17, 8, 13, 6]);
         p('#4f3243', [16, -2.5, 30, -3, 30, 3, 16, 2.5]);
-        for (let i = 18; i < 29; i += 4) p(kit.weapon?.rim || gold, [i, -2, i + 2, -2, i + 1, 2, i - 1, 2], null);
-        jewel(30, 0, 3.5, kit.weapon?.gem || c);
+        for (let i = 18; i < 29; i += 4) p(blade.rim || gold, [i, -2, i + 2, -2, i + 1, 2, i - 1, 2], null);
+        jewel(30, 0, 3.5, blade.gem || c);
         g.restore();
       }
       g.restore();

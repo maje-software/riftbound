@@ -1,4 +1,6 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { setPowers, legendaryPower, recovery } from '../items/powers.js';
+import { tierSets } from '../items/sets.js';
 import { wears } from '../items/loadout.js';
 import { noteTitanHit } from '../encounters/titan.js';
 import { defendSquad } from '../enemies/tactics.js';
@@ -8,7 +10,7 @@ import { heightOf, canReach, closeEnough } from '../combat/altitude.js';
 import { gear, asPlayer, curSlot, player, skills, slots, state } from '../core/state.js';
 import { FLASH, HOURGLASS, RATES } from './buffs.js';
 import { mayAct } from './ready.js';
-import { poison } from './strike.js';
+import { flashFx, poison, slow } from './strike.js';
 import { awake } from '../enemies/rest.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
@@ -27,7 +29,7 @@ import { airborne } from './flight.js';
 import { receiveHealing } from './healing.js';
 import { fought } from './mounts.js';
 import { classOf } from './origins.js';
-import { combatPower, killXp, recoveryTime, statTotals } from './progress.js';
+import { combatPower, killXp, recoveryTime, statTotals, setPieces } from './progress.js';
 import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
 import { dens, onBellFloor } from '../world/bellCaves.js';
@@ -165,6 +167,79 @@ function trinketHits(target) {
         });
   }
 }
+// The host keeps counters per owner and named power. Identical weapons share
+// their counter. Swapping items never clears a cooldown or transfers charges.
+function chargedPowers() {
+  const name = gear.head?.set;
+  const set = name && tierSets.get(name);
+  const full = set && (!set.order || set.order === player.classId) && setPieces(name) === set.size && setPowers[set.style];
+  const main = legendaryPower(gear.mainhand);
+  const off = player.classId === 'shadowstalker' && legendaryPower(gear.offhand);
+  if (!full && !main && !off) return;
+  const counters = (curSlot.powerCounters ??= new Map());
+  const ready = [];
+  for (const power of [full, main, off !== main && off]) {
+    if (!power) continue;
+    let c = counters.get(power);
+    if (!c) counters.set(power, (c = { power, hits: 0, ready: 0 }));
+    if (c.ready <= state.time) ready.push(c);
+  }
+  return ready;
+}
+function landPower(c, t) {
+  const p = c.power;
+  if (++c.hits < p.every) return;
+  c.hits = 0;
+  c.ready = state.time + recovery;
+  flashFx(setPowers[p.style] === p ? 'insignia' : 'legendHit', t.x, t.y, 46, 0.51, {
+    z: heightOf(t),
+    emblem: p.style,
+    pid: curSlot.id,
+  });
+  switch (p.effect) {
+    case 'guard':
+      player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.08);
+      player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
+      break;
+    case 'snare':
+      if (t.hp > 0) slow(t, 3);
+      break;
+    case 'venom':
+      poison(t, player.shotDamage * 0.2, 4);
+      break;
+    case 'scorch':
+      poison(t, player.shotDamage * 0.32, 3);
+      if (t.hp > 0) t.emberUntil = Math.max(t.emberUntil || 0, state.time + 3);
+      break;
+    case 'rewind':
+      for (let i = 1; i < 5; i++) state.skillCooldowns[i] = Math.max(0, (state.skillCooldowns[i] || 0) - 1.5);
+      break;
+    case 'siphon':
+      receiveHealing(player.max * 0.05);
+      break;
+    case 'pulse': {
+      const origin = player;
+      for (const s of alivePlayers())
+        if (origin === s.avatar || closeEnough(origin, s.avatar, 330, 'heal')) {
+          asPlayer(s, () => receiveHealing(player.max * 0.04));
+        }
+      break;
+    }
+    case 'ember':
+      player.energy = Math.min(100, player.energy + 12);
+      break;
+    case 'signature':
+      if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 2);
+      break;
+    case 'rush':
+      if (player.artReady > state.time) player.artReady = Math.max(state.time, player.artReady - 2);
+      break;
+    case 'edge':
+      player.edges = Math.min(5, (player.edgeUntil > state.time ? player.edges || 0 : 0) + 2);
+      player.edgeUntil = state.time + 10;
+      break;
+  }
+}
 // The combat meter: everybody's damage since the party's fight began, and what the current player did it with.
 function noteDamage(dealt, source) {
   // Avatar fields are part of the authoritative delta stream, including the guest's own avatar.
@@ -193,6 +268,11 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
     pulse = true;
     amount *= 1.6;
   }
+  // Increase this impact before the normal encounter defenses and damage cap.
+  // Resolve the counter only after the hit lands. No extra strike or recursive kill.
+  const powers = amount > 0 && player.hp > 0 && !target.practice && source !== 'dot' ? chargedPowers() : null;
+  const baseImpact = amount;
+  if (powers) for (const p of powers) if (p.hits + 1 === p.power.every) amount += (p.power.bonus / 100) * baseImpact;
   amount = criticalDamage(amount, bonuses) * (target.takes || 1);
   const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
@@ -205,6 +285,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   else target.hp -= dealt;
   if (target.kind === 'riftTitan') noteTitanHit(target);
   if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
+  if (powers) for (const p of powers) landPower(p, target);
   trinketHits(target);
   if (pulse && player.hp > 0) {
     player.pearlUntil = state.time + FLASH.pearl;

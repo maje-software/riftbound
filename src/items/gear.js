@@ -1,7 +1,7 @@
 // Relic generation, boss relics, equipping, potions.
 import { identifyRelic } from './identities.js';
 import { leaveEquipment } from './field.js';
-import { canWield, destination, paired, family, fitDrop } from './loadout.js';
+import { dual, equipmentSlot, weaponLock, paired, family, fitDrop } from './loadout.js';
 import { affinity } from './attributes.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { report } from '../core/failures.js';
@@ -82,11 +82,12 @@ export function equipRelic(i, other = false, target) {
   if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.downed) return;
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
-  if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) return toast('RANGER · BOW, CROSSBOW OR GUN ONLY');
-  const slot = destination(gear, it.equipSlot, other, target);
+  const why = weaponLock(player.classId, it);
+  if (why) return toast(why.toUpperCase());
+  const slot = equipmentSlot(player.classId, gear, it, other, target);
   const old = gear[slot];
   replaceGear(slot, it);
-  if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
+  if (old) bag.splice(i, 1, { ...old, equipSlot: old.equipSlot || family(slot), rarity: old.rarity || 'Common' });
   else bag.splice(i, 1);
   notifyKit('EQUIPPED · ' + it.name);
 }
@@ -99,10 +100,16 @@ export function removeCloak() {
   notifyKit('IN YOUR BAG · ' + it.name);
 }
 export function removeAccessory(slot) {
-  if (!paired(family(slot)) || !gear[slot] || state.dead || state.downed) return;
+  if (
+    (!paired(family(slot)) && !(slot === 'offhand' && dual(player.classId, gear[slot]))) ||
+    !gear[slot] ||
+    state.dead ||
+    state.downed
+  )
+    return;
   const it = gear[slot];
   replaceGear(slot, null);
-  bag.push({ ...it, equipSlot: family(slot) });
+  bag.push({ ...it, equipSlot: it.equipSlot || family(slot) });
   notifyKit('IN YOUR BAG · ' + it.name);
 }
 // Attack and vitality of what is worn count into the hero's own numbers (which are saved). Call it whenever they change.
@@ -142,7 +149,7 @@ export function equipGeneratedSet(start, set, size) {
       !Object.hasOwn(gear, key) ||
       (it.order && it.order !== player.classId) ||
       (it.bound && it.bound !== player.classId) ||
-      (key === 'mainhand' && !canWield(player.classId, it.weapon))
+      weaponLock(player.classId, it)
     )
       return false;
     const slot = paired(key) && changes[key] ? key + '2' : key;
@@ -152,7 +159,7 @@ export function equipGeneratedSet(start, set, size) {
   bag.length = start;
   for (const slot of Object.keys(changes)) {
     const old = gear[slot];
-    if (old) bag.push({ ...old, equipSlot: family(slot), rarity: old.rarity || 'Common' });
+    if (old) bag.push({ ...old, equipSlot: old.equipSlot || family(slot), rarity: old.rarity || 'Common' });
   }
   wear(changes);
   notifyKit('EQUIPPED · ' + set);

@@ -1,9 +1,9 @@
 // Emberwatch, the starting area around the clearing where every hero wakes: cottages, a palisade, a campfire, a warden.
 import { personById } from '../quests/people.js';
-import { landClear } from './city.js';
+import { landClear, onRoad, roads } from './city.js';
 import { addWall, collides, forgetTrees, freeSpot } from './collision.js';
 import { worldClear } from './discoveries.js';
-import { ledgeAt, setSupport } from './elevation.js';
+import { ledgeAt, setSupport, terrainZ, throatHill } from './elevation.js';
 import { atGate } from './expeditions.js';
 import { respawnPoint, easyMob, enemies, fellTrees, mobAt, npcs, traders } from './map.js';
 import { refugeAt } from './refuges.js';
@@ -122,7 +122,7 @@ function outerWatch(sx, sy) {
 
 // Place each crew together just beyond the watch's beast hunt. Search outwards from its trail
 // after all other sites have settled, so it never rerolls a tree, chest or existing enemy.
-export function setupForestBandits() {
+export function setupForestBandits(outposts) {
   for (const [dx, dy] of [
     [180, -1810],
     [1530, -1470],
@@ -166,5 +166,141 @@ export function setupForestBandits() {
       }
       break;
     }
+  }
+  populateTrails(outposts);
+}
+
+// All hosts derive the same sites without taking a draw from the world or combat streams.
+export const banditCamps = [];
+function populateTrails(outposts) {
+  const settled = [...npcs, ...traders, ...cottages];
+  const sites = enemies.filter((e) => e.kind === 'bandit').map((e) => ({ x: e.x, y: e.y }));
+  const clear = (x, y, r) => !collides(x, y, r) && !atGate(x, y) && !ledgeAt(x, y) && !refugeAt(x, y, r + 65);
+  function place(zone, dx, dy, kind) {
+    const [sx, sy] = zone.camp || [zone.x, zone.y];
+    const fort = kind === 'fort',
+      patrol = kind === 'patrol',
+      road = kind === 'road';
+    const r = fort ? 175 : patrol ? 26 : road ? 32 : 87;
+    for (let i = 0; i < 2400; i++) {
+      const a = i * 2.39996,
+        d = (fort ? 39 : 26) * Math.sqrt(i);
+      const x = Math.round(sx + dx + d * Math.cos(a)),
+        y = Math.round(sy + dy + d * Math.sin(a));
+      const district = districtAt(x, y);
+      if (!road && (zone === EMBERWATCH ? (district && district !== zone) || regionAt(x, y).id !== 'forest' : district !== zone))
+        continue;
+      if (Math.hypot(x - sx, y - sy) < (fort ? 1600 : zone === EMBERWATCH ? 990 : 805)) continue;
+      if (road && (!onRoad(x, y, 90) || onRoad(x, y, 4) || district?.level > 1)) continue;
+      if (!clear(x, y, r) || (!road && onRoad(x, y, r))) continue;
+      if (sites.some((p) => Math.hypot(p.x - x, p.y - y) < (fort ? 610 : 435))) continue;
+      if (enemies.some((e) => Math.abs(e.x - x) < r + 90 && Math.hypot(e.x - x, e.y - y) < r + 90)) continue;
+      if (outposts.some((p) => Math.abs(p.x - x) < r + 340 && Math.hypot(p.x - x, p.y - y) < r + 340)) continue;
+      if (settled.some((p) => Math.hypot(p.x - x, p.y - y) < r + 175)) continue;
+      const crew = fort
+        ? [
+            [0, -15],
+            [-102, 62],
+            [102, 62],
+            [-78, 155],
+            [78, 155],
+          ]
+        : patrol
+          ? [
+              [-125, -21],
+              [-125, 21],
+            ]
+          : road
+            ? [
+                [0, 0],
+                [42, 36],
+              ]
+            : [
+                [-61, 22],
+                [61, 22],
+                [0, 80],
+              ];
+      if (crew.some(([u, v]) => !clear(x + u, y + v, 32))) continue;
+      if (patrol) {
+        let blocked = false;
+        for (let u = -125; u <= 125; u += 10)
+          if (!clear(x + u, y, 45)) {
+            blocked = true;
+            break;
+          }
+        if (blocked) continue;
+      }
+      if (fort) {
+        if (!clear(x, y + 163, 79) || !worldClear(x, y)) continue;
+        if (
+          [
+            [-100, 0],
+            [100, 0],
+            [0, 170],
+            [0, -100],
+          ].some(([u, v]) => Math.abs(terrainZ(x + u, y + v) - terrainZ(x, y)) > 22)
+        )
+          continue;
+        Object.assign(throatHill, { x, y, base: terrainZ(x, y) });
+      }
+      sites.push({ x, y });
+      if (!patrol && !road) banditCamps.push({ x, y, fort });
+      for (const [j, [u, v]] of crew.entries()) {
+        const sami = fort && j === 0;
+        const hidden = road || (!patrol && !fort && j === 0);
+        const cutthroat = sami || j === 1;
+        const extra = {
+          name: sami ? 'Sami the Filthy Throat' : cutthroat ? 'Red Sash Cutthroat' : 'Red Sash Bandit',
+          r: sami ? 25 : 15,
+          speed: sami ? 112 : 103,
+          damage: sami ? 24 : 10,
+          respawnDelay: sami ? 100 : 32,
+        };
+        if (sami) extra.sami = true;
+        if (cutthroat) extra.cutthroat = true;
+        if (hidden) extra.hidden = extra.ambusher = true;
+        if (road) extra.roadside = true;
+        if (patrol)
+          Object.assign(extra, {
+            patrol: [
+              { x: x + 125, y: y + v },
+              { x: x - 125, y: y + v },
+            ],
+            patrolIndex: 0,
+          });
+        enemies.push(
+          setSupport(
+            mobAt('bandit', x + u, y + v, sami ? 1050 : 60, extra, {
+              aggroRadius: sami ? 325 : road ? 190 : 230,
+              leashDistance: sami ? 490 : 540,
+              combatSpeed: 1.32,
+            }),
+          ),
+        );
+      }
+      return true;
+    }
+    return false;
+  }
+  if (!place(EMBERWATCH, 2120, -860, 'fort')) place(EMBERWATCH, -2230, -1330, 'fort');
+  for (const distance of [1270, 2040, 2840, 3620]) {
+    const point = roads[0].points.find((p) => Math.hypot(p.x - EMBERWATCH.x, p.y - EMBERWATCH.y) > distance);
+    if (point) place(EMBERWATCH, point.x - EMBERWATCH.x + 75, point.y - EMBERWATCH.y, 'road');
+  }
+  for (const [dx, dy] of [
+    [1020, 520],
+    [-1150, 420],
+    [-1350, -1320],
+    [2350, 810],
+    [-1950, 1440],
+    [820, -2450],
+  ])
+    place(EMBERWATCH, dx, dy, 'camp');
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) place(EMBERWATCH, dx * 1560, dy * 830, 'patrol');
+
+  for (const zone of districts.filter((d) => ['glade', 'cairn', 'ashfall', 'isle', 'claw'].includes(d.id))) {
+    place(zone, 1080, -490, 'camp');
+    place(zone, -1100, 420, 'camp');
+    place(zone, 160, 1110, 'patrol');
   }
 }

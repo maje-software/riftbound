@@ -6,7 +6,7 @@ import { curSlot, player, slotById, state } from '../core/state.js';
 
 export const HALF_SWING = 1.12;
 export const FOLLOW_THROUGH = 0.24;
-const heavy = (e) => e.kind === 'brute' || e.kind === 'rareBrute' || e.kind === 'boneguard';
+const heavy = (e) => e.sami || e.kind === 'brute' || e.kind === 'rareBrute' || e.kind === 'boneguard';
 const sound = (e, name) => emit({ type: 'sfx', name, x: e.x, y: e.y, kind: e.kind });
 
 // A second player stepping closer during the warning cannot steal the hit or turn its arc.

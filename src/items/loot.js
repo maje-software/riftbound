@@ -108,6 +108,7 @@ const mobLootTables = {
   ],
 };
 function rollLoot(mob) {
+  if (mob.sami) return ['trophy', 'coin', 'potion'];
   const table = mobLootTables[mob.kind] || commonLootTable;
   const chance = mob.rare ? 0.96 : mob.kind === 'demon' || mob.kind === 'demonArcher' ? 0.78 : 0.58;
   if (simRng() > chance) return [];

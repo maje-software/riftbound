@@ -44,6 +44,7 @@ import { groundY, layerOf, layerTop } from '../world/layers.js';
 import { enemies, traders } from '../world/map.js';
 import { rivers } from '../world/rivers.js';
 import { strongholds } from '../world/strongholds.js';
+import { banditCamps } from '../world/emberwatch.js';
 import { waypoints } from '../world/waypoints.js';
 import { H, W, cam, ctx, zoom, stillCanvas } from './canvas.js';
 import { mainland } from './ground.js';
@@ -288,6 +289,7 @@ function markPlaces({ g, scale, small, chart, pocket, put }) {
       put(p.x, p.y, p.name, (x, y) => diamond(g, x, y, size, colour), { waypoint: p.id });
     }
   if (chart === 'ground') {
+    if (scale > 0.04) for (const c of banditCamps) if (!c.fort) mark(c, 'Red Sash camp', '⚔', '#ff6758', 13);
     if (scale > 0.05) for (const t of traders) mark(t, t.name + ' · trader', '◈', '#ffd477', 13);
     // Shopkeepers and priests, when one looks closely enough.
     if (scale > 0.085)
@@ -367,6 +369,9 @@ function overMist(m, known, { realmNames, planSigns }) {
   expeditionPins(g, chart, put, small, scale);
   if (names && !m.surface && !plan) revealHint(m);
   guide(m);
+  if (chart === 'ground' && !pocket)
+    for (const c of banditCamps)
+      if (c.fort) m.put(c.x, c.y, 'Sami the Filthy Throat · Red Sash Hold', (x, y) => sign(g, x, y, '♛', '#ffb852', 19));
   // The party and oneself show in the mist as well.
   for (const s of slots)
     if (s !== localSlot && !s.sim.dead)

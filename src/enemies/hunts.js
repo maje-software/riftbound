@@ -100,6 +100,10 @@ const runners = new WeakMap();
 export function settleBandit(e) {
   if (e.kind !== 'bandit') return;
   runners.delete(e);
+  if (e.sami) {
+    e.rageUntil = 0;
+    e.ai.nextRage = 0;
+  }
   if (e.fleeing && shaken(e)) e.ai.recoverAt = state.time + 10;
   else e.ai.recoverAt = null;
   e.fleeing = false;
@@ -168,6 +172,16 @@ function makeRoom(e, d, step, steer) {
   if (shift || back) steer(e, Math.cos(a) * back - Math.sin(a) * shift, Math.sin(a) * back + Math.cos(a) * shift);
 }
 export function banditTactics(e, d, step, chase, steer) {
+  if (e.sami) {
+    if (e.rageUntil > state.time) return true;
+    if (!e.blow && !(e.ai.nextRage > state.time) && d < 320 && canReach(e, player)) {
+      e.rageUntil = player.rageUntil = state.time + 3;
+      e.ai.nextRage = state.time + 14;
+      callForHelp(e);
+      return true;
+    }
+    return false;
+  }
   if (e.hidden && (d < 92 || e.hp < e.max)) e.hidden = false;
   if (!shaken(e) && !e.fleeing) {
     makeRoom(e, d, step, steer);

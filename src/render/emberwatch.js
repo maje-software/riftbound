@@ -1,7 +1,7 @@
 // How Emberwatch looks: thatched cottages, the palisade and its watchtowers, the campfire, smoke and lantern light.
 import { chimneySmoke, cottage as paintHome, flueOf } from './hamlets.js';
 import { state } from '../core/state.js';
-import { EMBERWATCH, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
+import { EMBERWATCH, banditCamps, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
 import { ctx, inView } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
 import { depthSource, liftOf } from './depth.js';
@@ -169,8 +169,8 @@ function drawYard() {
   ctx.ellipse(campfire.x, campfire.y, 260, 190, 0, 0, 6.283);
   ctx.fill();
 }
-function drawFire() {
-  const { x, y } = campfire,
+function drawFire(point) {
+  const { x, y } = point,
     t = state.time;
   light(ctx, x, y - 10, 150 + Math.sin(t * 7) * 8, '#ffb24a66', 1, 0.027);
   // Stones and logs.
@@ -223,6 +223,8 @@ export function setupEmberwatchLooks() {
     stake = (o) => drawSprite(art.stakes.get(o.h), o.x, o.y),
     tower = (o) => drawSprite(art.tower, o.x, o.y);
   depthSource((add) => {
+    for (const site of banditCamps)
+      if (inView(site.x, site.y, 330)) add(site.y + (site.fort ? 170 : 50), hideout, site, liftOf(site));
     if (!inView(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
     art ??= bake();
     for (const c of cottages) if (inView(c.x, c.y, 340)) add(c.y, cottage, c, liftOf(c));
@@ -230,4 +232,256 @@ export function setupEmberwatchLooks() {
     for (const o of towers) if (inView(o.x, o.y, 140)) add(o.y, tower, o, liftOf(o));
     if (inView(campfire.x, campfire.y, 200)) add(campfire.y, drawFire, campfire, liftOf(campfire));
   });
+}
+
+// Red canvas, stolen freight and a split pennant mark the crews even after a clear.
+function hideout(site) {
+  const g = ctx;
+  g.save();
+  g.translate(site.x, site.y);
+  function tent(x, y, scale) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale, scale);
+    poly(
+      g,
+      [
+        [-50, 4],
+        [-19, -9],
+        [52, -1],
+        [25, 13],
+      ],
+      '#23172688',
+      null,
+    );
+    poly(
+      g,
+      [
+        [-46, 0],
+        [-20, -55],
+        [15, -59],
+        [48, -3],
+        [8, 6],
+      ],
+      '#8f2634',
+    );
+    poly(
+      g,
+      [
+        [-46, 0],
+        [-20, -55],
+        [9, 6],
+      ],
+      '#dc563f',
+    );
+    poly(
+      g,
+      [
+        [-33, 0],
+        [-19, -41],
+        [-5, 4],
+      ],
+      '#261522',
+    );
+    poly(
+      g,
+      [
+        [-23, -52],
+        [15, -58],
+        [20, -51],
+        [-17, -46],
+      ],
+      '#f4a751',
+    );
+    for (const u of [0, 17])
+      poly(
+        g,
+        [
+          [-13 + u, -45],
+          [-8 + u, -46],
+          [15 + u, 2],
+        ],
+        '#631f32',
+        null,
+      );
+    g.restore();
+  }
+  function flag(x, y) {
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = ink;
+    g.fillRect(-3, -90, 6, 92);
+    g.fillStyle = '#db9955';
+    g.fillRect(-2, -88, 2, 87);
+    const tip = 41 + Math.sin(state.time * 4) * 4;
+    poly(
+      g,
+      [
+        [0, -86],
+        [tip, -81],
+        [tip - 12, -69],
+        [tip, -52],
+        [0, -57],
+      ],
+      '#bb2037',
+    );
+    poly(
+      g,
+      [
+        [7, -79],
+        [24, -60],
+        [20, -60],
+        [6, -74],
+      ],
+      '#ffe1ae',
+      null,
+    );
+    poly(
+      g,
+      [
+        [23, -78],
+        [19, -78],
+        [6, -61],
+        [10, -61],
+      ],
+      '#ffe1ae',
+      null,
+    );
+    g.restore();
+  }
+  if (site.fort) {
+    // The deck stands sixty units above the foot of the ten-step stair.
+    poly(
+      g,
+      [
+        [-202, 16],
+        [-166, -84],
+        [-94, -130],
+        [113, -142],
+        [184, -65],
+        [201, 44],
+        [114, 120],
+        [-135, 119],
+      ],
+      '#44343a',
+    );
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      for (let i = 0; i < 5; i++) {
+        const x = 56 + i * 26,
+          y = 116 - i * 13;
+        poly(
+          g,
+          [
+            [x, y],
+            [x + 16, -66],
+            [x + 39, -22],
+            [x + 24, y - 9],
+          ],
+          i % 2 ? '#715653' : '#5b4645',
+        );
+        poly(
+          g,
+          [
+            [x, y - 48],
+            [x + 16, -66],
+            [x + 34, -20],
+          ],
+          '#897264',
+          null,
+        );
+      }
+      g.restore();
+    }
+    for (let x = -121; x <= 121; x += 16)
+      poly(
+        g,
+        [
+          [x, -117],
+          [x, -163],
+          [x + 7, -180],
+          [x + 14, -163],
+          [x + 14, -117],
+        ],
+        '#703e2a',
+      );
+    g.fillStyle = '#321f27';
+    g.fillRect(-128, -21, 256, 58);
+    for (let i = 0; i < 10; i++) {
+      const y = -139 + i * 12;
+      g.fillStyle = i % 2 ? '#99613e' : '#845039';
+      g.fillRect(-128, y, 256, 11);
+      g.fillStyle = '#d59856';
+      g.fillRect(-128, y, 256, 1.6);
+    }
+    for (let i = 0; i < 10; i++) {
+      const y = -19 + i * 18;
+      g.fillStyle = '#44262a';
+      g.fillRect(-52, y, 104, 18);
+      g.fillStyle = i % 2 ? '#a66942' : '#895238';
+      g.fillRect(-52, y + 6, 104, 11);
+      g.fillStyle = '#edb873';
+      g.fillRect(-52, y + 6, 104, 2);
+      g.fillStyle = '#972335';
+      g.fillRect(-22, y + 2, 44, 15);
+      g.fillStyle = '#edaa60';
+      g.fillRect(-20, y + 2, 2, 15);
+      g.fillRect(18, y + 2, 2, 15);
+    }
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = '#42222a';
+        g.fillRect(57 + i * 12, -20, 10, 60);
+        g.fillStyle = '#774132';
+        g.fillRect(58 + i * 12, -20, 4, 59);
+      }
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = '#2f1e27';
+        g.fillRect(56, 39 + i * 12, 81, 12);
+        g.fillStyle = i % 2 ? '#794832' : '#956748';
+        g.fillRect(57, 40 + i * 12, 79, 10);
+      }
+      g.restore();
+    }
+    tent(0, -112, 1.36);
+    for (const s of [-1, 1]) {
+      flag(s * 110, -65);
+      for (let i = 0; i < 4; i++) {
+        const y = -19 + 54 * i;
+        g.fillStyle = ink;
+        g.fillRect(s * 55 - 5, y - 26, 10, 32);
+        g.fillStyle = '#d88942';
+        g.fillRect(s * 55 - 4, y - 24, 8, 5);
+      }
+      drawFire({ x: s * 86, y: -38 });
+      tent(s * 110, 103, 0.89);
+    }
+  } else {
+    tent(-22, -24, 1);
+    flag(35, -19);
+    drawFire({ x: 0, y: 25 });
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = (site.fort ? -150 : 30) + i * 14,
+      y = (site.fort ? 33 : 42) - (i % 2) * 13;
+    g.fillStyle = ink;
+    g.fillRect(x, y, 21, 19);
+    g.fillStyle = '#ae7042';
+    g.fillRect(x + 2, y + 2, 17, 15);
+    poly(
+      g,
+      [
+        [x + 2, y + 3],
+        [x + 6, y + 3],
+        [x + 19, y + 16],
+        [x + 15, y + 16],
+      ],
+      '#edb879',
+      null,
+    );
+  }
+  g.restore();
 }

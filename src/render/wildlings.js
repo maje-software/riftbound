@@ -162,7 +162,7 @@ export function drawWildling(e) {
   const a = motion(e, (target.x - e.x) / (Math.hypot(target.x - e.x, target.y - e.y) || 1), target);
   const animal = /stalker|prowler/i.test(e.kind);
   shade(e.x, e.y + r * 0.56, r * 1.32, r * 0.47);
-  if (e.rare) glow(e.x, e.y - r * 0.4, r * 2.1, '#ffac32', 0.29 + 0.11 * Math.sin(a.tide * 4));
+  if (e.rare || e.sami) glow(e.x, e.y - r * 0.4, r * 2.1, '#ffac32', 0.29 + 0.11 * Math.sin(a.tide * 4));
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.scale(s * a.facing, s);
@@ -194,17 +194,21 @@ export function drawWildling(e) {
     ctx.restore();
   }
   const y = e.y - r * (animal ? 2.72 : e.kind?.startsWith('demon') ? 3.18 : 2.9),
-    bar = e.rare ? '#ecad44' : '#e44c55';
+    bar = e.rare || e.sami ? '#ecad44' : '#e44c55';
   ctx.fillStyle = '#190e1c';
   ctx.fillRect(e.x - r - 1, y - 1, 2 * r + 2, 5);
   ctx.fillStyle = bar;
   ctx.fillRect(e.x - r, y, 2 * r * Math.min(1, e.hp / e.max), 3);
   if (e.kind === 'bandit') drawSignal(e, y);
-  if (e.rare) {
+  if (e.rare || e.sami) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '700 13px Barlow, sans-serif';
-    const text = creatureName(e);
+    const text = e.sami
+      ? e.rageUntil > state.time
+        ? 'RAGEBAIT · ' + (Math.ceil((e.rageUntil - state.time) * 10) / 10).toFixed(1) + 's'
+        : e.name
+      : creatureName(e);
     ctx.lineWidth = 3.3;
     ctx.strokeStyle = ink;
     ctx.fillStyle = '#ffdf83';

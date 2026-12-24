@@ -4,7 +4,7 @@ import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'blackwake-sync-13';
+  return 'blackwake-sync-14';
 }
 
 // Why the relay turns somebody away, in words.

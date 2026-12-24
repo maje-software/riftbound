@@ -47,13 +47,16 @@ try {
       crew.length,
       crew.filter((e) => e.hidden).length,
       crew.filter((e) => e.cutthroat).length,
-      crew.every((e) => e.max === 150),
+      crew.every((e) => e.max === (e.sami ? 1050 : 150)),
+      crew.filter((e) => e.sami).length,
+      crew.filter((e) => e.roadside && e.ambusher).length,
+      crew.filter((e) => e.patrol).length,
       easyMob('stalker', 0, 0).max,
       mobAt('brute', 0, 0, 130).max,
       !!locked,
     ];
   });
-  assert.deepEqual(setup, [9, 3, 3, true, 93, 130, false], 'crew makeup, scaling or automatic targeting');
+  assert.deepEqual(setup, [80, 25, 31, true, 1, 8, 16, 93, 130, false], 'crew makeup, scaling or automatic targeting');
   await guest.waitForFunction(() => {
     const { enemies, player } = __riftboundDebug.peek();
     return player.mount === 'courser' && enemies.some((e) => e.kind === 'bandit' && e.hidden) && enemies.some((e) => e.cutthroat);
@@ -142,6 +145,25 @@ try {
     () => __riftboundDebug.peek().enemies.filter((e) => e.kind === 'stalker' && e.ai.state === 'combat').length >= 2,
   );
   await guest.evaluate(() => __riftboundDebug.render());
+  await host.evaluate(() => {
+    const { a, crew, move, step, send } = hunt;
+    const boss = crew.find((e) => e.sami);
+    move(a, boss.x, boss.y + 190);
+    a.inv = 5;
+    step(2);
+    send();
+  });
+  await guest.waitForFunction(() => __riftboundDebug.peek().player.rageUntil > 0);
+  const climb = await guest.evaluate(async () => {
+    const { player, state } = await import('/src/core/state.js');
+    const { updateLocalPlayer } = await import('/src/player/movement.js');
+    const boss = __riftboundDebug.peek().enemies.find((e) => e.sami);
+    const start = player.y;
+    for (let i = 0; i < 65; i++) updateLocalPlayer(1 / 60);
+    __riftboundDebug.render();
+    return [boss.rageUntil === player.rageUntil, start - player.y > 100, Math.abs(boss.z - player.z) < 2];
+  });
+  assert.deepEqual(climb, [true, true, true], 'guest Ragebait climbs the stairs');
   const dodge = await host.evaluate(async () => {
     const { a, crew, move, step, wound } = hunt;
     const ambusher = crew[3];

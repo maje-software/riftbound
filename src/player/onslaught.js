@@ -154,11 +154,11 @@ function stop(q, hit) {
     push(t, x, y, 18);
   }
 }
-export function advanceCharge(dt, confine) {
+export function advanceCharge(dt, confine, interrupted = false) {
   if (!charging()) return false;
   const q = live.get(player);
   const target = q.target;
-  if (!canHit(target) || !canReach(player, target, 'spell')) {
+  if (interrupted || !canHit(target) || !canReach(player, target, 'spell')) {
     stop(q, false);
     return true;
   }

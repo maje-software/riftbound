@@ -198,6 +198,7 @@ function roosts(en, d) {
   return en.roost;
 }
 function standDown(en) {
+  if (en.sami) en.rageUntil = 0;
   resetDuty(en);
   cancelBlow(en);
   leavePack(en);

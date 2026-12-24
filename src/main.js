@@ -60,7 +60,7 @@ import { setupWaypoints } from './world/waypoints.js';
 
 import { setupCuttings } from './world/cuttings.js';
 import { setupDens } from './encounters/wyrm.js';
-import { setupOutposts } from './world/outposts.js';
+import { setupOutposts, outposts } from './world/outposts.js';
 import { setupBurrows } from './world/burrows.js';
 import { setupRefuges } from './world/refuges.js';
 import { setupWayhouses } from './encounters/refuges.js';
@@ -159,7 +159,7 @@ setupWayhouses();
 setupBurrows();
 finishChests();
 clearGateways();
-setupForestBandits();
+setupForestBandits(outposts);
 await buildStage('Painting the ground', 0.97);
 await groundReady();
 loading.remove();

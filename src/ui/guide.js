@@ -114,6 +114,10 @@ const PAGES = {
         'Step out of the orange arc before the edges meet. Wolves circle in packs and take turns rushing you. Watch for eyes in the brush near a bandit crew. A wounded bandit can sound a horn and bring others into the fight.',
       ) +
       article(
+        'Red Sash Hold',
+        'Look for the gold crown on the map, usually east-northeast of Emberwatch. Climb the south stairs to face Sami the Filthy Throat. Ragebait forces you to run at him for three seconds and calls nearby bandits. Clear his guards first.',
+      ) +
+      article(
         'Fighting on slopes',
         'Hover over an enemy to see the distance, the difference in height and whether terrain cuts off your shot. Move onto the shoulder of a ridge to fire over it. The minimap shows ground height unless you have a pin. Steep shots use more range. To fight in melee across a drop, get within 3.2 metres of the other fighter’s height. Keep healers on your side of the crest.',
       ) +

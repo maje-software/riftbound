@@ -168,6 +168,69 @@ function cutthroat(a) {
   });
   redMask(a);
 }
+function filthyThroat(a) {
+  const t = state.time;
+  g.save();
+  for (let i = 0; i < 14; i++) {
+    const side = i % 2 ? 1 : -1,
+      f = (t * 0.57 + i * 0.317) % 1;
+    const x = side * (16 + f * 10 + 4 * Math.sin(7 * f + i)),
+      y = 3 - 43 * f;
+    g.globalAlpha = 0.43 * Math.sin(f * Math.PI);
+    oval(x, y, 7 + 5 * f, 6 + 4 * f, '#79bf27');
+    oval(x + side * 5, y - 3, 5, 5, '#c9ee49');
+    g.globalAlpha *= 2;
+    oval(x + side * 8, y - 7, 1.2, 1.2, '#dafe50');
+  }
+  g.restore();
+  piece('M-9 -19L-23 -12L-29 8L-19 4L-12 9L0 -7Z', '#9c1628');
+  g.save();
+  g.translate(8, -3);
+  cutlass(a);
+  g.restore();
+  g.save();
+  g.translate(0, -0.7 * a.breath);
+  part('Sami belly', () => {
+    piece('M-18 -8Q-22 -25 2 -22Q19 -23 19 -4L16 5L-16 5Z', gradient(-13, -20, 9, 24, '#b73937', '#54182b', '#311b2c'));
+    piece('M-12 -10Q-8 -21 10 -16C23 -13 25 4 9 5Q-12 6 -12 -10Z', gradient(4, -12, 0, 17, '#ffbd76', '#d57c4e', '#8a3e39'));
+    line('#853d33', 1.2, [8, -2], [9, -1], [11, -2]);
+    piece('M-16 -3Q1 6 18 1L16 6Q2 11 -16 3Z', '#573136');
+    piece('M0 2L10 3L9 9L-1 8Z', brass, 1);
+    piece('M2 4L8 5L7 7L2 6Z', ink, 0);
+    piece('M-22 -13L-17 -24L-13 -18L-7 -21L-6 -12L-15 -8Z', brass);
+    oval(-16, -7, 6, 6, ink);
+    oval(-16, -8, 5, 4.8, '#b46341');
+    piece('M-22 -7L-11 -9L-9 -3L-20 0Z', '#753437', 1);
+    oval(-16, -4, 1.5, 1.5, brass);
+  });
+  g.translate(2 + a.sway, -25 + a.wind);
+  g.rotate(-0.1 - 0.12 * a.hit);
+  part('Sami sneer', () => {
+    piece(
+      'M-12 -4Q-12 -15 1 -14Q13 -14 12 -2C19 9 9 14 0 13Q-14 12 -12 4Q-20 -4 -12 -4Z',
+      gradient(0, -12, 0, 24, '#ffd58a', '#d98854', '#974339'),
+    );
+    piece('M-12 -4L-19 -12L-16 -4L-23 0L-12 1Z M-13 -9Q0 -15 12 -10L13 -6Q3 -8 -12 -4Z', '#ca2738', 1);
+    line('#ff7943', 1, [-11, -9], [-1, -11], [7, -10]);
+    piece('M-12 -2L-7 4L-5 1L-3 6L9 5L13 1L12 8L5 13L-3 11L-4 14L-10 9Z', '#492835', 0.8);
+    piece('M-8 -5L2 -2L-2 1L-7 0Z M5 -2L12 -5L10 0L6 0Z', '#ffe878', 1.3);
+    oval(-2.5, -1.4, 1, 1, ink);
+    oval(8, -1.7, 0.8, 0.9, ink);
+    piece('M-4 4Q3 6 11 2Q10 10 1 9Z', ink, 0);
+    piece('M-2 5L2 5L1 8Z M6 4L9 3L8 6L6 6Z', '#f6dc83', 0);
+    piece('M1 -2Q6 -4 8 1Q7 5 1 3Q-2 1 1 -2Z', '#d04b3a', 1);
+    oval(3, 0, 1.4, 0.8, '#ffad6d');
+    oval(-8, 1, 1.3, 1.3, '#724036');
+    oval(-12, 4, 2, 2, brass);
+  });
+  g.restore();
+  for (let i = 0; i < 3; i++) {
+    const x = 29 * Math.cos(t * 3 + i * 2.1),
+      y = -22 + 13 * Math.sin(t * 5 + i * 2.1);
+    oval(x + 1, y - 1.6, 1.6, 0.9, ivory);
+    oval(x, y, 1.6, 1.3, ink);
+  }
+}
 export function drawBandit(e, a) {
   const hood = e.ambusher ? '#475c7b' : '#537054',
     edge = e.ambusher ? '#98cde1' : '#aabb79',
@@ -176,6 +239,7 @@ export function drawBandit(e, a) {
   boots(a, e.cutthroat ? '#362736' : '#653533', brass);
   g.translate(5 * a.strike - 3 * a.wind - 3 * a.hit, -a.bob + 2 * a.stagger);
   g.rotate(a.turn + 0.12 * a.strike - 0.1 * a.wind + (e.fleeing ? 0.22 : 0));
+  if (e.sami) return filthyThroat(a);
   if (e.cutthroat) return cutthroat(a);
   g.save();
   g.translate(-6, -15);

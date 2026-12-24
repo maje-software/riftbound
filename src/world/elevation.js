@@ -19,7 +19,17 @@ export function ledgeAt(x, y) {
   const bucket = crowns.get(Math.floor(x / 512) + Math.floor(y / 512) * 256);
   if (bucket) for (const o of bucket) if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r ** 2) return o;
 }
+// Timber terraces built into a low ridge. The south stair rises six units per tread.
+export const throatHill = { x: -1000, y: -1000, base: 0 };
 export function terrainZ(x, y) {
+  const dx = Math.abs(x - throatHill.x);
+  if (dx < 193 && Math.abs(y - throatHill.y) < 194) {
+    const dy = y - throatHill.y;
+    const rise = dy <= 41 ? 60 : Math.max(0, 60 - 6 * Math.ceil((dy - 41) / 12));
+    const edge = Math.min(1, (193 - dx) / 68, (dy + 194) / 108, (194 - dy) / 32);
+    const bed = shelfZ(x, y, landZ(x, y));
+    return bed + (throatHill.base + rise - bed) * edge;
+  }
   if (drumAt(x, y)) return DRUM_HEIGHT;
   return ledgeAt(x, y)?.z ?? shelfZ(x, y, landZ(x, y));
 }

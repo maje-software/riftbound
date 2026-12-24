@@ -59,7 +59,7 @@ export function defeatEnemy(en) {
       reporting(fight, en, () => fight.kill(en));
       return;
     }
-    killXp(en);
+    killXp(en, en.sami ? 45 : undefined);
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);
     gameSfx('kill');

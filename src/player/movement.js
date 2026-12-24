@@ -33,6 +33,7 @@ import { inCity } from '../world/city.js';
 import { tryMove, moveEntity, onRock } from '../world/collision.js';
 import { feelWind } from '../world/exploring.js';
 import { clampY } from '../world/layers.js';
+import { enemies } from '../world/map.js';
 import { passRoute, rockFace, lip, brink } from '../world/scarps.js';
 
 export const DASH = { cost: 12, wait: 0.75 }; // Ember, and seconds until the next
@@ -178,8 +179,18 @@ export function updateLocalPlayer(dt) {
     state.moveTarget = null;
     return;
   }
-  if (advanceCharge(dt, stayCaged)) return;
+  const sami =
+    player.rageUntil > state.time &&
+    enemies.find((e) => e.sami && e.hp > 0 && e.rageUntil > state.time && Math.hypot(player.x - e.x, player.y - e.y) < 500);
+  if (advanceCharge(dt, stayCaged, !!sami) && !sami) return;
   let [mx, my] = keysPoint();
+  if (sami) {
+    player.dash = 0;
+    state.moveTarget = null;
+    const near = Math.hypot(player.x - sami.x, player.y - sami.y) <= player.r + sami.r + 3;
+    mx = near ? 0 : sami.x - player.x;
+    my = near ? 0 : sami.y - player.y;
+  }
   const keyboardMoving = mx !== 0 || my !== 0;
   if (keyboardMoving) state.moveTarget = null;
   if (!keyboardMoving && state.moveTarget) {

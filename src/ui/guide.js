@@ -115,7 +115,7 @@ const PAGES = {
       ) +
       article(
         'Red Sash Hold',
-        'Look for the gold crown on the map, usually east-northeast of Emberwatch. Climb the south stairs to face Sami the Filthy Throat. Ragebait forces you to run at him for three seconds and calls nearby bandits. Clear his guards first.',
+        'Look for the gold crown on the map, usually east-northeast of Emberwatch. Climb the south stairs to face Sami the Filthy Throat. Ragebait forces you to run at him for three seconds and calls nearby bandits. His green cloud deals damage every second. Clear his guards first and run out as soon as the taunt ends.',
       ) +
       article(
         'Fighting on slopes',

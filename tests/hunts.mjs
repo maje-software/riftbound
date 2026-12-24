@@ -164,6 +164,32 @@ try {
     return [boss.rageUntil === player.rageUntil, start - player.y > 100, Math.abs(boss.z - player.z) < 2];
   });
   assert.deepEqual(climb, [true, true, true], 'guest Ragebait climbs the stairs');
+  const exposure = await host.evaluate(async () => {
+    const { a, local, crew, move, respawnPoint } = hunt;
+    const { tickStench } = await import('/src/enemies/stench.js');
+    const boss = crew.find((e) => e.sami);
+    const tick = (n) => {
+      for (let i = 0; i < n; i++) tickStench(boss, 1 / 60);
+    };
+    for (const p of [a, local]) {
+      move(p, boss.x, boss.y + 40);
+      p.hp = p.max;
+      p.inv = 0;
+    }
+    tick(29);
+    const safe = a.hp === a.max && local.hp === local.max;
+    tick(1);
+    const both = a.hp < a.max && local.hp < local.max;
+    const first = a.hp,
+      home = local.hp;
+    move(local, respawnPoint.x, respawnPoint.y);
+    tick(60);
+    const repeat = a.hp < first && local.hp === home;
+    const last = a.hp;
+    tickStench({ ...boss, hp: 0 }, 1);
+    return [safe, both, repeat, a.hp === last];
+  });
+  assert.deepEqual(exposure, [true, true, true, true], 'cloud entry, repeat, exit and death on both slots');
   const dodge = await host.evaluate(async () => {
     const { a, crew, move, step, wound } = hunt;
     const ambusher = crew[3];

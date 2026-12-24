@@ -1,6 +1,6 @@
 // Short-range calls for help and flanking around one hero. Host-only groups never enter a guest snapshot.
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { emit } from '../core/events.js';
+import { bossSay, emit, reporting } from '../core/events.js';
 import { nearestAlive } from '../core/party.js';
 import { curSlot, player, state } from '../core/state.js';
 import { beginBlow, cancelBlow } from './attacks.js';
@@ -103,6 +103,8 @@ export function settleBandit(e) {
   if (e.sami) {
     e.rageUntil = 0;
     e.ai.nextRage = 0;
+    e.ai.taunts = 0;
+    e.ai.nextHiss = 0;
   }
   if (e.fleeing && shaken(e)) e.ai.recoverAt = state.time + 10;
   else e.ai.recoverAt = null;
@@ -171,12 +173,16 @@ function makeRoom(e, d, step, steer) {
   const back = d < 40 ? step : 0;
   if (shift || back) steer(e, Math.cos(a) * back - Math.sin(a) * shift, Math.sin(a) * back + Math.cos(a) * shift);
 }
+const taunts = ['Come say that to me face!', 'Hold yer nose, lads. I had onions!', 'Even the flies came back for seconds!'];
 export function banditTactics(e, d, step, chase, steer) {
   if (e.sami) {
     if (e.rageUntil > state.time) return true;
     if (!e.blow && !(e.ai.nextRage > state.time) && d < 320 && canReach(e, player)) {
       e.rageUntil = player.rageUntil = state.time + 3;
       e.ai.nextRage = state.time + 14;
+      const line = e.ai.taunts || 0;
+      reporting(null, e, () => bossSay('SAMI', taunts[line]));
+      e.ai.taunts = (line + 1) % taunts.length;
       callForHelp(e);
       return true;
     }

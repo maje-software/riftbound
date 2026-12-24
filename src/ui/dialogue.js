@@ -128,6 +128,7 @@ export function closeDialogue() {
 let lineLeft = 0;
 export function showSpeech(e) {
   line.innerHTML = '<b></b><span></span>';
+  line.classList.toggle('sami', e.who === 'SAMI');
   line.firstChild.textContent = e.who || '';
   line.lastChild.textContent = e.text;
   line.classList.add('show');

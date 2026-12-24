@@ -1,5 +1,6 @@
 // The 60 Hz simulation tick: calls every system in order.
 import { answerBreach } from '../encounters/muster.js';
+import { tickStench } from '../enemies/stench.js';
 import { auraStep, tickPulses } from '../enemies/auras.js';
 import { tendDrops } from '../items/field.js';
 import { tickTalentPause } from '../player/talents.js';
@@ -206,6 +207,7 @@ function tickCreatures(dt) {
 }
 function tickCreature(en, dt, someoneOutside) {
   if (en.practice) return;
+  if (en.sami) tickStench(en, dt);
   if (en.pulse || en.nextPulse || en.ai?.state === 'combat') auraStep(en);
   if (en.hp > 0 && en.stun > 0) return cancelBlow(en);
   if (!someoneOutside && !pocketAt(en.x, en.y)) return;

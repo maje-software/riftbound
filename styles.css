@@ -413,6 +413,7 @@ header+.tier:before{display:none}
   #dialogue.contract .answers{grid-template-columns:1fr}
 }
 #speechLine{position:fixed;left:50%;top:31%;transform:translate(-50%,-8px);z-index:6;max-width:min(720px,90vw);text-align:center;opacity:0;transition:.4s;pointer-events:none;font:italic 21px/1.4 Georgia,serif;color:#fff6dc;text-shadow:0 2px 4px #000,0 0 16px #000}
+#speechLine.sami{top:auto;bottom:29%;padding:4px 18px;background:linear-gradient(90deg,transparent,#171021df 14% 86%,transparent)}
 #speechLine.show{opacity:1;transform:translate(-50%,0)}
 #speechLine b{display:block;font:bold 11px system-ui;letter-spacing:.3em;color:#ffd76a}
 

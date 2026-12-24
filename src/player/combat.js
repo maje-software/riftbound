@@ -14,7 +14,7 @@ import { flashFx, poison, slow } from './strike.js';
 import { awake } from '../enemies/rest.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
-import { addDamageNumber, burst, gameSfx, reporting } from '../core/events.js';
+import { addDamageNumber, bossSay, burst, gameSfx, reporting } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
 import { alivePlayers } from '../core/party.js';
 import { simRng } from '../core/seed.js';
@@ -59,6 +59,7 @@ export function defeatEnemy(en) {
       reporting(fight, en, () => fight.kill(en));
       return;
     }
+    if (en.sami) reporting(null, en, () => bossSay('SAMI', 'Bury me… downwind.'));
     killXp(en, en.sami ? 45 : undefined);
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);

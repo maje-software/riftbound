@@ -1,4 +1,5 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
+import { reeks, STENCH_RADIUS } from '../enemies/stench.js';
 import { battleKit, plume } from './bestiary.js';
 import { drawAmbush, drawBandit, drawSignal } from './skirmish.js';
 import { beast } from './wildFur.js';
@@ -156,6 +157,24 @@ export function drawCompanionWolf(m, at, a) {
 }
 export function drawWildling(e) {
   if (e.hidden) return drawAmbush(e);
+  if (e.sami && reeks(e)) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    const fog = ctx.createRadialGradient(0, 0, 0, 0, 0, STENCH_RADIUS);
+    fog.addColorStop(0, '#96ce2844');
+    fog.addColorStop(0.78, '#91ce2426');
+    fog.addColorStop(1, '#bded5259');
+    ctx.fillStyle = fog;
+    ctx.strokeStyle = '#c7f55ebf';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, STENCH_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.setLineDash([9, 4]);
+    ctx.lineDashOffset = -state.time * 12;
+    ctx.stroke();
+    ctx.restore();
+  }
   const r = e.r || 16,
     s = r / 16,
     target = nearestAlive(e).avatar;

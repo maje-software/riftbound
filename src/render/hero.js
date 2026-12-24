@@ -351,6 +351,10 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
       hand.x += ((x * Math.cos(lean) + y * Math.sin(lean)) / breadth - shoulder - hand.x) * k;
       hand.y += (y * Math.cos(lean) - x * Math.sin(lean) + 13 - hand.y) * k;
     }
+    if (rig.swim !== undefined) {
+      const pull = rig.swim + (s * Math.PI) / 2;
+      hand = { x: s * (7 + 10 * Math.sin(pull)), y: -19 * Math.cos(pull) };
+    }
     if (rig.haul !== undefined) {
       const x = 18 - bodyX,
         y = (-17 - s * 8 + s * rig.haul * 6 - 18 * (1 - height)) / height - bodyY;

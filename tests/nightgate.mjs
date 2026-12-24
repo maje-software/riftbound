@@ -183,6 +183,10 @@ try {
     D.step(1 / 60, 1);
     D.interact();
     D.step(1 / 60, 3);
+    D.act({ type: 'jump' });
+    D.step(1 / 60, 3000);
+    D.interact();
+    D.step(1 / 60, 3);
     D.render();
     return {
       open: sea.unsealed,
@@ -220,6 +224,10 @@ try {
     };
     for (const e of units()) kill(e);
     for (const h of [...shrines, gate, gate, dock]) use(h);
+    D.act({ type: 'jump' });
+    D.step(1 / 60, 3000);
+    D.interact();
+    D.step(1 / 60, 3);
     if (Math.hypot(P.player.x - port.x, P.player.y - port.y) > 40) throw Error('Return crossing');
     for (const h of [...ruins, ...ruins]) use(h);
     for (let i = 0; i < 720; i++) {

@@ -1,4 +1,5 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import { pilotKeys } from '../world/navigation.js';
 import { shaftKeys } from '../world/shafts.js';
 import { LAND_TIME, advanceShaft } from '../world/air.js';
 import { upper } from '../world/spans.js';
@@ -320,6 +321,11 @@ function netGuestApply(m) {
           state.moveTarget = null;
           state.skillCooldowns[4] = 0; // the host may have refused the leap; if not, its number follows with this packet
         }
+        // The host also drives our own boat. Buffer helm samples so the camera glides between packets.
+        if (s.avatar.voyage) {
+          const i = guestInterp('p' + s.id);
+          moveShown(i, now, s.hostX, s.hostY, first || jumped, s.hostSurface);
+        }
         // A shaft is host-timed, even for the player who normally predicts their own falls.
         if (s.avatar.shaftUntil) {
           s.avatar.dash = 0;
@@ -375,7 +381,11 @@ function netGuestApply(m) {
 function netInterpolate() {
   const t = performance.now() - NET.INTERP_MS;
   for (const list of [enemies, cows, minions]) for (const o of list) showOnGround(o, NET.interps.get('e' + o.eid)?.sample(t));
-  for (const s of slots) if (s !== localSlot) showOnGround(s.avatar, NET.interps.get('p' + s.id)?.sample(t));
+  for (const s of slots) {
+    if (s === localSlot && !s.avatar.voyage) continue;
+    const sampleTime = s === localSlot ? performance.now() - 1000 / NET.SEND_HZ : t;
+    showOnGround(s.avatar, NET.interps.get('p' + s.id)?.sample(sampleTime));
+  }
 }
 function aimWorldNow() {
   return pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
@@ -489,6 +499,7 @@ export function netGuestSend(dt) {
       jf: a.flipAt ? +a.flipAt.toFixed(3) : undefined,
       jl: a.landT ? +a.landT.toFixed(3) : undefined,
       ds: a.dash > 0 ? +a.dash.toFixed(3) : undefined,
+      helm: a.voyage ? pilotKeys(localSlot.live.keys) : undefined,
       climb: a.dive || a.rising ? shaftKeys(localSlot.live.keys, localSlot.sectionJump) : undefined,
       ft: a.fallT ? +a.fallT.toFixed(3) : undefined,
       bank: a.alt ? +(a.bank || 0).toFixed(2) : undefined,

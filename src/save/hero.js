@@ -13,7 +13,8 @@ import { progress, xpToNext } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { startAtHomeland, homeCamp } from '../world/homelands.js';
 import { waypoints } from '../world/waypoints.js';
-import { dock } from '../world/tide.js';
+import { dock, port, cay } from '../world/tide.js';
+import { pirate, range } from '../world/navigation.js';
 import { chestOpened, chests } from '../world/chests.js';
 import { clearFooting } from '../world/collision.js';
 import { decodeCampaign } from './archive.js';
@@ -36,13 +37,25 @@ const AVATAR = [
 ];
 // The id of the place where this hero resumes. (Where they would wake after a death can be the Blood Court: no place for that.)
 function checkpoint() {
+  // Resume voyages at the departure shore. Saving mid-crossing must not unlock the far harbour.
+  if (player.voyage?.fromCay) return 'cutlass-cay';
+  if (player.voyage) return player.voyage.westbound ? 'saltwind-dock' : 'bellhaven-dock';
+  if (range(player, cay) < 860) return 'cutlass-cay';
   const pocket = pocketAt(player.x, player.y);
   if (pocket === 'tide' || pocket === 'rift') return 'bellhaven-dock';
   return nearestStone()?.id || 'home';
 }
 // Never accept raw coordinates from a file or resume inside a live encounter.
 export function restoreCheckpoint(key) {
-  const w = key === 'bellhaven-dock' ? { ...dock, name: 'Bellhaven' } : waypoints.find((o) => o.id === key && mayWake(o));
+  if (player.voyage) player.voyage = null;
+  const w =
+    key === 'saltwind-dock'
+      ? { ...port, name: 'Saltwind' }
+      : key === 'cutlass-cay'
+        ? { ...pirate.land, name: cay.name }
+        : key === 'bellhaven-dock'
+          ? { ...dock, name: 'Bellhaven' }
+          : waypoints.find((o) => o.id === key && mayWake(o));
   if (w) {
     player.x = w.x;
     player.y = w.y;

@@ -172,6 +172,7 @@ function stayCaged() {
   }
 }
 export function updateLocalPlayer(dt) {
+  if (player.voyage) return;
   if (player.shaftUntil) {
     advanceShaft(player, state.time);
     return;

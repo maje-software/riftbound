@@ -1,4 +1,11 @@
 // Shared equipment recipes for one-off encounters and the testing menu.
+export const tidePearl = {
+  equipSlot: 'trinket',
+  name: 'Heart of Nacre',
+  icon: '◉',
+  stats: { vitality: 24, haste: 5, crit: 3 },
+  lore: 'A city once drowned in silence. Its three voices still echo in this pearl.',
+};
 export const cinderwake = {
   equipSlot: 'trinket',
   name: 'Cinderwake Bell',

@@ -1,10 +1,22 @@
-// Vesperra, reached only by the western ferry: its lands and coasts (one measure for the atlas, the renderer and movement), the
+// Vesperra and the Saltwind Passage: its lands and coasts (one measure for the atlas, the renderer and movement), the
 // Crown arena with its vaults and tidegates, and the wreck of the Mercy.
 import { OVERWORLD_WIDTH as W } from '../core/constants.js';
 export const port = { x: 1700, y: 10400 };
 export const west = W + 5600;
 // How much of the western sea can be looked at on the charts and travelled to.
-export const westChart = { left: west, right: west + 19100, top: 6200, bottom: 19200 };
+// The atlas and sailing physics use one plane. Retain old addresses for quests and saved landmarks.
+export const shift = west + 28600,
+  north = 7500;
+export const westChart = { left: west - 680, right: shift, top: 470, bottom: 19200 };
+export const cay = { x: shift - 11800, y: 1990, rx: 710, ry: 459, name: 'Cutlass Cay' };
+export function beach(a) {
+  return 0.96 + 0.06 * Math.cos(3 * a) + 0.055 * Math.sin(6 * a) + 0.024 * Math.cos(13 * a);
+}
+export function cayDistance(x, y) {
+  const u = (x - cay.x) / cay.rx,
+    v = (y - cay.y) / cay.ry;
+  return (Math.hypot(u, v) - beach(Math.atan2(v, u))) * cay.ry;
+}
 export const land = [
   ['Bellhaven', 1380, 3490, 1220, 1150, '#55816b'],
   ['Amber Downs', 3150, 2900, 1580, 1420, '#b38148'],
@@ -78,6 +90,7 @@ export function coast(x, y, r = 0) {
   return region;
 }
 export function tideWall(x, y, r) {
+  if (Math.abs(x - cay.x) < 850 && Math.abs(y - cay.y) < 600) return cayDistance(x, y) > -r;
   if (wreckAt(x, y)) return !atDeck(x, y, r);
   if (y < 20000) return !coast(x, y, r);
   if (

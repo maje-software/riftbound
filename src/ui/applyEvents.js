@@ -53,7 +53,7 @@ function applyEvent(e) {
   if (!eventVisibleTo(e, localSlot)) return;
   switch (e.type) {
     case 'passage':
-      castOff(e.westbound);
+      castOff();
       break;
     case 'toast':
       showToast(e.text);

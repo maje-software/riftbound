@@ -69,28 +69,33 @@ try {
       );
     }
     D.zoomNow();
-    // Observe the actual packet sprite, after the directional transform, without counting the reflection.
-    const paint = CanvasRenderingContext2D.prototype.drawImage;
-    let facing = 0;
-    CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
-      if (this.canvas.parentElement?.id === 'seaPassage' && img.width === 1260 && this.getTransform().d > 0)
-        facing = Math.sign(this.getTransform().a);
-      return paint.call(this, img, ...args);
-    };
+    const { chartPoint } = await import('/src/world/navigation.js');
     window.embark = (back) => {
-      facing = 0;
       const where = back ? dock : port;
       D.teleport(where.x, where.y);
+      D.keys({});
       tick(4);
       D.interact();
       tick(3);
-      return [
-        document.querySelector('#seaPassage b')?.textContent,
-        a.x,
-        a.y,
-        Math.hypot(a.x - (back ? port : dock).x, a.y - (back ? port : dock).y),
-        facing,
-      ];
+      const west = a.voyage.westbound;
+      D.act({ type: 'jump' });
+      tick(back ? 1050 : 480);
+      const middle = chartPoint(a);
+      const facing = Math.sign(Math.cos(a.voyage.heading));
+      D.keys({ s: true });
+      tick(8);
+      const manual = !a.voyage.helm;
+      D.keys({});
+      tick(22);
+      return { west, middle, facing, manual };
+    };
+    window.disembark = (back) => {
+      D.act({ type: 'jump' });
+      D.step(1 / 60, 3000);
+      const there = back ? port : dock;
+      D.interact();
+      tick(3);
+      return !a.voyage && Math.hypot(a.x - there.x, a.y - there.y) < 85;
     };
     return { clock, moved, scout, stood, centered, tests };
   });
@@ -99,20 +104,19 @@ try {
   assert(run.scout && run.stood && run.centered && run.moved > 40);
   assert.deepEqual(run.tests, Array(4).fill([50, -42]));
   for (const back of [false, true]) {
-    const [label, x, y, distance, facing] = await page.evaluate((r) => window.embark(r), back);
-    console.log(label, x, y);
-    assert.equal(label, back ? 'Vesperra to Saltwind' : 'Saltwind to Vesperra');
-    assert(distance < 85);
+    const { west, middle, facing, manual } = await page.evaluate((r) => window.embark(r), back);
+    assert.equal(west, !back);
+    assert(middle.x < -2000 && middle.x > -27000 && manual);
     assert.equal(facing, back ? 1 : -1, 'The ship should point toward its destination on the atlas');
     if (process.env.HORIZON) {
       await new Promise((r) => setTimeout(r, 1430));
       await page.screenshot({ path: process.env.HORIZON + Number(back) + '.jpg', quality: 96 });
     }
-    await page.keyboard.press('Escape');
+    assert(await page.evaluate((r) => window.disembark(r), back), 'Missed the far pier');
     assert.equal(await page.$('#seaPassage'), null);
   }
   assert.deepEqual(errors, []);
-  console.log('Both ferry directions, skip, edge return and sky checks passed');
+  console.log('Both sailing directions, helm override, edge return and sky checks passed');
 } finally {
   await b.close();
 }

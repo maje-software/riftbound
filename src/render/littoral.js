@@ -5,6 +5,7 @@ import { regionWeights, regions } from '../world/regions.js';
 import { shoal } from '../world/continent.js';
 import { coast } from '../world/tide.js';
 import { onIsle } from '../world/relief.js';
+import { seaSchools } from './seaLife.js';
 import { ctx as g, cam, W, H, stillCanvas } from './canvas.js';
 import { still } from './battlePaint.js';
 import { tinted } from './gradients.js';
@@ -470,6 +471,7 @@ export function maritime(near, t) {
 }
 // Fixed ocean cells, outside the beaches, also give Vesperra its own night flotilla.
 export function islandWater(t) {
+  seaSchools(g, cam.x, cam.y, W, H, t, (x, y) => !!coast(x, y, -250));
   const night = sunlight() < 0.5,
     low = frontSettings.quality === 'low',
     scenes = [];

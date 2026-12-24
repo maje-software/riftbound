@@ -149,6 +149,10 @@ function guestState(s, d) {
   const busy = s.sim.talentsPaused || s.sim.shopOpen;
   s.live.holdAttack = !busy && !!d.hold;
   s.live.aimWorld = pointOf(d.aim);
+  if (a.voyage) {
+    s.helmKeys = follows && !busy && Number.isInteger(d.helm) && d.helm >= 0 && d.helm < 16 ? d.helm : 0;
+    return;
+  }
   // Guests send directions, never a ledge or a height. Preserve a tap between host ticks.
   if (a.dive || a.rising) {
     const k = follows && !busy && Number.isInteger(d.climb) && d.climb >= 0 && d.climb < 32 && (d.climb & 3) !== 3 ? d.climb : 1;

@@ -1,12 +1,37 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
-import { diverOath, namelessLoop, exileBeacon, keelguard, gyreSignet, coralOath, hollowPearl } from '../items/prizes.js';
+import {
+  oceanHint,
+  oceanUse,
+  depart,
+  steer,
+  pilotKeys,
+  plunge,
+  reboard,
+  mooring,
+  home,
+  haven,
+  pirate,
+} from '../world/navigation.js';
+import { dismount } from '../player/mounts.js';
+import { backOnFeet } from '../player/flight.js';
+import { setSupport } from '../world/elevation.js';
+import {
+  tidePearl,
+  diverOath,
+  namelessLoop,
+  exileBeacon,
+  keelguard,
+  gyreSignet,
+  coralOath,
+  hollowPearl,
+} from '../items/prizes.js';
 import { clearOath, tickOath } from './oaths.js';
 import { arch, throne, ruins, watch } from '../world/umbrage.js';
 import { tryMove } from '../world/collision.js';
 import { chasmRoute } from '../world/chasms.js';
 import { passRoute } from '../world/scarps.js';
 import { didDeed } from '../quests/journey.js';
-import { player, slots, asPlayer, state } from '../core/state.js';
+import { player, slots, curSlot, asPlayer, state } from '../core/state.js';
 import { forEachInside, forEachParticipant, inRoom, nearestAlive } from '../core/party.js';
 import { pocketAt } from '../core/constants.js';
 import { announce, burst, emit, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
@@ -28,7 +53,7 @@ import {
 import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
-import { addRelic, bossFell, dropRelic } from '../items/gear.js';
+import { grantPattern, addRelic, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { watchPlayers, ahead } from './predict.js';
@@ -53,7 +78,6 @@ function clean(z) {
 }
 function travel(h, msg) {
   teleportTo(h.x, h.y);
-  if (h === port || h === dock) emit({ type: 'passage', westbound: h === dock });
   toast(msg);
 }
 const ascend = () => travel(throne, 'SHADOW WASTES');
@@ -72,12 +96,6 @@ const USES = [
   },
   { at: () => distance(throne) < 135, hint: 'E · RAID · THE SUNKEN CROWN', use: descend },
   { at: () => ruin() >= 0, hint: 'E · LISTEN TO THE STONE', use: listen },
-  {
-    at: () => distance(port) < 119,
-    hint: 'E · FERRY TO VESPERRA',
-    use: () => travel(dock, 'VESPERRA · THREE BEACONS GUARD THE CROWN'),
-  },
-  { at: () => distance(dock) < 120, hint: 'E · FERRY TO SALTWIND', use: () => travel(port, 'SALTWIND STRAND') },
   { at: () => distance(gate) < 140, hint: 'E · OPEN THE PEARL VAULT', use: openVault },
   { at: () => beacon() >= 0, hint: 'E · LIGHT THE BEACON', use: lightBeacon },
 ];
@@ -273,7 +291,85 @@ function summon(i) {
   fightSfx('horn');
 }
 let populated = false;
+export function useOcean() {
+  const p = progress(),
+    action = oceanUse(player, p);
+  if (!action) return;
+  if (['home', 'haven', 'pirate'].includes(action)) {
+    if (player.jumpT || player.alt || player.fallT) return toast('LAND ON THE PIER FIRST');
+    const from = action === 'home' ? home : action === 'haven' ? haven : pirate;
+    dismount();
+    backOnFeet();
+    state.moveTarget = null;
+    player.dash = player.walkBlend = 0;
+    curSlot.helmKeys = 0;
+    depart(player, from, from === home || (from === pirate && p.cayWest !== false));
+    setSupport(player);
+    emit({ type: 'passage' });
+    return toast('SUNFIN · STEER WITH WASD OR PRESS SPACE TO FOLLOW THE BUOYS');
+  }
+  if (action === 'dock') {
+    const m = mooring(player);
+    if (m === pirate) p.cayWest = player.voyage.westbound;
+    teleportTo(m.land.x, m.land.y);
+    return toast(
+      m === pirate
+        ? 'CUTLASS CAY · FIND THE CORSAIR’S CHART'
+        : m === home
+          ? 'SALTWIND CITY'
+          : 'BELLHAVEN · THREE BEACONS GUARD THE CROWN',
+    );
+  }
+  if (action === 'pilot') {
+    player.voyage.helm = !player.voyage.helm;
+    return;
+  }
+  if (action === 'swim') {
+    plunge(player);
+    return toast('GLASSWATER · SPACE TO DIVE · RETURN TO YOUR ANCHOR TO BOARD');
+  }
+  if (action === 'board') {
+    reboard(player);
+    setSupport(player);
+    return;
+  }
+  if (action === 'log') {
+    p.corsairMap = true;
+    return toast('CAPTAIN’S LOG · EAST OF THE CAMP, DIG BENEATH THE CROOKED PALM');
+  }
+  if (action === 'dig' && !p.corsairGold) {
+    p.corsairGold = true;
+    const gold = grantCurrency('coin', 650);
+    gainXp(85);
+    gameSfx('heal');
+    burst(player.x, player.y, '#ffdf75', 36);
+    return toast('THE CORSAIR’S HOARD · +' + gold + ' GOLD');
+  }
+  if (typeof action === 'number' && !(p.nacreLights & action)) {
+    p.nacreLights |= action;
+    gameSfx('heal');
+    return toast(
+      p.nacreLights === 7 ? 'NACRE AWAKENS · RETURN TO THE CENTRAL TEMPLE' : 'A CONCH ANSWERS · FOLLOW THE NEXT LIGHT',
+    );
+  }
+  if (action === 'temple' && p.nacreLights === 7 && !p.nacrePearl) {
+    p.nacrePearl = true;
+    grantPattern(tidePearl, 'Epic');
+    gainXp(140);
+    gameSfx('heal');
+    toast('THE SUNKEN CITY · HEART OF NACRE · EPIC TRINKET');
+  }
+}
 function update(dt) {
+  for (const s of slots)
+    if (s.avatar.voyage && !s.sim.dead)
+      asPlayer(s, () => {
+        if (state.shopOpen || state.talentsPaused) return;
+        const event = steer(player, curSlot.remote ? curSlot.helmKeys || 0 : pilotKeys(state.input.keys), dt);
+        setSupport(player);
+        if (event === 'arrived') toast('MOORING REACHED · PRESS E TO GO ASHORE');
+      });
+
   if (!watch.open && slots[0]?.progress?.bosses?.includes('gateWatch')) s.unsealed = true;
   const atGate = watch.open ? Infinity : Math.min(...team('').map((u) => distance(u.avatar, arch)));
   if (atGate < 1200 && !living().some((e) => zone(e) === '')) {
@@ -492,10 +588,12 @@ export const tideFight = {
   updateMob: act,
   kill,
   hint() {
+    const ocean = oceanHint(player, progress());
+    if (ocean) return ocean;
     const text = useHere()?.hint;
     return typeof text === 'function' ? text() : text || '';
   },
-  start: () => useHere()?.use(),
+  start: () => (oceanUse(player, progress()) ? useOcean() : useHere()?.use()),
   exit: () => zone() === 'rift' && !crownSealed() && { ...stairs, leave: ascend },
   bar() {
     if (zone() !== 'rift') return null;
@@ -510,10 +608,10 @@ export const tideFight = {
   names: () => [
     [arch.x, arch.y, 'NIGHTGATE', '#e8c7ff'],
     [throne.x, throne.y, 'THE SUNKEN CROWN', '#ffafcb'],
-    [port.x + 1300, port.y + 670, 'VESPERRA FERRY', '#90ffe5'],
+    [port.x + 1300, port.y + 670, 'SUNFIN · SALTWIND', '#90ffe5'],
   ],
   journal: () => ({
     title: 'Across the Saltwind',
-    text: 'Take the ferry south of Drowned Belfry. Clear the three beacon guards in Vesperra and light each fire for the northern Pearl Vault. Follow the watch road south into the Shadow Wastes to reach the Sunken Crown. The Underroads also have a new path east from Hollowroot Descent through Inkheart Reservoir.',
+    text: 'Sail the Sunfin west from Saltwind. Search Cutlass Cay and dive at Glasswater Lagoon before rounding the cape. Clear the three beacon guards in Vesperra and light each fire for the northern Pearl Vault. Follow the watch road south into the Shadow Wastes to reach the Sunken Crown. The Underroads also have a new path east from Hollowroot Descent through Inkheart Reservoir.',
   }),
 };

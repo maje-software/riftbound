@@ -30,6 +30,9 @@ try {
     frame();
     for (const target of [dock, port]) {
       interact();
+      D.act({ type: 'jump' });
+      D.step(1 / 60, 3000);
+      interact();
       if (Math.hypot(A.x - target.x, A.y - target.y) > 10) throw Error('Missed ferry landing ' + A.x + ' ' + A.y);
     }
     for (const v of vaults) {

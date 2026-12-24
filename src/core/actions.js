@@ -1,4 +1,5 @@
 // Everything a player can ask for (cast, dash, buy...): the queue, the table of actions and what holds each of them back.
+import { helmAction } from '../world/navigation.js';
 import { recallCourt } from '../encounters/hemon.js';
 import { NET } from './session.js';
 import { torch } from '../world/breakables.js';
@@ -51,6 +52,11 @@ const ACTIONS = {
   weapon: { run: useArt, aims: true, steady: true },
   ultimate: { run: ultimate, aims: true, steady: true },
   torch: { run: torch, aims: true },
+  helm: {
+    run: (a) => {
+      if (!state.shopOpen && !state.talentsPaused) helmAction(player, !!a.boost);
+    },
+  },
   jump: { run: jump, own: true, steady: true },
   dash: { run: (a) => dash(a.allowSkip !== false), steady: true },
   moveTo: { run: (a) => (state.moveTarget = a.x == null ? null : { x: a.x, y: a.y }), own: true },
@@ -101,6 +107,7 @@ const travels = (a) => {
 // queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
 let interactionSerial = 0;
 export function queueAction(a, slot = localSlot) {
+  if (slot.avatar.voyage && (a.type === 'jump' || a.type === 'dash')) a = { type: 'helm', boost: a.type === 'dash' };
   // A guest can start falling between movement packets. Reject the input locally as well as at execution.
   if (NET.role === 'guest' && slot.avatar.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   // Host receipt order, never a client-supplied priority or timestamp.
@@ -118,6 +125,7 @@ export function applyActions() {
 function applyAction(a) {
   const action = ACTIONS[a.type];
   if (!action || stopped(a.type)) return;
+  if (player.voyage && (action.aims || ['jump', 'dash', 'mount', 'moveTo'].includes(a.type))) return;
   if (player.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (action.testing && NET.role !== 'solo' && !NET.testing) return toast('ROOM TESTING IS OFF');
   // A moving rider or glider can fire back over their shoulder with the keyboard too.

@@ -11,7 +11,7 @@ import { drawAnnexChart } from './annexChart.js';
 import { keep } from './gradients.js';
 import { diamond, sign } from './mapSigns.js';
 import { chartWreck } from './vesperra.js';
-import { westernLand } from './worldChart.js';
+import { westernLand, nauticalMarks } from './worldChart.js';
 
 const TURN = Math.PI * 2;
 function disc(g, x, y, r) {
@@ -21,6 +21,7 @@ function disc(g, x, y, r) {
 // The sea of the western isles, seen from there or (surface) from the other continent.
 function westernIsles(g, { X, Y, scale, put, names, surface, mark }) {
   westernLand(g, X, Y, scale);
+  if (!surface) nauticalMarks(g, X, Y, scale);
   if (scale > 0.024) chartWreck(g, X, Y, scale, names);
   if (scale > 0.032) for (const station of [lineHouse, ...stations]) mark(station, '#fca34e', scale > 0.15);
   for (const h of [dock, ...isles, vault]) {

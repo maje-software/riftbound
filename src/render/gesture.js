@@ -486,6 +486,28 @@ function finish(a, t, rig, drift, dead, portrait, cue) {
       y: 3 * curl,
     });
   }
+  if (a.voyage?.swim && !dead && !portrait) {
+    const { heading, stroke } = a.voyage;
+    const dir = Math.cos(heading) < 0 ? -1 : 1;
+    Object.assign(rig, {
+      dir,
+      face: dir < 0 ? 2.75 : 0.39,
+      swim: stroke,
+      stored: true,
+      guard: 0,
+      drawing: false,
+      run: 0,
+      fall: 0,
+      lean: 0.1,
+      yaw: 0.83,
+      breath: 0,
+      rest: 0,
+      x: 0,
+      y: 1.4 * Math.sin(stroke),
+      look: 0.48,
+      step: 0,
+    });
+  }
   if (a.ropeRide && !dead) {
     // Face the strand, tuck the weapon away and let the weight hang below the hands.
     Object.assign(rig, {

@@ -154,7 +154,7 @@ function edge(dt, here, blocked) {
   const dir = (v, size) => Math.min(1, Math.max(0, (v - size + 20) / 15)) - Math.min(1, Math.max(0, (20 - v) / 15));
   const x = dir(pointer.x, innerWidth),
     y = dir(pointer.y, innerHeight);
-  if (blocked || !pointer.inside || !(x || y) || !frontSettings.edgeScroll || input.holdAttack) {
+  if (player.voyage || blocked || !pointer.inside || !(x || y) || !frontSettings.edgeScroll || input.holdAttack) {
     edgeTime = 0;
     locked = false;
     return;

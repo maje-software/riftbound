@@ -39,6 +39,10 @@ try {
           else set.push({ x: s.at[0], y: s.at[1], name: q.id });
         }
     use(port);
+    D.act({ type: 'jump' });
+    D.step(1 / 60, 3000);
+    D.interact();
+    D.step(1 / 60, 3);
     // The island lanes wind through real rock cuts. Test the path between sites,
     // not just the walkability of the towns at their ends.
     if (Math.hypot(P.player.x - dock.x, P.player.y - dock.y) > 10) throw Error('Ferry missed Bellhaven');

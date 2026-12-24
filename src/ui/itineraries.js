@@ -16,6 +16,7 @@ import { camps, ropes } from '../world/underlands.js';
 import { halls, mouths } from '../world/caves.js';
 import { launchPad, islands } from '../world/sky.js';
 import { villages } from '../world/coast.js';
+import { pirate, lagoon, address } from '../world/navigation.js';
 import { port, dock, anchorage, landing, wreck, shrines } from '../world/tide.js';
 import { arch } from '../world/umbrage.js';
 import { passes } from '../world/gloam.js';
@@ -76,7 +77,9 @@ function trails(chart) {
     return wreck(player)
       ? [['Return skiff', landing, 'Head back to Bellhaven.']]
       : [
-          ['Saltwind ferry', dock, 'Return to the old continent.'],
+          ['Sunfin to Saltwind', dock, 'Steer east after rounding the headland.'],
+          [pirate.name, pirate.land, 'Moor at the southern jetty and search for the captain’s chart.'],
+          [lagoon.name, address(lagoon), 'Press E inside the gold buoys to swim. Dive to light the three conches.'],
           ['The Stranded Mercy', anchorage, 'Board the Bellhaven skiff with E.'],
           ...villages.map((h) => [h.name, h, 'Visit the settlement and look for work.']),
           ...shrines.map((h, i) => [
@@ -88,7 +91,7 @@ function trails(chart) {
         ];
   if (chart !== 'ground') return [];
   return [
-    ['Vesperra ferry', port, 'Take the ferry south of the Drowned Belfry with E.'],
+    ['Sunfin to Vesperra', port, 'Board at the western pier with E. Steer or press Space to follow the buoys.'],
     ...mouths
       .filter((m) => !m.tint)
       .map((m) => [

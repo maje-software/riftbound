@@ -1,4 +1,5 @@
 // How rivers, bridges and road lanterns look. Their course: world/rivers.js and world/city.js (roads).
+import { fish } from './seaLife.js';
 import { addLamp } from './sunlight.js';
 import { sunlight } from '../world/day.js';
 import { shadowBorder } from '../core/constants.js';
@@ -370,6 +371,28 @@ function drawFlow() {
   for (const { points } of rivers) {
     const seen = [];
     for (let i = 1; i < points.length - 2; i++) if (inView(points[i].x, points[i].y, 90)) seen.push(i);
+    for (const i of seen) {
+      const a = points[i],
+        b = points[i + 1];
+      if (i % 6 || a.w < 25 || inMixing(a)) continue;
+      const seed = hash2(i, a.x),
+        life = (t * 0.192 + seed) % 1;
+      ctx.save();
+      ctx.globalAlpha = 0.83 * Math.sin(life * Math.PI);
+      for (let j = -1; j <= 1; j++) {
+        const lane = j * a.w * 0.22 + Math.sin(i + t * 2) * 6;
+        fish(
+          ctx,
+          a.x + (b.x - a.x) * life - a.dy * lane,
+          a.y + (b.y - a.y) * life + a.dx * lane,
+          0.48 + 0.24 * seed,
+          Math.atan2(b.y - a.y, b.x - a.x),
+          t * 9 + j,
+          Math.floor(seed * 5),
+        );
+      }
+      ctx.restore();
+    }
     const mixed = seen.filter((i) => inMixing(points[i]));
     if (mixed.length) confluence(points, mixed, t);
     for (const i of seen) {

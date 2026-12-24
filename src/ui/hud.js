@@ -375,7 +375,7 @@ function announceZone([title, line = '', live = false]) {
 
   // Border labels may include a neighbouring biome. Only the dominant zone changes the timer.
   const zone = title.split(' / ', 1)[0];
-  if (lastZone === zone || document.getElementById('seaPassage')) return;
+  if (lastZone === zone) return;
   lastZone = zone;
   arrivalFade?.cancel();
   arrival.hidden = false;

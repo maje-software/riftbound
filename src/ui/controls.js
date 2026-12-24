@@ -93,6 +93,11 @@ const walkToCursor = () =>
 let jumpAt = -Infinity,
   jumpTime = -Infinity;
 function travel(k, stamp, physicalShift = false) {
+  if (player.voyage) {
+    jumpAt = -Infinity;
+    queueAction({ type: 'helm', boost: k === 'shift' });
+    return;
+  }
   if (k === 'shift' || blood.state === 'summoning') {
     jumpAt = -Infinity;
     const action = { type: 'dash', allowSkip: k === ' ' };

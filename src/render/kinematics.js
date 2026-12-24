@@ -180,6 +180,17 @@ export function balance(a, t, r, m, dead, portrait) {
 const contact = Math.PI / (2 * STRIDE * GAIT);
 export function legChain(v, s) {
   const { a, rig: r, fem, turn } = v;
+  if (r.swim !== undefined) {
+    const beat = s * Math.sin(r.swim * 2);
+    return {
+      hip: 5 * s,
+      kneeX: s * 6 + beat * 4,
+      kneeY: 8 + beat * 2,
+      dx: 8 * s + 6 * beat,
+      dy: 19 - 4 * beat,
+      roll: 0.28 * s + 0.23 * beat,
+    };
+  }
   if (r.curl !== undefined) {
     const k = r.curl;
     return {

@@ -81,6 +81,7 @@ function openView(p, realm) {
   };
 }
 export function cameraFor(p) {
+  if (p.voyage) return { x: p.x - W / 2 + p.voyage.vx * 0.098, y: p.y - H / 2 + p.voyage.vy * 0.098 - (p.voyage.swim ? 0 : 62) };
   // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
   const realm = p === player && pocketAt(p.x, p.y),
     hall = realm === 'hemon' ? hallAt(p) : palaces[courtSide(pocketAt(p.x, p.y))],

@@ -6,7 +6,8 @@ import { landName } from '../world/landforms.js';
 import { terraces } from '../world/terraces.js';
 import { depth } from '../world/umbrage.js';
 import { secrets } from '../world/coast.js';
-import { sea, ship, coast, decks, wreck } from '../world/tide.js';
+import { inReef, chartPoint, range } from '../world/navigation.js';
+import { cay, sea, ship, coast, decks, wreck } from '../world/tide.js';
 import { bells } from '../world/belfry.js';
 import { halls } from '../world/warren.js';
 import { works } from '../world/works.js';
@@ -241,6 +242,56 @@ function landZone() {
   return [title, live || [FACTIONS[stateAt(x, y)]?.name, localContour()].filter(Boolean).join(' · '), !!live];
 }
 export function placeHere() {
+  if (player.voyage) {
+    const v = player.voyage,
+      q = chartPoint(player);
+    const label = v.depth > 0.45 ? 'NACRE · THE SUNKEN CITY' : inReef(q.x, q.y) < 1 ? 'GLASSWATER LAGOON' : 'SALTWIND PASSAGE';
+    const lights = progress().nacreLights || 0;
+    const goal = v.swim
+      ? [
+          'Heart of Nacre',
+          progress().nacrePearl
+            ? 'Surface with Space and follow the compass to your ship.'
+            : lights === 7
+              ? 'Return to the golden dome to claim the pearl.'
+              : 'Dive, follow the compass and awaken three conches with E.',
+        ]
+      : inReef(q.x, q.y) <= 1
+        ? ['Glasswater Lagoon', 'Press E to leave the ship at anchor. Dive to explore the drowned city.']
+        : range(player, cay) < 1800
+          ? ['Cutlass Cay', 'Press E at the southern jetty to land. Look for the captain’s chart.']
+          : ['The Sunfin', 'Steer with WASD or press Space to follow the buoys. Press E at the pier to land.'];
+    return {
+      goal,
+      zone: [
+        label,
+        v.swim
+          ? progress().nacrePearl
+            ? 'The city sings again'
+            : 'Conches lit · ' + [1, 2, 4].filter((n) => n & lights).length + '/3'
+          : 'Sunfin · ' + (v.helm ? 'Following buoys' : 'At the helm') + ' · ' + (v.westbound ? 'Bellhaven' : 'Saltwind'),
+      ],
+    };
+  }
+  if (range(player, cay) < 860)
+    return {
+      goal: [
+        'The corsair’s hoard',
+        progress().corsairGold
+          ? 'Board the Sunfin at the southern pier.'
+          : progress().corsairMap
+            ? 'Dig under the crooked palm east of camp with E.'
+            : 'Read the chart in the pirate camp.',
+      ],
+      zone: [
+        'CUTLASS CAY',
+        progress().corsairGold
+          ? 'Hoard recovered'
+          : progress().corsairMap
+            ? 'Find the crooked palm east of camp'
+            : 'Look for the captain’s table',
+      ],
+    };
   const realm = pocketAt(player.x, player.y);
   for (const place of PLACES) {
     const found = place(realm);

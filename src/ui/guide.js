@@ -203,7 +203,11 @@ const PAGES = {
       ) +
       article(
         'A passage west',
-        'Board the Sunfin at Saltwind City’s western pier. Find Yara Penn in Bellhaven Fortress to help the pilots restore five cable stations. At each pennant camp, clear the guards and claim the flag. The skiff south of the square leads to the Stranded Mercy.',
+        'Take the helm at Saltwind City’s western pier. Steer with WASD, use Shift for full sail or Space to follow the buoys. Press E to land at Cutlass Cay or swim inside Glasswater’s golden ring. Dive with Space and surge with Shift. Surface near your ship and press E to board.',
+      ) +
+      article(
+        'Bellhaven and the western isles',
+        'Find Yara Penn in Bellhaven Fortress to help the pilots restore five cable stations. At each pennant camp, clear the guards and claim the flag. The skiff south of the square leads to the Stranded Mercy.',
       ) +
       article(
         'The Black Death',

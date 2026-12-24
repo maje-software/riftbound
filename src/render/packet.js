@@ -1,6 +1,6 @@
 // The Sunfin. A gilded three-masted packet with a working dock, rigging and a hull in the building stocks.
 import { ctx as g } from './canvas.js';
-import { state } from '../core/state.js';
+import { player, state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { PIER } from '../world/harbours.js';
 import { art, still } from './battlePaint.js';
@@ -228,6 +228,65 @@ function timber(x, y, w, h, c = oak) {
   box(c, x, y, w, h);
   box('#f3b262', x, y, w, 2);
 }
+// A course up or down the screen exposes the transom or cutwater and the full breadth of the sails.
+export function packetEnd(t, approach, yaw) {
+  g.save();
+  g.translate(0, 12);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (const s of [-1, 1]) {
+    l(ink, 10, [0, -152], [s * 54, -13]);
+    l(brass, 3, [0, -152], [s * 54, -13]);
+    for (let i = 0; i < 8; i++) {
+      const u = (i / 8 + t * 1.1) % 1;
+      o(s * (52 + u * 21), 20 - 93 * u, 5 + 6 * u, 4 * (1 - u), '#caffffbf');
+    }
+  }
+  path(oak, 'M-61 -35Q-73 31 0 68Q73 31 61 -35Z', ink, 5);
+  path(dark, 'M-57 -4Q0 21 57 -4Q48 48 0 65Q-48 48 -57 -4', ink, 3);
+  for (const h of [0, 9, 35]) path(null, 'M-57 ' + (h - 16) + ' Q0 ' + (h + 41) + ' 57 ' + (h - 16), h === 9 ? brass : gold, 3);
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 13,
+      y = 24 - i * i * 1.76;
+    o(x, y, 6, 7, ink);
+    o(x, y, 3, 4, approach ? '#62b5c8' : gold);
+  }
+  o(0, -32, 61, 33, ink);
+  o(0, -32, 56, 29, teak);
+  l(ink, 11, [0, -208], [0, -7]);
+  l(brass, 5, [0, -208], [0, -7]);
+  wind(0, -210, '#ec4235', 3, t);
+  g.save();
+  g.translate(yaw * 16, 0);
+  for (const [y, w, h] of [
+    [-178, 82, 35],
+    [-140, 114, 40],
+    [-96, 147, 65],
+  ]) {
+    l(ink, 7, [-w * 0.58, y], [w * 0.58, y]);
+    l(brass, 3, [-w * 0.58, y], [w * 0.58, y]);
+    sail(0, y, w, h, h > 50 ? '#e94737' : h > 35 ? '#fff0b7' : '#ffd68c', h > 50, t);
+  }
+  g.restore();
+  if (approach) {
+    p(ink, [-21, 0], [0, -26], [21, 0], [0, 75]);
+    p(brass, [-17, 0], [0, -21], [17, 0], [0, 64]);
+    p(pale, [-10, -2], [0, -15], [8, -2], [0, 11]);
+    l(ink, 7, [0, 24], [0, 94]);
+    l(gold, 3, [0, 24], [0, 94]);
+  } else {
+    path(oak, 'M-55 1L-45 -26Q0 -45 45 -26L55 1Q0 19 -55 1Z', ink, 4);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 16,
+        y = i * i * 2 - 25;
+      box(ink, x - 6, y, 12, 19);
+      box(gold, x - 4, y + 2, 8, 14);
+      box(oak, x - 1, y, 2, 19);
+    }
+    path(null, 'M-51 0 Q0 14 51 0', gold, 3);
+  }
+  g.restore();
+}
 function bollard(x, y) {
   box(ink, x - 8, y - 16, 16, 26);
   box(teak, x - 6, y - 16, 7, 25);
@@ -267,7 +326,7 @@ export function landing(coastal) {
   still('ferry quay', 510, 190, 86, quay);
   g.translate(QUAY_X, 0);
   for (let j = 0; j < 3; j++) l(rope, 4, [-289 + j * 75, -65], [-336 + j * 75, -113 + Math.sin(state.time) * 2]);
-  packet(coastal);
+  if (!player.voyage) packet(coastal);
   const x = 41;
   l(ink, 9, [x, -11], [x, -101]);
   l('#bc773b', 4, [x, -11], [x, -101]);
@@ -277,7 +336,7 @@ export function landing(coastal) {
   p(gold, [x - 12, -67], [x + 15, -57], [x - 12, -46]);
   glow(x, -105, 27, '#ffb633', 0.56);
   o(x, -105, 8, 10, gold);
-  plaque(coastal ? 'FERRY · SALTWIND' : 'FERRY · VESPERRA', -49, 46, '#b7ffec');
+  plaque(player.voyage ? 'E · LAND' : coastal ? 'SUNFIN · SALTWIND' : 'SUNFIN · VESPERRA', -49, 46, '#b7ffec');
   g.restore();
 }
 export function buildingStocks() {

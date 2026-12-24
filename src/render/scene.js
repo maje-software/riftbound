@@ -52,10 +52,12 @@ import { drawGate } from '../encounters/gate.draw.js';
 import { drawMawScene } from '../encounters/maw.draw.js';
 import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
-import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
+import { drawCombat, drawCrossing, drawMember, drawParty, drawTradersAndChests } from './actors.js';
 import { drawGore } from './gore.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { solidSection } from '../world/shafts.js';
+import { focus as scoutFocus } from '../core/scout.js';
+import { drawPassage, openPassage, compass } from './passage.js';
 import { paintSection } from './shaftView.js';
 import { rememberRim } from './descent.js';
 import { drawDeepScene } from './caves.js';
@@ -117,6 +119,12 @@ function drawFrame() {
   locatePointer();
   const realm = pocketAt(player.x, player.y),
     place = placeOf(realm);
+  if (!scoutFocus() && openPassage(player)) {
+    drawPassage(drawMember);
+    drawVignette();
+    compass();
+    return;
+  }
   if (player.dive && solidSection(player.dive)) {
     openView(ctx);
     paintSection();
@@ -130,6 +138,7 @@ function drawFrame() {
   } finally {
     recoverLandscape();
   }
+  if (player.voyage && !scoutFocus()) compass();
   if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
   drawHover();
 }

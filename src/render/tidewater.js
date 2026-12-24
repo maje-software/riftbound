@@ -1,4 +1,5 @@
 // Shelf colours, cartographic engraving, sand and surf for the folded mainland coast.
+import { seaSchools } from './seaLife.js';
 import { backdrop } from './viewCache.js';
 import { maritime, oceanColour } from './littoral.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
@@ -324,6 +325,7 @@ export function drawShore(g) {
     g.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
     oceanColour();
   }
+  seaSchools(g, cam.x, cam.y, W, H, t);
   // The small waves of the open water, on a grid over the view: one path per opacity instead of a stroke each, and
   // none where the land lies (they were drawn there too and cut away by the water's outline).
   const waves = [];

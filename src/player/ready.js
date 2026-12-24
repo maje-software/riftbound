@@ -9,4 +9,4 @@ export const dazed = () => player.bloodDaze > state.time;
 // Free to fight, jump and dash.
 export const mayAct = () => present() && !dazed();
 // Wings and saddles leave the hands free. A fall into a chasm still locks combat.
-export const mayCast = () => mayAct() && !player.fallT;
+export const mayCast = () => mayAct() && !player.voyage && !player.fallT;

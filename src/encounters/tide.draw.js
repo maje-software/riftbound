@@ -14,8 +14,9 @@ import { cathedral, outerCourt, inlay } from '../render/saltCourt.js';
 import { drawLineHouse } from '../render/pilots.js';
 import { wreckSea } from '../render/mercy.js';
 import { drawHarbour } from '../render/harbours.js';
-import {drawCoast} from '../render/coastPaint.js';
-import {deepWater,causeways,mosaic,embellish,drawOath} from './oaths.draw.js';
+import { coastBuoys } from '../render/passage.js';
+import { drawCoast } from '../render/coastPaint.js';
+import { deepWater, causeways, mosaic, embellish, drawOath } from './oaths.draw.js';
 import { ctx as g, W, H, inView } from '../render/canvas.js';
 import { oval as o, shape as p, line as l } from '../render/horses.js';
 import { drawOutposts } from '../render/outposts.js';
@@ -63,6 +64,7 @@ function stand(h, draw) {
 }
 function world() {
   drawCoast();
+  coastBuoys();
   drawHarbour(true);
   drawLineHouse();
   shrines.forEach((h, i) => stand(h, () => beacon(h, progress().bosses.includes('beacon' + i), h.name.toUpperCase())));

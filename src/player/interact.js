@@ -1,4 +1,6 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { useOcean } from '../encounters/tide.js';
+import { oceanHint } from '../world/navigation.js';
 import { lootHint, takeNearby } from '../items/field.js';
 import { civicHere, civicHint, civicInteract } from './civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
@@ -124,6 +126,7 @@ const USES = [
   { find: () => waystoneNear(), hint: () => 'M · ATLAS / F · FORGE' },
 ];
 export function interactHint() {
+  if (player.voyage) return oceanHint(player, curSlot.progress);
   if (player.rising)
     return player.rising.lift ? 'HOLD W · RAISE LIFT   /   S · LOWER' : 'HOLD W · CLIMB ROPE   /   S · LOWER YOURSELF';
   if (player.dive) {
@@ -141,6 +144,7 @@ export function interactHint() {
 }
 export function interact(receipt) {
   if (!present() || player.shaftUntil) return;
+  if (player.voyage) return useOcean();
   for (const u of USES) {
     const it = u.use && u.find();
     if (it) return u.use(it, receipt);

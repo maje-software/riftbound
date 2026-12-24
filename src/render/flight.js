@@ -257,8 +257,20 @@ export function updateZoom(dt) {
     base = withinZoom(frontSettings.cameraZoom),
     // The user's selected zoom returns automatically when the titan moves away.
     framed = base - titanWeight(player) * Math.max(0, base - Math.max(ZOOM.least, (H * zoom) / 630)),
-    area = pocketAt(player.x,player.y),
-    stance = area==='hemon'&&audience()?Math.min(.83,Math.max(.52,H*zoom/1410)/framed): layer === 'deep' ? 1 - keepWeight(player)*.26 : area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
+    area = pocketAt(player.x, player.y),
+    stance = player.voyage
+      ? player.voyage.swim
+        ? 0.97
+        : 0.72
+      : area === 'hemon' && audience()
+        ? Math.min(0.83, Math.max(0.52, (H * zoom) / 1410) / framed)
+        : layer === 'deep'
+          ? 1 - keepWeight(player) * 0.26
+          : area === 'maw' || area === 'verdant'
+            ? 0.77
+            : area && (area !== 'tide' || wreck(player))
+              ? 0.83
+              : 1,
     want = state.dead ? 1 : framed * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
     // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).

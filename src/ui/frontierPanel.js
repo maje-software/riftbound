@@ -87,9 +87,9 @@ function optionsHtml() {
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', ZOOM.least, ZOOM.most, 0.02) +
-    toggle('edgeScroll','Pan at screen edges') +
-    toggle('crossings','Ferry animation') +
-    slider('Pan speed','panSpeed',300,1600,20) +
+    toggle('edgeScroll', 'Pan at screen edges') +
+    toggle('crossings', 'Sunfin bell') +
+    slider('Pan speed', 'panSpeed', 300, 1600, 20) +
     '</div><div><h3>Graphics</h3><label>Quality <select data-setting="quality">' +
     ['auto', 'low', 'high']
       .map((q) => '<option ' + (q === frontSettings.quality ? 'selected' : '') + '>' + q + '</option>')

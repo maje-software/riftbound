@@ -4,6 +4,7 @@ import { auraPulses } from '../enemies/auras.js';
 import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
+import { voyager } from './passage.js';
 import { solidSection } from '../world/shafts.js';
 import { drawDanger } from './shapes.js';
 import { drawScenery } from './destruction.js';
@@ -243,6 +244,7 @@ function paintMember(s) {
 }
 export function drawMember(s) {
   const a = s.avatar;
+  if (a.voyage) return voyager(a);
   // A teammate deep in a shaft is hidden by the rock from either floor.
   if (a.dive && a.dive.name !== localSlot.avatar.dive?.name && solidSection(a.dive)) return;
   ctx.save();

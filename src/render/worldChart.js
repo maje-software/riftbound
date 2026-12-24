@@ -3,7 +3,8 @@ import { stillCanvas } from './canvas.js';
 import { OVERWORLD_WIDTH, world, pocketAt } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { player } from '../core/state.js';
-import { land, west, dock, port } from '../world/tide.js';
+import { land, west, dock, port, shift, north, cay, beach } from '../world/tide.js';
+import { chartPoint, address, channel, lagoon, pirate, altars, shrine } from '../world/navigation.js';
 import { outline, roads } from '../world/coast.js';
 import { chartHarbours } from './harbours.js';
 import { chartChasms } from './chasms.js';
@@ -11,14 +12,12 @@ import { printCliffs } from './reliefInk.js';
 import { ship } from './cartography.js';
 import { survey } from '../core/scout.js';
 
-const shift = west + 28600,
-  north = 7500,
-  split = -5100;
+const split = 0;
 const left = -33000,
   right = OVERWORLD_WIDTH + 1500;
 export const surfaceKey = (id) => id === 'ground' || id === 'tide';
-export const projectCoast = (p) => (pocketAt(p.x, p.y) === 'tide' ? { x: p.x - shift, y: p.y + north } : { x: p.x, y: p.y });
-export const unprojectCoast = (p) => (p.x < split ? { x: p.x + shift, y: p.y - north } : p);
+export const projectCoast = chartPoint;
+export const unprojectCoast = address;
 export function fitSurface(view, w, h) {
   const min = Math.min(w / (right - left), h / world.h) * 0.96;
   view.scale = clamp(view.scale, min, 0.41);
@@ -163,7 +162,68 @@ export function westernLand(g, X, Y, scale) {
   if (w > 0 && h > 0) g.drawImage(plate, i, j, w, h, x + i * k, y + j * k, w * k, h * k);
 }
 const ferryLandfall = projectCoast(dock);
-const midway = [-11700, 8150];
+const midway = [-5800, 10304];
+// Called in local coordinates on the minimap and in chart coordinates on the atlas.
+export function nauticalMarks(g, X, Y, k, atlas = false) {
+  const reef = { ...lagoon, ...address(lagoon) };
+  g.save();
+  g.beginPath();
+  g.ellipse(X(reef.x), Y(reef.y), k * lagoon.rx, k * lagoon.ry, 0, 0, Math.PI * 2);
+  g.fillStyle = '#258f99';
+  g.fill();
+  g.lineWidth = 1.5;
+  g.strokeStyle = '#89ffee';
+  g.stroke();
+  if (k > 0.024) {
+    for (const q of [shrine, ...altars]) {
+      const p = address(q);
+      g.fillStyle = q === shrine ? '#ffe482' : '#d9fff9';
+      g.beginPath();
+      g.arc(X(p.x), Y(p.y), q === shrine ? 4 : 3, 0, 6.29);
+      g.fill();
+    }
+  }
+  g.beginPath();
+  for (let i = 0; i < 80; i++) {
+    const a = (i * Math.PI) / 40;
+    g.lineTo(X(cay.x + Math.cos(a) * cay.rx * beach(a)), Y(cay.y + Math.sin(a) * cay.ry * beach(a)));
+  }
+  g.closePath();
+  g.fillStyle = '#619865';
+  g.fill();
+  g.lineWidth = Math.max(2, k * 77);
+  g.strokeStyle = '#f3cf84';
+  g.stroke();
+  if (atlas) {
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 12px Georgia';
+    g.fillStyle = '#ffe7a7';
+    g.lineWidth = 3;
+    g.strokeStyle = '#102438';
+    for (const [q, z] of [
+      [cay, -1],
+      [reef, 1],
+    ]) {
+      const y = Y(q.y) + z * (q.ry * k + 16);
+      g.strokeText(q.name, X(q.x), y);
+      g.fillText(q.name, X(q.x), y);
+    }
+  } else {
+    g.beginPath();
+    for (const q of channel) g.lineTo(X(q.x + shift), Y(q.y - north));
+    g.lineWidth = 1.4;
+    g.strokeStyle = '#ffc067';
+    g.setLineDash([3, 5]);
+    g.stroke();
+    if (player.voyage?.anchor) {
+      const p = address(player.voyage.anchor);
+      g.fillStyle = '#ffa23a';
+      g.fillRect(X(p.x) - 4, Y(p.y) - 4, 8, 8);
+    }
+  }
+  g.restore();
+}
 function passage(g, X, Y, k, named) {
   const anchor = (x, y) => {
     g.save();
@@ -185,13 +245,19 @@ function passage(g, X, Y, k, named) {
     g.stroke();
     g.restore();
   };
+  nauticalMarks(
+    g,
+    (x) => X(x - shift),
+    (y) => Y(y + north),
+    k,
+    true,
+  );
   const { x, y } = ferryLandfall;
   g.save();
   g.beginPath();
   g.moveTo(X(port.x), Y(port.y));
-  g.bezierCurveTo(X(-3800), Y(11250), X(-5800), Y(8970), X(midway[0]), Y(midway[1]));
-  g.bezierCurveTo(X(-20780), Y(6840), X(-29300), Y(10600), X(-29960), Y(17900));
-  g.quadraticCurveTo(X(-30100), Y(y), X(x), Y(y));
+  for (const q of channel) g.lineTo(X(q.x), Y(q.y));
+  g.lineTo(X(x), Y(y));
   g.strokeStyle = '#03172586';
   g.lineWidth = 3.8;
   g.stroke();
@@ -201,8 +267,10 @@ function passage(g, X, Y, k, named) {
   g.stroke();
   g.setLineDash([]);
   for (const [p, name, target] of [
-    [port, 'Saltwind · ferry to Vesperra', port],
-    [ferryLandfall, 'Bellhaven · ferry to the mainland', dock],
+    [port, 'Saltwind · Sunfin to Vesperra', port],
+    [chartPoint(pirate), cay.name, pirate.land],
+    [lagoon, lagoon.name, address(lagoon)],
+    [ferryLandfall, 'Bellhaven · Sunfin to the mainland', dock],
   ]) {
     const a = X(p.x),
       b = Y(p.y);

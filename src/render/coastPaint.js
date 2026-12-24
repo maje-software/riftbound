@@ -110,7 +110,7 @@ function paintRows(out, lobes, tx, ty, from, to) {
   }
 }
 const tiles = tileStore(span, 72, paint);
-function seabed() {
+export function seabed() {
   // Each reaches half a dot under the next one. Edge to edge the background shone through as a thin line.
   const more = 0.5;
   tiles.draw((tile, x, y) => g.drawImage(tile, 1, 1, size + more, size + more, x, y, span + more * pitch, span + more * pitch));

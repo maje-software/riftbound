@@ -12,6 +12,8 @@ import { daylight } from './weather.js';
 import { pocketAt } from '../core/constants.js';
 import { onGround } from '../world/layers.js';
 import { refugeAt } from '../world/refuges.js';
+import { inCity } from '../world/city.js';
+import { strongholdAt } from '../world/strongholds.js';
 import { regionAt } from '../world/regions.js';
 import { atSea, onPeak } from '../world/relief.js';
 import { inWater } from '../world/rivers.js';
@@ -40,6 +42,8 @@ const REACH = 320, // of the others: a Gullrest gull circles up to 280 units bey
   FARTHEST = 750;
 const cells = new Map(),
   vents = new Map(); // vent -> the height its mouth is drawn at, null where none can open
+// A capital covers several cells of the Hollow and of the Cinder Sea: neither mist nor fire comes inside a city's walls.
+const walled = (x, y, pad) => inCity(x, y, pad) || strongholdAt(x, y, pad);
 function cellKind(i, j) {
   const key = i * 4096 + j;
   let k = cells.get(key);
@@ -161,6 +165,9 @@ function mist(bx, by, t, seed) {
   const x = bx + Math.sin(t * 0.03 + seed * 30) * 260,
     y = by;
   if (x < cam.x - 420 || x > cam.x + W + 420 || y < cam.y - 200 || y > cam.y + H + 200) return;
+  // A bank that would drift into a city is not there at all. Nor is one close behind its walls: they stand over 200 high,
+  // and the mist would lie across them. So this looks 140 up the screen from the bank and 420 down.
+  for (let d = -500; d <= 500; d += 250) if (walled(bx + d, by + 140, 280)) return;
   const a = 0.22 + 0.12 * (1 - daylight());
   for (let k = 0; k < 7; k++) glow(x + (k - 3) * 70 + Math.sin(t * 0.2 + k) * 20, y + Math.sin(k * 2.1) * 26, 110, '#c8dce6', a);
   // Fireflies in it at dusk and night.
@@ -245,6 +252,7 @@ function shard(bx, by, t, seed) {
 // ---- Cinder Sea: now and then the ground splits and a jet of flame roars up.
 function mouthOf(bx, by) {
   if (atSea(bx, by, 24) || inWater(bx, by, 24) || reservedCrossing(bx, by, 20) || inChasm(bx, by, 22)) return null;
+  if (walled(bx, by, 250)) return null; // a flame is about as high as the walls, so one close outside would blaze across them
   for (let y = by; y <= by + 520; y += 130) if (onPeak(bx, y, 48)) return null;
   return by - terrainZ(bx, by);
 }

@@ -10,6 +10,7 @@ import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { districtAt, atSea, mainSea, onPeak, onIsle, skybreakReady } from '../world/relief.js';
 import { regionAt } from '../world/regions.js';
+import { strongholdAt } from '../world/strongholds.js';
 import { inWater, onBridge } from '../world/rivers.js';
 import { respawnPoint } from '../world/map.js';
 const wood = '#452433',
@@ -113,6 +114,7 @@ function spotAt(i, j) {
     inWater(x, y, 7) ||
     onBridge(x, y, -9) ||
     onPeak(x, y, 8) ||
+    strongholdAt(x, y) || // its paving hides them, except in the worn ground of the gates
     (mainSea(x, y, 0) && !onIsle(x, y, 60)) || // an isle's beach and shallows (its land has details like any other)
     Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 218
   )

@@ -379,7 +379,6 @@ async function online() {
     deep.every((y) => y > 119000),
     `the guest's cave: y ${deep}`,
   );
-  // A guest crosses the same arch by both routes. Host derives elevation from the accepted path.
   const moveGuest = async (x, y) => {
     await host.evaluate(
       ([x, y]) => {
@@ -397,6 +396,46 @@ async function online() {
       [x, y],
     );
   };
+  // Jump without wings or an interaction. The guest and host stay in one world on different floors.
+  const mouth = await host.evaluate(() => {
+    const P = __riftboundDebug.peek();
+    P.slots[1].progress.skyborne = false;
+    return P.mouths[0];
+  });
+  await moveGuest(mouth.x, mouth.y + 109);
+  await guest.waitForFunction(() => !__riftboundDebug.peek().slots.find((s) => !s.remote).progress.skyborne);
+  await guest.evaluate(() => {
+    __riftboundDebug.keys({ w: true });
+    __riftboundDebug.act({ type: 'jump' });
+  });
+  await guest.waitForFunction(() => __riftboundDebug.peek().player.shaftUntil > 0, { timeout: 10000 });
+  await guest.evaluate(() => __riftboundDebug.keys({}));
+  await guest.keyboard.press('m');
+  await guest.waitForFunction(
+    () => {
+      const a = __riftboundDebug.peek().player;
+      return a.y > 119000 && !a.shaftUntil && !a.fallT && document.querySelector('#frontTitle').textContent === 'Underroads';
+    },
+    { timeout: 10000 },
+  );
+  const minimap = (p) => p.$eval('#mapFrame canvas', (c) => c.getAttribute('aria-label'));
+  check((await minimap(guest)) === 'Underroads minimap' && (await minimap(host)) === 'Minimap', 'split party minimaps');
+  check(
+    await host.evaluate(() => {
+      const P = __riftboundDebug.peek(),
+        s = P.slots[1];
+      return P.player.y < 59000 && s.avatar.y > 119000 && !s.avatar.fallT && s.avatar.hp > 0 && s.progress.depths.length === 1;
+    }),
+    'guest landed on the wrong floor or received duplicate discovery credit',
+  );
+  await guest.keyboard.press('m');
+  await guest.evaluate(() => __riftboundDebug.interact());
+  await guestNear('cave');
+  await guest.waitForFunction(() => document.querySelector('#mapFrame canvas').getAttribute('aria-label') === 'Minimap');
+  await host.evaluate(() => {
+    __riftboundDebug.peek().slots[1].progress.skyborne = true;
+  });
+  // A guest crosses the same arch by both routes. Host derives elevation from the accepted path.
   const arch = await host.evaluate(async () => (await import('/src/world/spans.js')).spans[0]);
   const { cx: x, cy: y, len } = arch;
   const walkToCentre = async () => {

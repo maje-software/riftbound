@@ -22,7 +22,7 @@ import { progress } from '../player/progress.js';
 import { voidEncounter } from '../encounters/null.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { grown } from '../world/exploring.js';
-import { layerOf } from '../world/layers.js';
+import { layerOf, otherLayer } from '../world/layers.js';
 import { windRings } from '../world/sky.js';
 import { hatch } from '../world/works.js';
 import { palaceDoor, courtSide, courtName } from '../world/states.js';
@@ -239,7 +239,9 @@ export function taskBook() {
     const rec = list.find((o) => o.q === q),
       giver = personById(q.giver),
       place = rec ? rec.target : chartTarget(giver);
-    const destination = place ? zone(place) + ' · ' + Math.round(distance(place) / 10) + ' m' : 'Waiting for targets';
+    const destination = place
+      ? otherLayer(player, place) || zone(place) + ' · ' + Math.round(distance(place) / 10) + ' m'
+      : 'Waiting for targets';
     const body =
       (place?.name?.startsWith('Ferry to ') ? place.name + ' · ' : '') +
       (rec ? rec.text : 'Speak to ' + giver.name + ' to take this quest.');

@@ -294,7 +294,7 @@ function section(c, x, side) {
   const bank = side < 0 ? c.north : c.south;
   return interpolate(bank[i], bank[i + 1], d - i);
 }
-function over(c, x, y, r) {
+export function overChasm(c, x, y, r = 0) {
   if (Math.abs(x - c.x) > c.rx + r || Math.abs(y - c.y) > c.ry + r) return false;
   if (Math.abs(x - c.x) <= c.rx && y >= section(c, x, -1) && y <= section(c, x, 1)) return true;
   if (!r) return false;
@@ -324,7 +324,7 @@ export function nearChasm(x, y, r = 0) {
   if (found)
     for (const c of found) {
       if (c.bridge && Math.abs(x - c.x) < 96 + r && y > c.bridge.top - 100 - r && y < c.bridge.bottom + 100 + r) return true;
-      if (over(c, x, y, r)) return true;
+      if (overChasm(c, x, y, r)) return true;
     }
   return false;
 }
@@ -335,7 +335,7 @@ export function inChasm(x, y, r = 0) {
   if (found)
     for (const c of found) {
       if (c.bridge && Math.abs(x - c.x) <= c.bridge.wide - r) continue;
-      if (over(c, x, y, r)) return true;
+      if (overChasm(c, x, y, r)) return true;
     }
   return false;
 }
@@ -369,7 +369,7 @@ export function chasmRoute(from, to) {
       const x = from.x + (dx * d) / length,
         y = from.y + (dy * d) / length;
       if (b && Math.abs(x - c.x) <= b.wide - r) continue;
-      if (over(c, x, y, r + 3)) {
+      if (overChasm(c, x, y, r + 3)) {
         blocked = true;
         break;
       }

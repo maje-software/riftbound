@@ -1,4 +1,5 @@
 // Deliberate ledge crossings, a short wing rescue and environmental damage. Driven by the moving client.
+import { openingAt, shaftAtFeet } from '../world/caves.js';
 import { openLip } from '../world/brinks.js';
 import { faultAt } from '../world/faults.js';
 import { pocketAt } from '../core/constants.js';
@@ -15,8 +16,15 @@ import { dismount } from './mounts.js';
 function canCatch() {
   return (progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && !inFight();
 }
+// Wait at the lip for the host to start the descent. Never start the lethal abyss timer.
+function enterShaft(x, y) {
+  Object.assign(player, { x, y, alt: 0, fallT: 0.001, fallX: x, fallY: y, dash: 0 });
+  state.moveTarget = null;
+  return true;
+}
 // A short wing catch is possible at the lip. Once a glider has sunk below the lip, there is no floor to land on.
 export function slip(x, y, fromFlight = false) {
+  if (!player.caged && openingAt(x, y)) return enterShaft(x, y);
   if (player.mount) dismount(true);
   Object.assign(player, {
     x,
@@ -60,7 +68,7 @@ export function ledgeRisk(dt, mx, my, forced = false) {
     const x = player.x + mx * d,
       y = player.y + my * d;
     if (!inChasm(x, y)) continue;
-    if (!forced && !player.edgeT) toast('CRUMBLING EDGE · TURN BACK');
+    if (!forced && !player.edgeT) toast(openingAt(x, y) ? 'UNDERROADS · JUMP IN' : 'CRUMBLING EDGE · TURN BACK');
     player.edgeT = (player.edgeT || 0) + dt;
     if (forced || player.edgeT > 0.55) {
       const deeper = inChasm(x + mx * 20, y + my * 20);
@@ -73,6 +81,7 @@ export function ledgeRisk(dt, mx, my, forced = false) {
   return false;
 }
 export function falling(dt) {
+  if (shaftAtFeet(player)) return enterShaft(player.x, player.y);
   if (!player.fallT && !player.alt && !player.jumpT) {
     const { x, y } = player;
     const hazard = nearChasm(x, y, 210) ? faultAt(x, y, state.time) : null;

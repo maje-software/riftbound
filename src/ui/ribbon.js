@@ -19,6 +19,7 @@ import { isActive } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { bodies } from '../render/ancestry.js';
 import { paintHero } from '../render/hero.js';
+import { otherLayer } from '../world/layers.js';
 import { pin, onMap } from '../render/minimap.js';
 import { frontTab } from './frontierPanel.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
@@ -109,9 +110,9 @@ export function destinations(lead) {
   if (lead && options.length) {
     const target = isActive(lead) ? records().find((r) => r.q === lead)?.target : chartTarget(personById(lead.giver));
     const button = box.firstElementChild;
-    const d = target ? Math.round(Math.hypot(player.x - target.x, player.y - target.y) / 10) : null;
-    const label =
-      '◇  ' + (target?.name?.startsWith('Ferry to') ? target.name : options[0][1]) + (d === null ? '' : ' · ' + d + ' m');
+    const d =
+      target && (otherLayer(player, target) || Math.round(Math.hypot(player.x - target.x, player.y - target.y) / 10) + ' m');
+    const label = '◇  ' + (target?.name?.startsWith('Ferry to') ? target.name : options[0][1]) + (d ? ' · ' + d : '');
     if (button.textContent !== label) button.textContent = label;
   }
 }

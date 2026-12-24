@@ -5,13 +5,17 @@ import { DEEP } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
 import { asPlayer, player, state } from '../core/state.js';
-import { encounterActive, fightBusyToast } from '../encounters/rules.js';
+import { inFight, fightBusyToast } from '../encounters/rules.js';
 import { grantCurrency } from '../items/loot.js';
-import { airborne } from '../player/flight.js';
+import { airborne, backOnFeet } from '../player/flight.js';
+import { protect } from '../player/damage.js';
+import { dismount } from '../player/mounts.js';
+import { DROP_TIME, LAND_TIME, SHAFT_DEPTH, dropDepth, shaftTime } from './air.js';
+import { setSupport } from './elevation.js';
 import { gainXp, progress } from '../player/progress.js';
 import { didService } from '../player/service.js';
 import { teleportTo } from '../player/teleport.js';
-import { halls, mouths, veins } from './caves.js';
+import { belowMouth, halls, mouths, shaftAtFeet, veins } from './caves.js';
 import { groundY, layerOf, onGround } from './layers.js';
 import { signalHint, playSignal, trackSignals } from './resonance.js';
 import { aeris, windRings } from './sky.js';
@@ -22,7 +26,7 @@ export const exploring = { mined: {} }; // vein id -> state.time at which it has
 export const grown = (vein) => !(exploring.mined[vein.id] > state.time);
 const near = (o, r, y = player.y) => Math.hypot(o.x - player.x, o.y - y) < r;
 const mouthHere = () =>
-  layerOf(player.y) === 'sky' || airborne() || upper(player.surfaceId)
+  layerOf(player.y) === 'sky' || airborne() || player.jumpT || upper(player.surfaceId)
     ? null
     : mouths.find((m) => near(m, layerOf(player.y) === 'deep' ? 70 : 85, groundY(player.y)));
 const veinHere = () => veins.find((v) => near(v, 62) && grown(v));
@@ -30,15 +34,45 @@ const veinHere = () => veins.find((v) => near(v, 62) && grown(v));
 const ringsHere = () => windRings.filter((q) => (q.x - player.x) ** 2 + (q.y - player.y) ** 2 < 4900);
 
 function useMouth(m) {
-  if (encounterActive()) return fightBusyToast();
+  if (inFight()) return fightBusyToast();
   const down = onGround(player);
   teleportTo(m.x, m.y + (down ? DEEP + 40 : 60));
   gameSfx('void');
+  visitMouth(m, down);
+}
+function visitMouth(m, down) {
   toast(down ? 'THE UNDERROADS · ' + m.name.toUpperCase() : 'BACK IN THE DAYLIGHT');
   const p = progress();
   if (down && !(p.depths ??= []).includes(m.name)) {
     p.depths.push(m.name);
     gainXp(5);
+  }
+}
+// Only the host crosses the rock seam. The surface and its hall are already live in the
+// same world. Change the floor under this player, leaving other actors and shots alone.
+function descend(m) {
+  if (!player.shaftUntil) {
+    dismount();
+    backOnFeet();
+    player.shaftUntil = state.time + DROP_TIME;
+    player.dash = player.walkBlend = state.rockHop = 0;
+    state.moveTarget = null;
+    burst(player.x, player.y, '#c1a482', 10);
+    gameSfx('dash');
+  }
+  player.fallT = shaftTime(player, state.time);
+  if (m && dropDepth(player.fallT) >= SHAFT_DEPTH / 2) {
+    Object.assign(player, belowMouth(m, player));
+    setSupport(player);
+    player.tp = (player.tp || 0) + 1;
+    visitMouth(m, true);
+  }
+  if (state.time >= player.shaftUntil) {
+    backOnFeet();
+    player.landT = LAND_TIME;
+    protect(1);
+    burst(player.x, player.y, '#a5eaf1', 14);
+    gameSfx('touchdown');
   }
 }
 function mine(v) {
@@ -68,6 +102,8 @@ function talkToAeris() {
 function updateExploring() {
   for (const id in exploring.mined) if (exploring.mined[id] <= state.time) delete exploring.mined[id];
   for (const s of alivePlayers()) {
+    const m = shaftAtFeet(s.avatar);
+    if (m || s.avatar.shaftUntil) asPlayer(s, () => descend(m));
     if (s.avatar.sailUntil || layerOf(s.avatar.y) === 'deep') asPlayer(s, trackSignals);
     if (layerOf(s.avatar.y) === 'sky')
       asPlayer(s, () => {
@@ -99,7 +135,8 @@ export const exploringFight = {
   state: exploring,
   hint() {
     const m = mouthHere();
-    if (m) return onGround(player) ? 'E · DESCEND INTO ' + m.name.toUpperCase() : 'E · CLIMB BACK TO THE SURFACE';
+    if (m)
+      return onGround(player) ? 'JUMP IN  ·  E TO DESCEND BY ' + (m.tint ? 'LIFT' : 'ROPE') : 'E · CLIMB BACK TO THE SURFACE';
     if (layerOf(player.y) === 'sky' && near(aeris, 80)) return 'E · SPEAK WITH AERIS';
     return signalHint() || (veinHere() ? 'E · MINE THE CRYSTAL VEIN' : '');
   },
@@ -117,6 +154,6 @@ export const exploringFight = {
     // destinations so redundant dots don't obscure the contours at low zoom.
     if (here === 'sky') return [];
     if (here === 'deep') return halls.filter((h) => h.kind === 'vault').map((h) => [h.x, h.y, '#ffd36d', 3]);
-    return mouths.map((m) => [m.x, m.y, '#caa27a', 2]);
+    return mouths.map((m) => [m.x, m.y, m.tint || '#8ef3d9', 2, '↓', m.name + ' · Underroads']);
   },
 };

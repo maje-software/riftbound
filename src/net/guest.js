@@ -1,4 +1,5 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import { LAND_TIME, shaftTime } from '../world/air.js';
 import { upper } from '../world/spans.js';
 import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
@@ -293,6 +294,7 @@ function netGuestApply(m) {
     if (p.m) Object.assign(s, p.m);
     if (p.s) Object.assign(s.sim, p.s);
     if (p.a) {
+      const dropping = !!s.avatar.shaftUntil;
       applyRemovals(s.avatar, p.a);
       if (s !== localSlot && m.full && !Object.hasOwn(p.a, 'jumpZ')) delete s.avatar.jumpZ;
       // Deltas may omit either axis or support, even during a correction. Retain the
@@ -316,6 +318,14 @@ function netGuestApply(m) {
           via.length = 0;
           state.moveTarget = null;
           state.skillCooldowns[4] = 0; // the host may have refused the leap; if not, its number follows with this packet
+        }
+        // A shaft is host-timed, even for the player who normally predicts their own falls.
+        if (s.avatar.shaftUntil) {
+          s.avatar.dash = 0;
+          s.avatar.fallT = shaftTime(s.avatar, state.time);
+        } else if (dropping) {
+          s.avatar.fallT = 0;
+          s.avatar.landT = LAND_TIME;
         }
         // Protection that the host has granted counts here too: this machine judges the shots.
         if (p.a.safeUntil > state.time) player.inv = Math.max(player.inv, p.a.safeUntil - state.time);

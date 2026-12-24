@@ -48,6 +48,7 @@ export function mapFrame() {
   chartWalk();
   const chart = chartKey();
   if (view.chart === chart && beat++ % 2) return;
+  if (view.chart !== chart) canvas.setAttribute('aria-label', chart === 'deep' ? 'Underroads minimap' : 'Minimap');
   view.chart = chart; // redraw immediately on a layer change, even while the rest of the HUD is throttled
   size();
   Object.assign(view, focus() || mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });

@@ -1,9 +1,10 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
 import { emberRate, frostRate } from '../enemies/auras.js';
+import { shaftTime } from '../world/air.js';
 import { riskyDeck } from '../world/faults.js';
 import { advanceJump, tryFlip } from './jump.js';
-import {openLip} from '../world/brinks.js';
-import {falling,ledgeRisk} from './precipice.js';
+import { openLip } from '../world/brinks.js';
+import { falling, ledgeRisk } from './precipice.js';
 import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
 import { clearControls } from '../core/actions.js';
@@ -171,9 +172,13 @@ function stayCaged() {
   }
 }
 export function updateLocalPlayer(dt) {
+  if (player.shaftUntil) {
+    player.fallT = shaftTime(player, state.time);
+    return;
+  }
   if (state.talentsPaused || state.shopOpen) return;
   advanceJump(dt);
-  if(falling(dt)||fights().some(f=>f.suspended?.())) return;
+  if (falling(dt) || fights().some((f) => f.suspended?.())) return;
   if (dazed()) {
     player.dash = 0;
     state.moveTarget = null;

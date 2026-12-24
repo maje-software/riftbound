@@ -3,9 +3,9 @@ import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { ctx, stillCanvas, inView } from './canvas.js';
 import { drawMushroom } from './caves.js';
-import { still } from './battlePaint.js';
+import { circle, fade, poly, still, tau } from './battlePaint.js';
 import { light } from './gradients.js';
-import { mouths } from '../world/caves.js';
+import { mouths, THROAT } from '../world/caves.js';
 import { terrainZ } from '../world/elevation.js';
 import { ledges } from '../world/ledges.js';
 import { regionAt } from '../world/regions.js';
@@ -17,29 +17,67 @@ const oval = (x, y, rx, ry, color) => {
   ctx.ellipse(x, y, rx, ry, 0, 0, 6.283);
   ctx.fill();
 };
+// Cut stone gives way to a dark vertical wall. The ellipse inside the rim is also the foot test.
+function paintThroat() {
+  const { rx, ry } = THROAT;
+  oval(0, 9, rx + 31, ry + 18, '#12152688');
+  const point = (i, pad) => {
+    const a = (i * tau) / 22;
+    return [Math.cos(a) * (rx + pad), Math.sin(a) * (ry + pad * 0.66)];
+  };
+  for (let i = 0; i < 22; i++) {
+    const rand = hash2(i, 51),
+      width = 16 + 10 * rand;
+    const a = point(i, 0),
+      b = point(i + 1, 0),
+      c = point(i + 1, width),
+      d = point(i, width);
+    const face = [a, b, c, point(i + 0.5, width + 4), d];
+    poly(
+      face.map(([x, y]) => [x, y + 6]),
+      '#2d2537',
+      '#201926',
+      2,
+    );
+    poly(face, rand < 0.33 ? '#655973' : rand < 0.66 ? '#837284' : '#73697a', '#292136', 1.6);
+    poly([d, c, point(i + 0.6, width - 6)], rand > 0.62 ? '#91a879' : '#c2a798');
+    poly([a, b, point(i + 0.8, 5)], '#494059');
+  }
+  circle(0, 0, rx, ry, fade(0, -ry, 0, ry, '#47344b', '#111327', '#050714'), 0, '#151020', 2);
+  ctx.save();
+  ctx.clip();
+  for (let i = 11; i < 22; i++) {
+    const a = point(i, 0),
+      b = point(i + 1, 0);
+    poly([a, b, [b[0] * 0.72, 28], [a[0] * 0.72, 28]], i % 2 ? '#241c32' : '#17172a', '#121023', 1.4);
+    poly([a, b, [a[0] * 0.92, a[1] + 9]], '#544363');
+  }
+  oval(0, 23, 56, 26, '#090e1e');
+  // Rope ladder fastened to the far lip.
+  for (const x of [-42, -23]) beam(x, -36, x + 6, 30, 2, '#ba8754');
+  for (let i = 0; i < 7; i++) beam(-43 + i, -29 + i * 9, -22 + i, -30 + i * 9, 3, '#c38b55');
+  ctx.fillStyle = fade(0, -21, 0, 30, '#05071400', '#070d20e6');
+  ctx.fillRect(-rx, -21, rx * 2, 56);
+  ctx.restore();
+  for (const x of [-42, -23]) {
+    beam(x, -43, x, -28, 5, '#99633e');
+    oval(x, -42, 3.6, 2.3, '#f7d597');
+  }
+}
 export function drawCaveMouths() {
   for (const m of mouths) {
     if (!inView(m.x, m.y, 190)) continue;
     if (m.tint) continue;
-    oval(m.x, m.y + 14, 104, 50, '#00000055');
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    still('Underroads open shaft', 224, 152, 73, paintThroat);
+    light(ctx, 0, 22, 65 + 4 * Math.sin(state.time * 2), '#42e3ef88', 0.4);
     for (let i = 0; i < 11; i++) {
-      const a = Math.PI + (i * Math.PI) / 10,
-        x = m.x + Math.cos(a) * 80,
-        y = m.y + Math.sin(a) * 54;
-      oval(x, y, 30, 26, i % 2 ? '#55505b' : '#6a6470');
-      oval(x - 5, y - 7, 18, 13, '#8a8390');
+      const k = (state.time * 0.48 + hash2(i, 8)) % 1;
+      ctx.globalAlpha = Math.sin(Math.PI * k);
+      oval((hash2(i, 2) - 0.5) * 84 + Math.sin(5 * k + i) * 5, 19 - k * 51, 1.2, 1.9, '#acfffc');
     }
-    oval(m.x, m.y, 68, 40, '#0a0910');
-    oval(m.x, m.y + 8, 54, 26, '#030306');
-    ctx.fillStyle = '#4c4038';
-    for (let k = 0; k < 4; k++) ctx.fillRect(m.x - 34 + k * 5, m.y + 20 + k * 8, 68 - k * 10, 6);
-    // Cold breath, and two glowing mushrooms show the way.
-    for (let i = 0; i < 6; i++) {
-      const k = (state.time * 0.35 + i / 6) % 1;
-      ctx.globalAlpha = (1 - k) * 0.35;
-      oval(m.x + (hash2(i, 2) - 0.5) * 70, m.y - k * 46, 14 + k * 16, 8 + k * 8, '#b8d8e8');
-    }
-    ctx.globalAlpha = 1;
+    ctx.restore();
     drawMushroom(m.x - 92, m.y + 30, 1.4, 170, 1);
     drawMushroom(m.x + 94, m.y + 26, 1.2, 280, 2);
     ctx.save();
@@ -48,8 +86,8 @@ export function drawCaveMouths() {
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#0b0a12bb';
     ctx.fillStyle = '#eadcc2';
-    ctx.strokeText(m.name.toUpperCase(), m.x, m.y - 92);
-    ctx.fillText(m.name.toUpperCase(), m.x, m.y - 92);
+    ctx.strokeText(m.name.toUpperCase(), m.x, m.y - 77);
+    ctx.fillText(m.name.toUpperCase(), m.x, m.y - 77);
     ctx.restore();
   }
 }
@@ -261,7 +299,7 @@ export function drawLifts() {
     g.lineWidth = 4;
     g.strokeStyle = '#130f20';
     g.fillStyle = '#ffe1a6';
-    const label = m.name.toUpperCase() + '  ·  LIFT';
+    const label = m.name.toUpperCase() + '  ·  ↓ UNDERROADS';
     g.strokeText(label, 0, -158);
     g.fillText(label, 0, -158);
     g.restore();

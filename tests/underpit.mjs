@@ -13,10 +13,12 @@ try {
     const { player: a, state, addPlayer, curSlot } = await import('/src/core/state.js'),
       { NET } = await import('/src/core/session.js'),
       { simEvents } = await import('/src/core/events.js'),
-      { chasms: pits, halls, inCave } = await import('/src/world/caves.js'),
+      { chasms: pits, halls, mouths, inCave } = await import('/src/world/caves.js'),
       { chasms, inChasm } = await import('/src/world/chasms.js'),
       { collides } = await import('/src/world/collision.js'),
-      { FALL_TIME } = await import('/src/world/air.js'),
+      { chartKey } = await import('/src/core/scout.js'),
+      { groundY } = await import('/src/world/layers.js'),
+      { FALL_TIME, liftOf } = await import('/src/world/air.js'),
       { netHostReceive } = await import('/src/net/host.js'),
       { chasmOutline } = await import('/src/render/chasms.js'),
       { progress } = await import('/src/player/progress.js'),
@@ -28,6 +30,54 @@ try {
       if (!ok) throw Error(reason);
     };
     const tick = (n) => D.step(1 / 60, n);
+    // Cross each surface opening on foot. Keep the exact jump endpoint unless a lower pit blocks it.
+    check(mouths.length === 10, 'missing Underroads entrances');
+    for (const m of mouths) {
+      D.teleport(m.x, m.y + (m.tint ? 20 : 109));
+      const hp = a.hp;
+      D.keys({ w: true });
+      D.act({ type: 'jump' });
+      tick(21);
+      check(a.jumpT && !a.shaftUntil && chartKey() === 'ground', 'caught in mid-jump over ' + m.name);
+      for (let i = 0; i < 30 && !a.shaftUntil; i++) tick(1);
+      D.keys({});
+      const lip = { x: a.x, y: a.y };
+      tick(8);
+      check(a.shaftUntil && chartKey() === 'ground' && liftOf(a) < 0, 'no descent into ' + m.name);
+      tick(22);
+      check(a.shaftUntil && chartKey() === 'deep' && liftOf(a) > 0, 'no lower approach at ' + m.name);
+      tick(32);
+      check(!a.fallT && !a.shaftUntil && !state.dead && a.hp === hp, 'unsafe arrival at ' + m.name);
+      check(!collides(a.x, a.y, a.r) && progress().depths.includes(m.name), 'blocked landing at ' + m.name);
+      if (!m.tint) check(Math.hypot(a.x - lip.x, groundY(a.y) - lip.y) < 0.01, 'jump displaced at ' + m.name);
+    }
+    const first = mouths[0];
+    D.teleport(first.x, first.y + 60);
+    D.keys({ w: true });
+    D.act({ type: 'jump' });
+    tick(41);
+    D.keys({});
+    check(a.y < first.y - 40 && !a.shaftUntil && chartKey() === 'ground', 'jump clear fell through');
+    tick(12);
+    D.teleport(first.x, first.y + 60);
+    D.keys({ w: true });
+    tick(14);
+    D.keys({});
+    tick(50);
+    check(chartKey() === 'deep' && progress().depths.length === mouths.length, 'repeat walk-in discovery');
+    D.interact();
+    tick(50);
+    check(chartKey() === 'ground' && !a.fallT, 'climb returned inside the opening');
+    progress().skyborne = true;
+    D.keys({ ' ': true });
+    tick(48);
+    D.teleport(first.x, first.y);
+    tick(48);
+    check(a.alt && !a.shaftUntil && chartKey() === 'ground', 'open wings fell through the mouth');
+    D.keys({});
+    tick(124);
+    check(!a.alt && !a.fallT && chartKey() === 'deep', 'folded wings missed the descent');
+    progress().skyborne = false;
     const shaft = pits.find((c) => c.shaft),
       vault = pits.find((c) => !c.shaft);
     check(shaft && vault, 'missing pit family');

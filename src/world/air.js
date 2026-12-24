@@ -1,9 +1,16 @@
 // Vertical displacement is shared by the renderer and combat. Support Z remains the floor below the actor.
+import { onGround } from './layers.js';
 import { pocketAt } from '../core/constants.js';
 import { wreck } from './tide.js';
 import { DRUM_HEIGHT, drumAt } from './disputes.js';
 import { CLASS_DEFS } from '../player/classes.js';
 export const FALL_TIME = 1.15;
+// Heights within a connecting shaft are relative to its own lip, independent of regional terrain.
+// Halfway through the rock the coordinate frame changes from the upper floor to the lower one.
+export const DROP_TIME = 0.64,
+  SHAFT_DEPTH = 192;
+export const dropDepth = (t) => SHAFT_DEPTH * Math.min(1, t / DROP_TIME) ** 2;
+export const shaftTime = (a, now) => Math.max(0.001, Math.min(DROP_TIME, DROP_TIME + now - a.shaftUntil));
 // One ballistic arc in world units. Keep support untouched for ledges, upper decks and target picking.
 export const canFlip = (a) => !a.mount && !!CLASS_DEFS[a.classId]?.flips;
 export const JUMP_TIME = 0.58;
@@ -43,6 +50,7 @@ const wingLift = (alt) => 126 * alt + 16 * Math.min(1, alt * 5);
 // The other way round: the flying height at which somebody that far above the ground goes on without a jolt.
 export const altAt = (lift) => (lift >= wingLift(0.2) ? (lift - 16) / 126 : lift / 206);
 export function liftOf(a) {
+  if (a.shaftUntil) return (onGround(a) ? 0 : SHAFT_DEPTH) - dropDepth(a.fallT || 0);
   if (a.fallT > 0) return -116 * Math.min(1, a.fallT / FALL_TIME) ** 2;
   if (a.jumpT > 0) return jumpHeight(a);
   return wingLift(a.alt || 0);

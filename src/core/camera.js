@@ -53,7 +53,7 @@ function openView(p, realm) {
   const top = layerTop(p.y);
   // Track projected feet, including the entire jump and flight arc. Leave the camera
   // on the last floor for a plunge into the abyss. Scout targets have no height.
-  const height = (p.z || 0) + (p.fallT ? 0 : liftOf(p));
+  const height = (p.z || 0) + (p.fallT && !p.shaftUntil ? 0 : liftOf(p));
   const roof = realm && realm !== 'tide' ? Math.min(H * 0.15, 86) : 0;
   let gate = 0,
     hold = 0,

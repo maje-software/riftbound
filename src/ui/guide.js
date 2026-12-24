@@ -222,6 +222,10 @@ const PAGES = {
         'Choose Prologue on the title screen to replay the 52-second invasion. Space pauses, the arrow keys change chapters, C toggles sound captions, N toggles sound and Escape skips. Find Sorrel in Hearthmere to hear the case for each banner.',
       ) +
       article(
+        'Descending into the Underroads',
+        `Walk or jump into a glowing cave mouth or jump down a lamp-marked lift shaft. Follow the tunnels on your minimap or open the underground atlas with ${key('m')}. Press ${key('e')} under a daylight arch to climb out. Ordinary ravines and pits inside the caves are still dangerous.`,
+      ) +
+      article(
         'Vesperra and the Underroads',
         'Meet Mira in Hearthmere. Board the Sunfin at Saltwind City and light three beacons. Ask Oren about the new Lower Road to Salt Cathedral through Hollowroot Descent.',
       ) +

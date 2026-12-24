@@ -1,6 +1,6 @@
 // The Underroads: cave mouths, halls, tunnels, chasms, crystal veins and what lives down there. Under the ground map (+DEEP).
 import { inBasin, keepWall, blackwakeAt, sideDoors } from './citadel.js';
-import { chasms as fractures, cavePits as chasms, cavePitAt } from './chasms.js';
+import { chasms as fractures, cavePits as chasms, cavePitAt, overChasm } from './chasms.js';
 import { harbourGround } from './harbours.js';
 import { DEEP, far, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
@@ -16,6 +16,32 @@ import { smoothLine } from './rivers.js';
 import { guardMob } from './sky.js';
 
 export const mouths = []; // { x, y, name } on the ground; the hall below has the same x and y (+DEEP)
+// A cave mouth uses its painted ellipse. The whole cut behind a lift platform connects to the hall.
+export const THROAT = { rx: 68, ry: 40 };
+const liftCuts = new Map();
+export function openingAt(x, y) {
+  if (y < 0 || y > world.h) return;
+  for (const m of mouths) {
+    if (m.tint) {
+      if (overChasm(liftCuts.get(m), x, y)) return m;
+    } else if (Math.abs(x - m.x) < THROAT.rx && ((x - m.x) / THROAT.rx) ** 2 + ((y - m.y) / THROAT.ry) ** 2 < 1) return m;
+  }
+}
+// A jump can clear the opening. Guests wait for the same contact their host checks.
+export const shaftAtFeet = (a) => !a.alt && !a.jumpT && !a.surfaceId && !a.caged && openingAt(a.x, a.y);
+// Keep the same footprint below the rim. A haul shaft has a second, bottomless pit
+// through its floor. Where necessary slide toward the rope until both feet clear it.
+export function belowMouth(m, a) {
+  const dx = a.x - m.x,
+    dy = a.y - m.y;
+  const n = Math.ceil(Math.hypot(dx, dy) / 8);
+  for (let i = n; i > 0; i--) {
+    const x = m.x + (dx * i) / n,
+      y = m.y + DEEP + (dy * i) / n;
+    if (!collides(x, y, a.r + 8)) return { x, y };
+  }
+  return { x: m.x, y: m.y + DEEP };
+}
 export const halls = []; // { x, y, r, seed, kind: entrance | grotto | lake | vault, name }
 export const tunnels = []; // { line: [[x, y]...], half, box }
 export { chasms };
@@ -320,6 +346,7 @@ function digShafts() {
     const cut = fractures.find((c) => c.x === x && c.y === y);
     const anchor = cut.south[cut.n / 2][1];
     const m = { x, y: Math.ceil(anchor) + 65, name, tint, destination };
+    liftCuts.set(m, cut);
     mouths.push(m);
     const h = { x, y: m.y + DEEP, r: 470, kind: 'entrance', name, seed: 7 + i * 5 };
     halls.push(h);

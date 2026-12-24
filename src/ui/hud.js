@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { otherLayer } from '../world/layers.js';
 import { placeHere } from './places.js';
 import { prettyKey, withKeys } from './bindings.js';
 import { safe } from './html.js';
@@ -418,6 +419,8 @@ function renderPartyFrames() {
           hp = s.sim.dead ? 0 : Math.max(0, a.hp / a.max);
         const bearing = Math.atan2(a.y - player.y, a.x - player.x);
         const direction = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][(Math.round((bearing * 4) / Math.PI) + 8) % 8];
+        const away = otherLayer(player, a);
+        const location = away || direction + '  ' + Math.round(spaceDistance(a, player) / 10) + ' m';
         const status = s.sim.downed
           ? s.sim.reviveProgress
             ? 'Reviving ' + Math.floor((100 * s.sim.reviveProgress) / REVIVE_TIME) + '%'
@@ -425,7 +428,7 @@ function renderPartyFrames() {
           : s.sim.dead
             ? 'Fallen'
             : Math.ceil(a.hp) + ' / ' + safe(a.max) + ' · Lv ' + safe(a.level);
-        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${safe(s.color)}">${safe(s.name)}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : safe(s.color)}"></div></div><small>${direction}  ${Math.round(spaceDistance(a, player) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
+        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${safe(s.color)}">${safe(s.name)}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : safe(s.color)}"></div></div><small>${location}${s.sim.downed && !away ? ' · Stand nearby to revive' : ''}</small></div>`;
       })
       .join('');
   if (partyEl.dataset.last !== html) {

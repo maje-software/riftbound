@@ -7,6 +7,7 @@ import { drumAt } from '../world/disputes.js';
 import { setSupport, terrainZ } from '../world/elevation.js';
 import { lip, rockFace } from '../world/scarps.js';
 import { arcZ, canFlip, launchJump, JUMP_TIME, LAND_TIME, MAX_JUMP_TIME } from '../world/air.js';
+import { openingAt } from '../world/caves.js';
 import { inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
 import { fragileGap } from '../world/faults.js';
@@ -87,7 +88,7 @@ export function advanceJump(dt) {
   player.jumpT = player.flipAt = 0;
   player.drumLaunch = false;
   const { x, y, r } = player;
-  if (inChasm(x, y) || fragileGap(x, y, state.time)) return; // The next ledge check begins a fall right now.
+  if (openingAt(x, y) || inChasm(x, y) || fragileGap(x, y, state.time)) return; // The next ledge check begins a fall right now.
   const drum = drumAt(x, y, r);
   if (drum) {
     // Settle a rim landing onto the floor, never inside the solid lip.

@@ -73,14 +73,16 @@ function trails(chart) {
   if (chart !== 'ground') return [];
   return [
     ['Vesperra ferry', port, 'Take the ferry south of the Drowned Belfry with E.'],
-    [
-      'Hollowroot Descent',
-      mouths.find((m) => m.name === 'Hollowroot Descent') || mouths[0],
-      'Enter the Underroads and follow the southern tunnels from the Bone Market.',
-    ],
+    ...mouths
+      .filter((m) => !m.tint)
+      .map((m) => [m.name, m, 'Jump into the opening or use E by the rope. Climb back out at the lanterns below.']),
     ...mouths
       .filter((m) => m.tint)
-      .map((m) => [m.name + ' lift', m, 'Press E under the light to descend. The old haul road leads to ' + m.destination + '.']),
+      .map((m) => [
+        m.name + ' lift',
+        m,
+        'Jump into the lit shaft or press E at the lift. The old haul road leads to ' + m.destination + '.',
+      ]),
     ['Nightgate', arch, 'Break the five guards to open the pass. Recommended level 60.'],
     ...passes.map((p, i) => [
       p.name,

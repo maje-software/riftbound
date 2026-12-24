@@ -2,6 +2,7 @@
 import { confirmPulse } from '../enemies/auras.js';
 import { charging } from '../player/onslaught.js';
 import { wingSigil } from '../player/appearance.js';
+import { openingAt } from '../world/caves.js';
 import { inChasm, onRopeBridge } from '../world/chasms.js';
 import { fragileGap } from '../world/faults.js';
 import { upper } from '../world/spans.js';
@@ -120,6 +121,7 @@ function validSupport(a, d, mayFly) {
 function acceptedFallTime(a, ft) {
   if (a.alt || !Number.isFinite(ft) || ft <= 0) return 0;
   const elapsed = Math.min(ft, FALL_TIME);
+  if (openingAt(a.x, a.y)) return 0; // the host runs safe descents, never the guest's fall clock
   if (inChasm(a.x, a.y) || openLip(a.x, a.y) || (a.fallT && pocketAt(a.x, a.y))) return elapsed;
   if (!onRopeBridge(a.x, a.y)) return 0;
   if (a.fallT || fragileGap(a.x, a.y, state.time)) return elapsed;
@@ -148,11 +150,14 @@ function guestState(s, d) {
   s.live.holdAttack = !busy && !!d.hold;
   s.live.aimWorld = pointOf(d.aim);
   // While a charge is in flight the host advances it, then confirms the endpoint via tp.
-  if (charging(a) || !follows || !pointOf(d)) return;
+  if (a.shaftUntil || charging(a) || !follows || !pointOf(d)) return;
   // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
   // Flying up into the sky and falling back down keeps the place on the map (player/flight.js).
   const mayFly = s.progress.skyborne || freeFlight;
-  if (Math.hypot(d.x - a.x, groundY(d.y) - groundY(a.y)) > 520 || (layerOf(d.y) !== layerOf(a.y) && !mayFly)) {
+  if (
+    Math.hypot(d.x - a.x, groundY(d.y) - groundY(a.y)) > 520 ||
+    (layerOf(d.y) !== layerOf(a.y) && (!mayFly || layerOf(d.y) === 'deep'))
+  ) {
     NET.rejected = (NET.rejected || 0) + 1;
     a.tp = (a.tp || 0) + 1;
     return;
@@ -214,7 +219,7 @@ function guestActs(s, d) {
 function guestHit(s, d) {
   asPlayer(s, () => {
     const fall = !!d.fall;
-    if (fall && !(player.fallT >= 0.7)) return;
+    if (player.shaftUntil || (fall && !(player.fallT >= 0.7))) return;
     if (state.dead || (player.godMode && !fall)) return; // godMode: debug key K
     if (!fall && player.safeUntil > state.time + 0.05) return;
     if (d.daze > 0 && pocketAt(player.x, player.y) === 'hemon') {

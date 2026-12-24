@@ -35,6 +35,7 @@ export const FLIGHT = {
 export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 // Standing at once, wherever they are put: no flight, jump, fall or landing goes on.
 export function backOnFeet(p = player) {
+  if (p.shaftUntil) p.shaftUntil = 0;
   Object.assign(p, { alt: 0, flying: false, climbing: false, holdFly: 0, boost: 0, bank: 0, airVX: 0, airVY: 0 });
   Object.assign(p, { jumpT: 0, flipAt: 0, landT: 0, fallT: 0, edgeT: 0, fallLocked: false, landing: null });
 }

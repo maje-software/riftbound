@@ -2,14 +2,15 @@
 import { audience } from '../world/bloodCourt.js';
 import { easeFraming, titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
-import { liftOf, FALL_TIME, LAND_TIME, flipTime } from '../world/air.js';
-import {chasmOutline} from './chasms.js';
-import {inChasm} from '../world/chasms.js';
+import { liftOf, dropDepth, SHAFT_DEPTH, FALL_TIME, LAND_TIME, flipTime } from '../world/air.js';
+import { chasmOutline } from './chasms.js';
+import { inChasm } from '../world/chasms.js';
 // Draws the current player with paint(), lifted to its height.
 import { pocketAt } from '../core/constants.js';
 import { wreck } from '../world/tide.js';
-import { input, player, state } from '../core/state.js';
-import { ctx, H, setZoom, zoom } from './canvas.js';
+import { input, player, state, curSlot, localSlot } from '../core/state.js';
+import { keep } from './gradients.js';
+import { ctx, W, H, setZoom, zoom } from './canvas.js';
 import { layerOf } from '../world/layers.js';
 import { frontSettings, ZOOM, withinZoom } from '../save/settings.js';
 
@@ -112,7 +113,47 @@ function springBody(paint) {
   ctx.restore();
 }
 
+// Keep the hero in frame as the rock closes above them and the lower hall opens below.
+// A party member watching from either floor sees the body recede or emerge, never the tunnel overlay.
+function shaftBody(paint) {
+  const { x, y } = player;
+  const depth = dropDepth(player.fallT || 0) / SHAFT_DEPTH;
+  const cover = sin(PI * depth);
+  ctx.save();
+  ctx.translate(x, y - liftOf(player) - 16);
+  if (curSlot === localSlot) {
+    ctx.save();
+    ctx.globalAlpha *= cover;
+    const width = 90 + (1 - cover) * W;
+    ctx.scale(width, width * 0.84);
+    ctx.fillStyle = keep('shaft walls', () => {
+      const wall = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      wall.addColorStop(0, '#14253dd9');
+      wall.addColorStop(0.58, '#101129fa');
+      wall.addColorStop(1, '#070615');
+      return wall;
+    });
+    ctx.fillRect(-W / width, (-2 * H) / width, (2 * W) / width, (4 * H) / width);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha *= cover * 0.65;
+    for (let i = 0; i < 32; i++) {
+      const dx = (i % 2 ? -1 : 1) * (42 + ((i * 73) % 253));
+      const dy = ((i * 119 + 450 * (1 - depth)) % 450) - 225;
+      ctx.fillStyle = i % 3 ? '#8284b47a' : '#9bf6ff';
+      ctx.fillRect(dx, dy, 1.6, 6 + (i % 5) * 5);
+    }
+    ctx.restore();
+  } else {
+    ctx.globalAlpha *= 1 - cover;
+  }
+  ctx.rotate(0.12 * cover);
+  ctx.translate(-x, 16 - y);
+  paint();
+  ctx.restore();
+}
 export function drawInFlight(paint) {
+  if (player.shaftUntil) return shaftBody(paint);
   if (player.fallT) return fallingBody(paint);
   if (player.jumpT) return springBody(paint);
   if (player.landT) dust(player.x, player.y + 11, max(0, 1 - player.landT / LAND_TIME), 12, false);

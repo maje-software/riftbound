@@ -215,12 +215,14 @@ function water(left, top, t, p, depth) {
   }
   seaSchools(g, left, top, W, H, t, null, p);
   for (let i = Math.floor(left / 1710) - 1; i <= (left + W) / 1710 + 1; i++) {
-    const x = i * 1710 + sin(0.25 * t + i) * 426 + 617,
-      y = 10330 + sin(i * 18.2 + t * 0.58) * 192;
+    const jellies = i % 3 !== 0 && i % 3 !== -1, // they swim by themselves around a fixed place
+      drift = jellies ? 0 : t;
+    const x = i * 1710 + sin(0.25 * drift + i) * 426 + 617,
+      y = 10330 + sin(i * 18.2 + drift * 0.58) * 192;
     if (Math.abs(x - p.x) > W / 2 + 540 || inReef(x, y) < 1.04) continue;
-    if (i % 3 === 0) leviathan(g, x, y, t + i, 0.84 + 0.39 * random(i, 9), PI + 0.23 * cos(t * 0.8));
-    else if (i % 3 === -1) manta(g, x, y, t + i, 1.13);
-    else for (let k = 0; k < 8; k++) jelly(g, x + sin(k) * 270, y + cos(k * 17) * 118, t + k, 0.8);
+    if (jellies) for (let k = 0; k < 8; k++) jelly(g, x + sin(k) * 270, y + cos(k * 17) * 118, t, 0.8, i * 8 + k);
+    else if (i % 3 === 0) leviathan(g, x, y, t + i, 0.84 + 0.39 * random(i, 9), PI + 0.23 * cos(t * 0.8));
+    else manta(g, x, y, t + i, 1.13);
   }
   if (wash < 0.18 && p.x > -4400) caustics(left, top, W, H, t, 0.31);
   if (depth < 1) {
@@ -254,14 +256,27 @@ function water(left, top, t, p, depth) {
     }
   }
 }
+// Gulls wheel around fixed places over the sea, so the ship sails past them. Each belongs to a cell of the chart.
+const PERCH = { w: 520, h: 400, reach: 230 };
 function gulls(left, top, t) {
-  for (let i = 0; i < 8; i++) {
-    const x = ((t * 98 + 783 * i) % (W + 200)) - 100 + left,
-      y = top + H * random(i, 37) + 64 * sin(i * 35 + t * 0.6);
-    const k = sin(t * 5 + 7 * i) * 9;
-    stroke(g, 4, '#12335979', x - 15, y + 39 - k, x, y + 45, x + 15, y + 39 - k);
-    stroke(g, 4, ice, x - 15, y - k, x, y + 6, x + 15, y - k);
-  }
+  const { w, h, reach } = PERCH;
+  for (let i = Math.floor((left - reach) / w); i <= (left + W + reach) / w; i++)
+    for (let j = Math.floor((top - reach) / h); j <= (top + H + reach) / h; j++) {
+      const seed = random(i, j + 37);
+      if (seed < 0.35) continue;
+      const pace = random(j, i + 11),
+        way = pace < 0.5 ? -1 : 1,
+        a = way * t * (0.38 + pace * 0.22) + seed * 40,
+        r = 90 + 110 * random(i + 5, j);
+      const x = (i + random(i, j + 71)) * w + cos(a) * r,
+        y = (j + random(i + 23, j)) * h + sin(a) * r * 0.62;
+      // Some wingbeats, then a glide.
+      const beat = smooth(-0.2, 0.5, sin(t * 0.9 + seed * 60)),
+        k = beat * sin(t * 7 + seed * 30) * 9 + (1 - beat) * 3,
+        bank = -way * sin(a) * 5;
+      stroke(g, 4, '#12335979', x - 15, y + 39 - k - bank, x, y + 45, x + 15, y + 39 - k + bank);
+      stroke(g, 4, ice, x - 15, y - k - bank, x, y + 6, x + 15, y - k + bank);
+    }
 }
 export const atCay = (a) => range(a, cay) < 965;
 export function openPassage(a) {
@@ -270,7 +285,8 @@ export function openPassage(a) {
   return p.y < 12240 || p.x > -26400;
 }
 // Keep the existing campaign positions in the simulation. Only the ocean painter uses atlas units.
-export function drawPassage(drawMember) {
+// The painters of heroes and combat come from the caller: actors.js already imports this module.
+export function drawPassage({ drawMember, drawParty, drawCombat }) {
   const p = chartPoint(player),
     sx = player.x - p.x,
     sy = player.y - p.y;
@@ -284,8 +300,9 @@ export function drawPassage(drawMember) {
   g.translate(sx, sy);
   g.lineJoin = g.lineCap = 'round';
   water(left, top, t, p, depth);
-  const point = chartPoint(cay);
-  if (Math.abs(point.x - p.x) < W / 2 + 1220) {
+  const point = chartPoint(cay),
+    nearCay = Math.abs(point.x - p.x) < W / 2 + 1220;
+  if (nearCay) {
     g.save();
     g.translate(point.x, point.y);
     island(t, localSlot.progress, !v);
@@ -313,6 +330,17 @@ export function drawPassage(drawMember) {
   }
   g.restore();
   coastBuoys();
+  // Shots, hits, loot and creatures on the cay, also for a sailor who passes it.
+  if (nearCay && !v?.swim)
+    drawCombat((x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H);
+  if (v) drawCrew(drawMember, p, sx, sy);
+  else drawParty();
+  g.translate(sx, sy);
+  submerge(left, top, W, H, t, depth);
+  if (!v?.swim) gulls(left, top, t);
+  g.restore();
+}
+function drawCrew(drawMember, p, sx, sy) {
   // Keep party members together even when two boats straddle the meridian.
   for (const s of slots) {
     if (s === localSlot) continue;
@@ -325,10 +353,6 @@ export function drawPassage(drawMember) {
     g.restore();
   }
   drawMember(localSlot);
-  g.translate(sx, sy);
-  submerge(left, top, W, H, t, depth);
-  if (!v?.swim) gulls(left, top, t);
-  g.restore();
 }
 export function compass() {
   const v = player.voyage;

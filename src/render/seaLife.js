@@ -159,23 +159,59 @@ export function manta(g, x, y, t, s) {
   spot(g, 5, 0, 31, 9, '#1d4874');
   g.restore();
 }
-export function jelly(g, x, y, t, s) {
+// The glow, limbs, bell and shine of a jellyfish.
+const VIOLET = ['#e88bff6a', '#fbbdf9c2', '#de89efac', '#ffe7fc98'];
+// A jellyfish on its own slow loop around (x, y). Each stroke squeezes the bell, shoots it forward, then lets it glide out
+// with its limbs trailing while the bell opens again. The seed picks its loop, pace and direction.
+export function jelly(g, x, y, t, s, seed = 0, [halo, limb, dome, shine] = VIOLET) {
+  const a = noise(seed, 3),
+    b = noise(seed, 61),
+    way = b < 0.5 ? -1 : 1;
+  const clock = t / (2.1 + a * 0.9) + b * 7,
+    stroked = Math.floor(clock),
+    f = clock - stroked;
+  // The distance covered within one stroke, from 0 to 1. Its speed starts and ends low and peaks at a third of the stroke.
+  const u = f * (2 - f),
+    gone = 0.15 * f + 0.85 * (u - sin(2 * PI * u) / (2 * PI)),
+    flow = (0.15 + 1.7 * (1 - f) * (1 - cos(2 * PI * u))) / 2.6;
+  const squeeze = smooth(0, 0.25, f) * (1 - smooth(0.32, 0.96, f));
+  const lap = (way * (stroked + gone) * 2 * PI) / (9 + Math.floor(a * 4)) + b * 40,
+    rx = 130 * s,
+    ry = 80 * s;
   g.save();
-  g.translate(x, y);
+  g.translate(x + cos(lap) * rx, y + sin(lap) * ry);
+  g.rotate(Math.atan2(way * cos(lap) * ry, -way * sin(lap) * rx) + PI / 2); // it swims towards its own -y
   g.scale(s, s);
-  light(g, 0, 3, 48, '#e88bff6a');
+  light(g, 0, 3, 48, halo);
+  const r = 17.5 - squeeze * 6,
+    h = 16 + squeeze * 7,
+    trail = 35 + flow * 21;
+  g.beginPath();
   for (let j = -2; j <= 2; j++) {
-    g.beginPath();
-    g.moveTo(j * 4, 0);
-    g.bezierCurveTo(19 * sin(t * 2 + j), 20, j * 4 - 11, 26, j * 5 + 10 * cos(j + t), 44 + 6 * sin(j + t));
-    g.lineWidth = 1.6;
-    g.strokeStyle = '#fbbdf9c2';
-    g.stroke();
+    const root = j * r * 0.36,
+      spread = j * (8 - flow * 5),
+      sway = (8 - flow * 5) * sin(t * 2.3 + j * 0.8);
+    g.moveTo(root, 1);
+    g.bezierCurveTo(
+      root + spread * 0.4 - sway,
+      trail * 0.35,
+      root + spread + sway,
+      trail * 0.65,
+      root + spread + way * 8 - sway * 0.6,
+      trail + 5 * noise(j, seed),
+    );
   }
-  const r = 15 + sin(t * 3) * 2;
-  spot(g, 0, -2, r, 12, '#de89efac');
-  spot(g, -3, -6, r * 0.57, 4, '#ffe7fc98');
-  stroke(g, 2, white, -r + 2, 4, -5, 7, 3, 4, r - 2, 6);
+  g.lineWidth = 1.6;
+  g.strokeStyle = limb;
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-r, 4);
+  g.bezierCurveTo(-r * 1.06, -h, r * 1.06, -h, r, 4);
+  g.quadraticCurveTo(0, 9 - squeeze * 5, -r, 4);
+  g.fillStyle = dome;
+  g.fill();
+  spot(g, -r * 0.2, -h * 0.4, r * 0.5, 3.6, shine);
+  stroke(g, 2, white, -r + 1, 4, -r * 0.35, 7 - squeeze * 3, r * 0.35, 7 - squeeze * 3, r - 1, 4);
   g.restore();
 }
 // Use only ocean cells, or a clipped sea mask provided by the mainland painter.

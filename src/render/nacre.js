@@ -288,7 +288,7 @@ export function city(p, left, top, w, h, t, depth, progress) {
   for (let i = 0; i < 20; i++) {
     const u = x + (rand(i, 11) - 0.5) * 2640,
       v = y + (rand(i, 93) - 0.5) * 1930;
-    if (visible(u, v)) jelly(g, u + cos(i + t * 0.65) * 24, v + sin(i + t) * 30, t + i, 0.5 + rand(i, 10));
+    if (visible(u, v)) jelly(g, u, v, t, 0.5 + rand(i, 10), i);
   }
   for (let j = 0; j < 6; j++) {
     const a = j * 2.4 + t * 0.165,

@@ -120,7 +120,7 @@ function drawFrame() {
   const realm = pocketAt(player.x, player.y),
     place = placeOf(realm);
   if (!scoutFocus() && openPassage(player)) {
-    drawPassage(drawMember);
+    drawPassage({ drawMember, drawParty, drawCombat });
     drawVignette();
     compass();
     return;

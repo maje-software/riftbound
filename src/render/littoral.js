@@ -5,7 +5,7 @@ import { regionWeights, regions } from '../world/regions.js';
 import { shoal } from '../world/continent.js';
 import { coast } from '../world/tide.js';
 import { onIsle } from '../world/relief.js';
-import { seaSchools } from './seaLife.js';
+import { seaSchools, jelly } from './seaLife.js';
 import { ctx as g, cam, W, H, stillCanvas } from './canvas.js';
 import { still } from './battlePaint.js';
 import { tinted } from './gradients.js';
@@ -231,38 +231,11 @@ function iceberg(t, ice) {
   });
 }
 // A shoal of five jellyfish.
+const TEAL = ['#5dffde6a', '#5dffdea3', '#5dffdeb8', '#e7ffff'],
+  PINK = ['#ed98ff6a', '#ed98ffa3', '#ed98ffb8', '#e7ffff'];
 function medusa(t, seed) {
-  const col = seed > 0.53 ? '#5dffde' : '#ed98ff',
-    jellies = [];
-  for (let i = 0; i < 5; i++) {
-    const x = 248 * hash2(i, seed) - 124,
-      y = Math.sin(i * 31 + t) * 7 + (i - 2) * 20,
-      r = 11 + hash2(i, 93) * 18;
-    glow(x, y, r * 2.7, col);
-    jellies.push([x, y, r]);
-  }
-  g.beginPath();
-  for (const [x, y] of jellies)
-    for (let j = 0; j < 6; j++) {
-      g.moveTo(x + j * 4 - 10, y);
-      g.quadraticCurveTo(
-        x + j * 4 - 21 + 10 * Math.cos(t * 2 + j),
-        y + 26,
-        x + j * 5 + 9 * Math.sin(t + j),
-        y + 40 + 13 * Math.sin(j),
-      );
-    }
-  g.lineWidth = 1.5;
-  g.strokeStyle = col + 'a3';
-  g.stroke();
-  for (const [x, y, r] of jellies) {
-    spot(g, x, y, r, 7, '#2e2a55');
-    g.beginPath();
-    g.ellipse(x, y, r, r * 0.81, 0, Math.PI, 2 * Math.PI);
-    g.fillStyle = col;
-    g.fill();
-    spot(g, x - r * 0.3, y - r * 0.42, r * 0.33, r * 0.13, '#e7ffff');
-  }
+  for (let i = 0; i < 5; i++)
+    jelly(g, 248 * hash2(i, seed) - 124, (i - 2) * 20, t, 0.65 + hash2(i, 93) * 0.95, i + seed * 97, seed > 0.53 ? TEAL : PINK);
 }
 // Smoke that rises, spreads and thins: age from 0 to 1.
 function puff(x, y, w, h, colour, alpha) {

@@ -109,8 +109,8 @@ export function mayWake(w) {
     !collides(w.x, w.y, player.r)
   );
 }
-export function nearestStone() {
-  const at = doorOf(pocketAt(player.x, player.y)) || { x: player.x, y: groundY(player.y) };
+export function nearestStone(from = player) {
+  const at = doorOf(pocketAt(from.x, from.y)) || { x: from.x, y: groundY(from.y) };
   const distance = (w) => Math.hypot(w.x - at.x, w.y - groundY(at.y));
   return waypoints.filter(mayWake).sort((a, b) => distance(a) - distance(b))[0];
 }

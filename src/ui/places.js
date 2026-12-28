@@ -6,6 +6,8 @@ import { landName } from '../world/landforms.js';
 import { terraces } from '../world/terraces.js';
 import { depth } from '../world/umbrage.js';
 import { secrets } from '../world/coast.js';
+import { trench, hulk, waterName } from '../world/soundings.js';
+import { sovereign } from '../world/hadal.js';
 import { inReef, chartPoint, range } from '../world/navigation.js';
 import { cay, sea, ship, coast, decks, wreck } from '../world/tide.js';
 import { bells } from '../world/belfry.js';
@@ -245,33 +247,49 @@ export function placeHere() {
   if (player.voyage) {
     const v = player.voyage,
       q = chartPoint(player);
-    const label = v.depth > 0.45 ? 'NACRE · THE SUNKEN CITY' : inReef(q.x, q.y) < 1 ? 'GLASSWATER LAGOON' : 'SALTWIND PASSAGE';
-    const lights = progress().nacreLights || 0;
-    const goal = v.swim
-      ? [
-          'Heart of Nacre',
-          progress().nacrePearl
-            ? 'Surface with Space and follow the compass to your ship.'
-            : lights === 7
-              ? 'Return to the golden dome to claim the pearl.'
-              : 'Dive, follow the compass and awaken three conches with E.',
-        ]
-      : inReef(q.x, q.y) <= 1
-        ? ['Glasswater Lagoon', 'Press E to leave the ship at anchor. Dive to explore the drowned city.']
-        : range(player, cay) < 1800
-          ? ['Cutlass Cay', 'Press E at the southern jetty to land. Look for the captain’s chart.']
-          : ['The Sunfin', 'Steer with WASD or press Space to follow the buoys. Press E at the pier to land.'];
-    return {
-      goal,
-      zone: [
-        label,
-        v.swim
-          ? progress().nacrePearl
-            ? 'The city sings again'
-            : 'Conches lit · ' + [1, 2, 4].filter((n) => n & lights).length + '/3'
-          : 'Sunfin · ' + (v.helm ? 'Following buoys' : 'At the helm') + ' · ' + (v.westbound ? 'Bellhaven' : 'Saltwind'),
-      ],
-    };
+    const reef = inReef(q.x, q.y) <= 1,
+      lights = progress().nacreLights || 0;
+    const label = waterName(q, v.metres).toUpperCase();
+    let detail = v.swim
+      ? (v.metres > 1 ? 'Below the surface' : 'Swimming') + ' · Seabed ' + Math.round(v.floor) + ' m'
+      : 'Sunfin · ' + (v.helm ? 'Following buoys' : 'At the helm') + ' · ' + (v.westbound ? 'Bellhaven' : 'Saltwind');
+    let goal = v.swim
+      ? ['Open water', 'Hold X to dive or Z to rise. Release to stay at depth. At the surface press 2 to call your ship.']
+      : ['The Sunfin', 'Sail with WASD. Press E to anchor and swim, or 3 to style your ship. Space follows the buoys.'];
+    if (v.swim && v.metres > 28)
+      goal = [
+        'Hunt the depths',
+        'Hold J to fire at nearby predators. Press 1 to send out a shockwave. Surge through danger with Shift.',
+      ];
+    if (range(q, trench) < 2100) {
+      goal =
+        sovereign() && v.metres >= 155
+          ? ['The Drowned Star', 'Hold J to fire. Pulse with 1. Move out of red water or change depth by 13 m to dodge.']
+          : progress().drownedStar
+            ? ['Vhoruun’s Black Sun', 'Carrying the Black Sun lets you pulse every three seconds.']
+            : ['Into the abyss', 'Dive below 155 m near the centre of the Starless Trench to wake Vhoruun.'];
+    } else if (range(q, hulk) < 1350) {
+      goal = progress().aurelia
+        ? ['Aurelia salvaged', 'The captain’s strongbox is empty. Sail west to Cutlass Cay.']
+        : ['Lost at sea', 'Dive to the wreck at 65 m. Recover the captain’s strongbox with E. Watch for morays.'];
+    } else if (reef) {
+      goal = v.swim
+        ? [
+            'Heart of Nacre',
+            progress().nacrePearl
+              ? 'Surface with Space and follow the compass to your ship.'
+              : lights === 7
+                ? 'Return to the golden dome to claim the pearl.'
+                : 'Dive, follow the compass and awaken three conches with E.',
+          ]
+        : ['Glasswater Lagoon', 'Press E to leave the ship at anchor. Dive to explore the drowned city.'];
+      if (v.swim)
+        detail = progress().nacrePearl
+          ? 'The city sings again'
+          : 'Conches lit · ' + [1, 2, 4].filter((n) => n & lights).length + '/3';
+    } else if (!v.swim && range(player, cay) < 1800)
+      goal = ['Cutlass Cay', 'Press E at the southern jetty to land. Look for the captain’s chart.'];
+    return { goal, zone: [label, detail] };
   }
   if (range(player, cay) < 860)
     return {

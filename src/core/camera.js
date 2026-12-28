@@ -1,4 +1,6 @@
 // Where the camera stands for a player, and moving it there.
+import { abyss } from '../world/hadal.js';
+import { chartPoint, range } from '../world/soundings.js';
 import { court, audience, hallAt } from '../world/bloodCourt.js';
 import { titan, titanBody } from '../encounters/titan.js';
 import { palaces } from '../world/palaces.js';
@@ -8,7 +10,7 @@ import { liftOf, shaftDepth } from '../world/air.js';
 import { focus } from './scout.js';
 import { DUNGEON_BOUNDS, FAR_ROOMS, MAW_GATE, OVERWORLD_WIDTH, pocketAt, world } from './constants.js';
 import { clamp, terrainSmooth } from './math.js';
-import { player } from './state.js';
+import { player, state } from './state.js';
 import { H, W, cam } from '../render/canvas.js';
 import { layerTop } from '../world/layers.js';
 
@@ -81,7 +83,23 @@ function openView(p, realm) {
   };
 }
 export function cameraFor(p) {
-  if (p.voyage) return { x: p.x - W / 2 + p.voyage.vx * 0.098, y: p.y - H / 2 + p.voyage.vy * 0.098 - (p.voyage.swim ? 0 : 62) };
+  if (p.voyage) {
+    const v = p.voyage,
+      view = { x: p.x - W / 2 + v.vx * 0.098, y: p.y - H / 2 + v.vy * 0.098 - (v.swim ? 0 : 62) };
+    const star = v.metres > 155 && abyss.pack.find((e) => e.kind === 'king');
+    if (star) {
+      const q = chartPoint(p);
+      // Look into the fight as the monster rises, leaving space above its crown for the health bar.
+      const f =
+        terrainSmooth(155, 177, v.metres) *
+        terrainSmooth(0, 1.2, state.time - star.born) *
+        (1 - terrainSmooth(830, 1110, range(q, star))) *
+        (star.dead ? 1 - terrainSmooth(0, 1.37, state.time - star.dead) : 1);
+      view.x += f * clamp((star.x - q.x) * 0.44, -W * 0.27, W * 0.27);
+      view.y += f * clamp((star.y - q.y) * 0.52 - 78, -H * 0.265, H * 0.2);
+    }
+    return view;
+  }
   // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
   const realm = p === player && pocketAt(p.x, p.y),
     hall = realm === 'hemon' ? hallAt(p) : palaces[courtSide(pocketAt(p.x, p.y))],

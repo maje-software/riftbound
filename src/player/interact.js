@@ -1,5 +1,6 @@
 // The E key: what is nearby, its hint text, and what happens.
-import { useOcean } from '../encounters/tide.js';
+import { acrossBank } from '../world/soundings.js';
+import { swimFromBank, useOcean } from '../encounters/tide.js';
 import { oceanHint } from '../world/navigation.js';
 import { lootHint, takeNearby } from '../items/field.js';
 import { civicHere, civicHint, civicInteract } from './civic.js';
@@ -140,7 +141,7 @@ export function interactHint() {
     const it = u.find();
     if (it) return u.hint(it);
   }
-  return '';
+  return acrossBank(player) ? 'E · ENTER WATER' : '';
 }
 export function interact(receipt) {
   if (!present() || player.shaftUntil) return;
@@ -149,4 +150,5 @@ export function interact(receipt) {
     const it = u.use && u.find();
     if (it) return u.use(it, receipt);
   }
+  swimFromBank(acrossBank(player));
 }

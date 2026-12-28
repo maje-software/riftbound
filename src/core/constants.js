@@ -23,6 +23,7 @@ export const world = { w: OVERWORLD_WIDTH, h: SOUTHLANDS + SOUTH_BAND };
 // Instances: places of their own beside the map, shared by everybody in the room. They never overlap the overworld. The near
 // column holds the halls, the far one the islands of Vesperra ('tide'), the rift under them and the late halls. This is the
 // one table of where each lies: the walls (world/collision.js) and the floors (world/landforms.js) go by it.
+export const OPEN_SEA = OVERWORLD_WIDTH + 40000;
 export const FAR_ROOMS = OVERWORLD_WIDTH + 4850;
 const room = (left, right, top, bottom) => ({ left: OVERWORLD_WIDTH + left, right: OVERWORLD_WIDTH + right, top, bottom });
 export const POCKETS = {
@@ -50,6 +51,7 @@ const { mine, verdant, maw, belfry, warren, aerie, highcourt, mooncourt, isle, w
 // table: it runs thousands of times per tick.
 export function pocketAt(x, y) {
   if (x <= OVERWORLD_WIDTH) return '';
+  if (x >= OPEN_SEA) return 'tide';
   if (x > FAR_ROOMS) {
     if (inside(hemon, x, y)) return 'hemon';
     if (inside(archive, x, y)) return 'archive';

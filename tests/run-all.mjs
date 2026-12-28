@@ -128,6 +128,7 @@ const suites = [
   ['Sky relay and buried bells','tests/resonance.mjs'],
   ['Character creation and restyling','tests/atelier.mjs'],
   ['Glasswater guest navigation online','tests/glasswater-online.mjs',relayArgs],
+  ['Starless Trench, river swimming and shipwright','tests/starless.mjs'],
   ['Glasswater swimming and pirate treasure','tests/glasswater.mjs'],
   ['Vesperra voyages and shipwreck','tests/vesperra.mjs'],
   ['Regalia and awakened legendaries','tests/regalia.mjs'],

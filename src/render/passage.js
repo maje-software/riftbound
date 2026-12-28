@@ -5,13 +5,15 @@ import { clamp, hash2 as random, terrainSmooth as smooth } from '../core/math.js
 import { sunlight } from '../world/day.js';
 import { seabed } from './coastPaint.js';
 import { cay, shift, north } from '../world/tide.js';
-import { channelEdges, inReef, lagoon, shrine, altars, range, bearing, chartPoint, pirate } from '../world/navigation.js';
+import { inReef, lagoon, shrine, altars, range, bearing, chartPoint, pirate } from '../world/navigation.js';
 import { openView } from './effects.js';
 import { light } from './gradients.js';
 import { seaSchools, manta, leviathan, jelly, shoal } from './seaLife.js';
 import { island } from './cutlass.js';
 import { plane, stroke, spot, gem, box } from './travertine.js';
-import { city, submerge, garden, ring, caustics } from './nacre.js';
+import { hulk, trench } from '../world/soundings.js';
+import { city, garden, ring, caustics } from './nacre.js';
+import { colour } from './liveries.js';
 import { packet, packetEnd } from './packet.js';
 import { paintHero } from './hero.js';
 import { drawHarbour } from './harbours.js';
@@ -21,19 +23,20 @@ const { sin, cos, PI } = Math,
   gold = '#ffde86',
   ice = '#cdfff6',
   ink = '#071932';
-function ship(t, h, speed, boost) {
+export function ship(t, h, speed, boost, style = 0) {
+  const wake = colour(style, 3)[1];
   const f = smooth(0, 690, speed);
   g.save();
   g.rotate(h);
   for (const k of [-1, 1]) {
     g.save();
     g.scale(1, k);
-    plane(g, '#caffff40', 86, 0, -127 - f * 335, 38 + f * 117, -108, 8);
+    plane(g, wake + '4d', 86, 0, -127 - f * 335, 38 + f * 117, -108, 8);
     for (let i = 0; i < 28; i++) {
       const u = (t * (0.64 + f * 0.85) + 0.13 * i) % 1;
       const x = 86 - u * (237 + 310 * f),
         y = 14 + sin(i * 43) * 17 + u * (27 + 104 * f);
-      stroke(g, 2 + 4 * random(i, k), i % 3 ? '#ccfff896' : '#83e5e886', x, y, x + 14 + 23 * u, y - 6);
+      stroke(g, 2 + 4 * random(i, k), i % 3 ? wake + 'cb' : '#e5fff790', x, y, x + 14 + 23 * u, y - 6);
     }
     g.restore();
   }
@@ -54,7 +57,7 @@ function ship(t, h, speed, boost) {
   if (Math.abs(side) < 0.5) {
     g.rotate(-side * tilt * 0.4);
     g.scale(0.84, 0.84);
-    packetEnd(t, tilt > 0, side);
+    packetEnd(t, tilt > 0, side, style);
   } else {
     const dir = side > 0.02;
     g.rotate((dir ? 1 : -1) * tilt * 0.32);
@@ -62,9 +65,9 @@ function ship(t, h, speed, boost) {
     g.save();
     g.scale(1, -0.37);
     g.globalAlpha *= 0.19;
-    packet(dir, true, t);
+    packet(dir, true, t, style);
     g.restore();
-    packet(dir, true, t);
+    packet(dir, true, t, style);
   }
   g.restore();
   if (f > 0.05) {
@@ -86,16 +89,21 @@ function swimmer(a, v, t) {
   g.save();
   g.translate(0, sin(phase) * 2 - 6);
   light(g, 0, 0, 108, '#a7fff45e');
-  spot(g, 7, 25 + f * 13, 37, 12, '#051d3b54');
-  if (f < 0.92) {
+  if (v.boost > 0) {
     g.save();
-    g.globalAlpha *= 1 - f;
-    for (let j = 0; j < 3; j++) {
-      const k = (t * 0.7 + j * 0.33) % 1;
-      g.globalAlpha = (1 - f) * (1 - k);
-      ring(-v.vx * k * 0.13, -v.vy * k * 0.13, 23 + k * 44, 10 + k * 17, '#d8ffffae', 1.7);
+    g.rotate(v.heading);
+    g.globalAlpha *= smooth(0, 0.16, v.boost);
+    for (let i = 0; i < 15; i++) {
+      const k = (t * 3.4 + i * 0.373) % 1,
+        y = sin(i * 153.6) * (22 + 25 * k);
+      stroke(g, 1.8, i % 2 ? '#b4fffe81' : '#6ed7ffd2', -k * 225, y, -k * 225 - 53, y * 1.08);
     }
     g.restore();
+  }
+  spot(g, 7, 25 + f * 13, 37, 12, '#051d3b54');
+  if (v.metres < 0.5 && speed > 0.12) {
+    for (const k of [-1, 1])
+      stroke(g, 2, '#cdffeea4', k * 16, 5, k * 25 - v.vx * 0.09, 14 - v.vy * 0.09, k * 23 - v.vx * 0.17, 15 - v.vy * 0.17);
   }
   g.save();
   if (f < 0.58) {
@@ -103,27 +111,27 @@ function swimmer(a, v, t) {
     g.rect(-110, -138, 220, 148 + 55 * f);
     g.clip();
   }
-  g.rotate(dir * (0.15 + speed * 0.67 + f * 0.29 + sin(phase) * 0.07 + sin(v.heading) * 0.49));
+  g.rotate(dir * (0.14 + speed * 0.59 + f * 0.64 + sin(phase) * 0.095 + sin(v.heading) * 0.46 + clamp(v.vz / 27, -1, 1) * 1.43));
   g.translate(0, 11);
   paintHero(g, a, t, v.heading);
   g.restore();
   if (f < 0.56) stroke(g, 2.7, '#f8ffff98', -20, 10, -2, 12, 23, 9);
-  for (let i = 0; i < 14; i++) {
-    const u = (i * 0.37 + t * (0.55 + i * 0.014)) % 1;
-    const x = 6 + sin(i * 9 + t * 3) * 18 - u * v.vx * 0.23,
-      y = 7 - u * (70 * f + 0.22 * v.vy);
-    if (f < 0.15 && !speed) continue;
-    ring(x, y, 2.8 - u * 2, 3.2 - u * 2, '#c5fffca7', 1.2);
-  }
   g.restore();
 }
 export function voyager(a) {
   const v = a.voyage,
     t = state.time;
   g.save();
+  if (a === player && v.swim && v.anchor && !openPassage(a) && v.metres < 5) {
+    const q = chartPoint(a);
+    g.save();
+    g.translate(a.x + v.anchor.x - q.x, a.y + v.anchor.y - q.y);
+    ship(t, v.anchor.heading, 0, 0, v.style);
+    g.restore();
+  }
   g.translate(a.x, a.y);
   if (v.swim) swimmer(a, v, t);
-  else ship(t, v.heading, Math.hypot(v.vx, v.vy), v.boost);
+  else ship(t, v.heading, Math.hypot(v.vx, v.vy), v.boost, v.style);
   g.restore();
 }
 function buoy(x, y, t, lit) {
@@ -148,21 +156,46 @@ export function coastBuoys() {
   }
   g.restore();
 }
-function lines(left, top, t) {
-  const marker = (x, y) => {
-    if (y < top - 40 || y > top + H + 70 || x < left - 20 || x > left + W + 20) return;
-    ring(x, y, 19, 6, '#d3f5f7bd', 1.3);
-    const h = sin(t * 3 + x + y) * 3;
-    spot(g, x, y - 7 + h, 8, 10, ink);
-    spot(g, x, y - 7 + h, 7, 9, '#e44935');
-    stroke(g, 3, ice, x - 6, y - 9 + h, x + 6, y - 9 + h);
-  };
-  for (let i = Math.floor(left / 215); i <= (left + W) / 215; i++) {
-    const x = i * 215;
-    if (x > 940 || x < -29260) continue;
-    for (const y of channelEdges(x)) marker(x, y);
+// The drowned mast and the spiral are visible to sailors following the route between the ports.
+function landmarks(p, t) {
+  if (range(p, hulk) < W + H) {
+    g.save();
+    g.translate(hulk.x, hulk.y);
+    light(g, 0, 0, 365, '#06214fc2', 0.64);
+    for (let i = 0; i < 4; i++) ring(0, 0, 47 + i * 32 + 6 * sin(t + i), 15 + i * 12, '#86e1df84', 2);
+    g.rotate(0.21);
+    stroke(g, 12, ink, 0, 0, 0, -103);
+    stroke(g, 7, '#a57445', 0, 0, 0, -103);
+    plane(g, '#fcd676', 3, -100, 71, -98 + 4 * sin(t * 3), 47, -86, 61, -66, 30, -79, 21, -64, 3, -70);
+    gem(g, 24, -87, 7, 8, ink);
+    g.restore();
   }
-  for (let y = 8060; y <= 12260; y += 215) marker(-29260, y);
+  if (range(p, trench) < W + H + 600) {
+    g.save();
+    g.translate(trench.x, trench.y);
+    g.scale(1, 0.72);
+    light(g, 0, 0, 1050, '#080423e6', 1, 0.3);
+    light(g, 0, 0, 620, '#6245c783', 1, 0.2);
+    for (let i = 0; i < 58; i++) {
+      const a = 2.4 * i + t * 0.26,
+        r = 109 + random(i, 7) * 818;
+      g.beginPath();
+      for (let k = 0; k < 13; k++) {
+        const q = a + k * 0.032,
+          u = r - k * 3.8;
+        g.lineTo(cos(q) * u, sin(q) * u);
+      }
+      g.strokeStyle = i % 2 ? '#a295ff54' : '#82fff24f';
+      g.lineWidth = 2 + 3 * random(4, i);
+      g.stroke();
+    }
+    for (const k of [-1, 1]) {
+      light(g, 65 * k, 0, 100, '#a4ffff85');
+      spot(g, 65 * k, 0, 23, 12, '#b6ffee');
+      gem(g, 65 * k, 0, 5, 14, ink);
+    }
+    g.restore();
+  }
 }
 function water(left, top, t, p, depth) {
   const night = 1 - sunlight();
@@ -197,6 +230,7 @@ function water(left, top, t, p, depth) {
         if (reef > 1.1 && b > 0.93) garden(x, y, (i * j) & 7, t, 0.55 + b * 0.33);
       }
     }
+  landmarks(p, t);
   if (depth > 0) {
     g.save();
     g.globalAlpha *= depth;
@@ -205,7 +239,7 @@ function water(left, top, t, p, depth) {
     for (const o of altars) light(g, o.x, o.y, 324, '#39f4da62');
     g.restore();
   }
-  if (Math.abs(p.x - lagoon.x) < W / 2 + 2060) {
+  if (Math.abs(p.x - lagoon.x) < W / 2 + 2060 && Math.abs(p.y - lagoon.y) < H / 2 + 1730) {
     city(p, left, top, W, H, t, depth, localSlot.progress);
     ring(lagoon.x, lagoon.y, lagoon.rx, lagoon.ry, '#baffee78', 3);
     for (let i = 0; i < 28; i++) {
@@ -248,7 +282,7 @@ function water(left, top, t, p, depth) {
     seabed();
     g.restore();
   }
-  lines(left, top, t);
+
   if (p.x > -28860 && p.y < 12040) {
     for (let i = Math.floor(left / 700); i < (left + W) / 700 + 1; i++) {
       if (i > 1 || inReef(i * 700, 10480) < 1.25) continue;
@@ -282,7 +316,8 @@ export const atCay = (a) => range(a, cay) < 965;
 export function openPassage(a) {
   if (!a.voyage) return atCay(a);
   const p = chartPoint(a);
-  return p.y < 12240 || p.x > -26400;
+  if (p.x >= 0) return p.x < 1520 && Math.abs(p.y - 10304) < 140;
+  return p.y < 12240 || p.y > 26950 || p.x > -9600 || p.x < -29280;
 }
 // Keep the existing campaign positions in the simulation. Only the ocean painter uses atlas units.
 // The painters of heroes and combat come from the caller: actors.js already imports this module.
@@ -301,7 +336,7 @@ export function drawPassage({ drawMember, drawParty, drawCombat }) {
   g.lineJoin = g.lineCap = 'round';
   water(left, top, t, p, depth);
   const point = chartPoint(cay),
-    nearCay = Math.abs(point.x - p.x) < W / 2 + 1220;
+    nearCay = Math.abs(point.x - p.x) < W / 2 + 1220 && Math.abs(point.y - p.y) < H / 2 + 1100;
   if (nearCay) {
     g.save();
     g.translate(point.x, point.y);
@@ -309,7 +344,7 @@ export function drawPassage({ drawMember, drawParty, drawCombat }) {
     if (v) plaque('CUTLASS CAY', 0, 309, gold);
     g.restore();
   }
-  if (left + W > 800) {
+  if (left + W > 800 && Math.abs(p.y - 10304) < 1200) {
     const oldX = cam.x,
       oldY = cam.y;
     try {
@@ -321,11 +356,11 @@ export function drawPassage({ drawMember, drawParty, drawCombat }) {
       cam.y = oldY;
     }
   }
-  if (v?.swim && range(v.anchor, p) < W + 300) {
+  if (v?.swim && v.anchor && range(v.anchor, p) < W + 300) {
     g.save();
     g.translate(v.anchor.x, v.anchor.y);
     g.globalAlpha *= 1 - depth * 0.88;
-    ship(t, v.anchor.heading, 0, 0);
+    ship(t, v.anchor.heading, 0, 0, v.style);
     g.restore();
   }
   g.restore();
@@ -336,11 +371,11 @@ export function drawPassage({ drawMember, drawParty, drawCombat }) {
   if (v) drawCrew(drawMember, p, sx, sy);
   else drawParty();
   g.translate(sx, sy);
-  submerge(left, top, W, H, t, depth);
+
   if (!v?.swim) gulls(left, top, t);
   g.restore();
 }
-function drawCrew(drawMember, p, sx, sy) {
+export function drawCrew(drawMember, p, sx, sy, underwater = false) {
   // Keep party members together even when two boats straddle the meridian.
   for (const s of slots) {
     if (s === localSlot) continue;
@@ -348,7 +383,10 @@ function drawCrew(drawMember, p, sx, sy) {
       q = chartPoint(a);
     if (range(q, p) > W + H) continue;
     g.save();
-    g.translate(sx + q.x - a.x, sy + q.y - a.y);
+    const diff = Math.abs((a.voyage?.metres || 0) - (player.voyage?.metres || 0));
+    if (underwater) g.globalAlpha *= a.voyage?.swim ? 1 - smooth(10, 49, diff) : 0;
+    else g.globalAlpha *= 1 - smooth(0, 10, diff);
+    g.translate(sx + q.x - a.x, sy + q.y - a.y + (underwater ? ((a.voyage?.metres || 0) - player.voyage.metres) * 3 : 0));
     drawMember(s);
     g.restore();
   }
@@ -361,13 +399,26 @@ export function compass() {
   let goal = bearing(player),
     name = goal.name || (v.westbound ? 'Bellhaven' : 'Saltwind');
   if (v.swim) {
-    if (v.deep) {
+    if (v.metres >= 155 && range(p, trench) < 1160) return;
+    if (v.metres > 1 && inReef(p.x, p.y) < 1.2) {
       const q = altars.filter((o) => !(localSlot.progress.nacreLights & o.id)).sort((a, b) => range(a, p) - range(b, p))[0];
       goal = q || shrine;
       name = q ? 'Conch' : 'Temple';
-    } else name = 'Sunfin';
+    } else if (v.metres > 1 && range(p, hulk) < 1150 && !localSlot.progress.aurelia) {
+      goal = hulk;
+      name = 'Aurelia';
+    } else if (v.metres > 1 && range(p, trench) < 2300) {
+      goal = trench;
+      name = 'Starless Trench';
+    } else name = v.anchor ? 'Sunfin' : 'Shore';
   } else if (!v.helm) {
-    if (range(p, chartPoint(pirate)) < 1400) {
+    if (range(p, trench) < 2200) {
+      goal = trench;
+      name = 'Starless Trench';
+    } else if (range(p, hulk) < 1550) {
+      goal = hulk;
+      name = 'Aurelia';
+    } else if (range(p, chartPoint(pirate)) < 1400) {
       goal = chartPoint(pirate);
       name = 'Cutlass Cay';
     } else if (inReef(p.x, p.y) < 1.45) {
@@ -378,12 +429,12 @@ export function compass() {
   const d = range(p, goal),
     angle = Math.atan2(goal.y - p.y, goal.x - p.x);
   const x = W * 0.5,
-    y = H * 0.277;
+    y = H * 0.144;
   g.save();
   g.translate(x, y);
   g.lineJoin = 'round';
   const line =
-    (v.swim ? (v.deep ? '↓ ' + Math.round(v.depth * 26) + ' m' : 'Surface') : v.helm ? 'Pilot' : 'Helm') +
+    (v.swim ? (v.metres > 0.5 ? '↓ ' + Math.round(v.metres) + ' m' : 'Surface') : v.helm ? 'Pilot' : 'Helm') +
     '   ·   ' +
     name +
     '   ' +

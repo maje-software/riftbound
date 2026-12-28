@@ -260,7 +260,7 @@ export function updateZoom(dt) {
     area = pocketAt(player.x, player.y),
     stance = player.voyage
       ? player.voyage.swim
-        ? 0.97
+        ? 0.97 - 0.28 * Math.min(1, (player.voyage.metres || 0) / 158)
         : 0.72
       : area === 'hemon' && audience()
         ? Math.min(0.83, Math.max(0.52, (H * zoom) / 1410) / framed)

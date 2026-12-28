@@ -1,0 +1,209 @@
+/* At sea, the helm or diving equipment replaces unavailable land abilities. */
+#hud.atSea #skillbar,
+#hud.atSea .tips,
+#hud.atSea.seaBoss #frontHud {
+  display: none !important;
+}
+#hud.atSea #hint {
+  bottom: 94px;
+  translate: none;
+  max-width: 57vw;
+}
+#deckTools:not([hidden]) {
+  pointer-events: auto;
+  position: absolute;
+  display: flex;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid #dea85b;
+  box-shadow:
+    0 5px 24px #00112294,
+    inset 0 0 0 3px #193846;
+  background: #071620ed;
+  border-radius: 9px;
+}
+#deckTools button {
+  min-width: clamp(50px, 5.6vw, 84px);
+  padding: 6px 9px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font: 700 13px var(--label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: linear-gradient(#1b4353, #0e2538);
+  color: #f8e4b6;
+  border: 1px solid #467282;
+  border-radius: 5px;
+}
+#deckTools button:hover {
+  border-color: #ffe5a3;
+  color: #fff;
+}
+#deckTools .charging {
+  color: #72cacc;
+}
+#deckTools kbd {
+  font: 700 14px var(--label);
+  padding: 0 6px;
+  color: #d2fffa;
+  background: #061921;
+  border: 1px solid #408d96;
+  border-radius: 3px;
+}
+#shipwright {
+  background: linear-gradient(115deg, #102e40, #091523 76%);
+  max-width: min(850px, 94vw);
+  width: 850px;
+  color: #ffe6ab;
+  border: 1px solid #f4c680;
+  box-shadow:
+    inset 0 0 0 4px #091521,
+    inset 0 0 0 5px #7c623b,
+    0 12px 60px #000b;
+  border-radius: 14px;
+  padding: 24px 28px;
+  max-height: 92vh;
+  overflow: auto;
+}
+#shipwright::backdrop {
+  background: #020a17bc;
+}
+#shipwright header,
+#shipwright footer,
+#shipwright label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#shipwright small,
+#shipwright label,
+#shipwright button {
+  font: 700 15px var(--label);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+#shipwright h2 {
+  font: 700 32px Georgia;
+  margin: 3px 0 0;
+}
+#shipwright small {
+  color: #7be4da;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+}
+#shipwright section {
+  margin: 18px 0;
+  display: grid;
+  grid-template-columns: 1.24fr 1fr;
+  gap: 24px;
+}
+#shipwright .shipPreview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid #627873;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, #95ffff0a 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, #95ffff0a 0 1px, transparent 1px 32px),
+    radial-gradient(ellipse at 56% 55%, #28828a, #103c54 45%, #051428 90%);
+}
+#shipwright .shipPreview:before,
+#shipwright .shipPreview:after {
+  position: absolute;
+  content: '';
+  border: 1px solid #ffe8a435;
+  border-radius: 50%;
+  width: 68%;
+  aspect-ratio: 1;
+}
+#shipwright .shipPreview:after {
+  width: 72%;
+  border-style: dashed;
+}
+#shipwright canvas {
+  display: block;
+  width: 100%;
+  position: relative;
+  z-index: 2;
+}
+#shipwright .shipPreview small,
+#shipwright .shipPreview span {
+  position: absolute;
+  bottom: 12px;
+}
+#shipwright .shipPreview span {
+  top: 10px;
+  text-align: center;
+}
+#shipwright .outfit {
+  display: grid;
+  align-content: space-evenly;
+  gap: 14px;
+}
+#shipwright .outfit > div > div {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+#shipwright label {
+  margin-bottom: 10px;
+  color: #a5bdc9;
+}
+#shipwright strong {
+  color: #f4d193;
+  letter-spacing: 0.06em;
+}
+#shipwright button {
+  background: #122938;
+  border: 1px solid #477477;
+  color: #bbf9f4;
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 10px 15px;
+}
+#shipwright [data-save] {
+  min-width: 175px;
+  background: linear-gradient(#ffe4a0, #daa554);
+  color: #192436;
+  border-color: #ffe1a0;
+}
+#shipwright [data-tone] {
+  aspect-ratio: 1;
+  padding: 0;
+  background: linear-gradient(145deg, #fffd, transparent 28%, #0003 75%, #0007), var(--dye);
+  border-color: #fff4;
+  box-shadow: inset 0 0 0 2px #06121b6b;
+}
+#shipwright [data-part='2'] {
+  color: var(--dye);
+  background: #041728;
+  letter-spacing: 0;
+  font: 700 22px Georgia;
+}
+#shipwright [aria-pressed='true'],
+#shipwright button:hover {
+  outline: 2px solid #ffe2a5;
+  outline-offset: 1px;
+}
+@media (max-width: 860px) {
+  #shipwright section {
+    grid-template-columns: 1fr;
+  }
+  #shipwright .shipPreview canvas {
+    width: 310px;
+  }
+  #deckTools button {
+    min-width: 0;
+    font-size: 11px;
+    padding: 5px 4px;
+  }
+  #hud.atSea #hint {
+    max-width: 80vw;
+  }
+}

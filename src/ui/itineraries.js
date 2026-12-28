@@ -16,6 +16,7 @@ import { camps, ropes } from '../world/underlands.js';
 import { halls, mouths } from '../world/caves.js';
 import { launchPad, islands } from '../world/sky.js';
 import { villages } from '../world/coast.js';
+import { trench, hulk } from '../world/soundings.js';
 import { pirate, lagoon, address } from '../world/navigation.js';
 import { port, dock, anchorage, landing, wreck, shrines } from '../world/tide.js';
 import { arch } from '../world/umbrage.js';
@@ -79,6 +80,8 @@ function trails(chart) {
       : [
           ['Sunfin to Saltwind', dock, 'Steer east after rounding the headland.'],
           [pirate.name, pirate.land, 'Moor at the southern jetty and search for the captain’s chart.'],
+          [hulk.name, address(hulk), 'Dive to 65 m and recover the captain’s strongbox.'],
+          [trench.name, address(trench), 'Vhoruun wakes below 155 m. Follow the western buoys past Glasswater.'],
           [lagoon.name, address(lagoon), 'Press E inside the gold buoys to swim. Dive to light the three conches.'],
           ['The Stranded Mercy', anchorage, 'Board the Bellhaven skiff with E.'],
           ...villages.map((h) => [h.name, h, 'Visit the settlement and look for work.']),

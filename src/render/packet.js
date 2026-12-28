@@ -1,6 +1,7 @@
 // The Sunfin. A gilded three-masted packet with a working dock, rigging and a hull in the building stocks.
 import { ctx as g } from './canvas.js';
-import { player, state } from '../core/state.js';
+import { colour, swatch } from './liveries.js';
+import { localSlot, player, state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { PIER } from '../world/harbours.js';
 import { art, still } from './battlePaint.js';
@@ -54,24 +55,66 @@ function wind(x, y, colour, k, t = state.time) {
   );
 }
 // It breathes with the wind; its picture stays the same.
-function sail(x, y, w, h, colour, mark, t) {
+function sail(x, y, w, h, clothColour, mark, t, style) {
   g.save();
   g.translate(x, y);
   g.scale(1, 1 + 0.021 * Math.sin(t * 2.1 + x));
-  still('sail ' + x + ' ' + y, w * 1.2 + 8, h + 18, 10, () => {
+  still('sail ' + x + ' ' + y + ' ' + ((style >> 3) & 63), w * 1.2 + 8, h + 18, 10, () => {
     g.scale(w / 100, h / 84);
-    sailcloth(colour, mark);
+    sailcloth(clothColour, mark, style);
   });
   g.restore();
 }
-function sailcloth(colour, mark) {
+function sailcloth(base, mark, style) {
+  const [, main, top, shade] = colour(style, 1);
+  const paint = mark ? main : swatch(style, 1) ? top : base;
+  const crest = swatch(style, 2);
   const cloth = 'M-49 0Q-58 39 -44 84Q2 67 55 83Q28 40 49 0Z';
-  path(colour, cloth, ink, 4);
-  path(mark ? '#a72136' : '#d19958', 'M-49 0Q-58 39 -44 84Q2 67 55 83Q40 67 43 50Q-2 75 -34 62Q-46 57 -49 0', null);
+  path(paint, cloth, ink, 4);
+  path(
+    mark ? shade : swatch(style, 1) ? main : '#d19958',
+    'M-49 0Q-58 39 -44 84Q2 67 55 83Q40 67 43 50Q-2 75 -34 62Q-46 57 -49 0',
+    null,
+  );
   path(mark ? '#ff7855' : '#fff6c7', 'M-49 1Q-54 15 -51 34Q-19 5 41 14L47 3Z', null);
   path(null, 'M-44 0Q-53 40 -41 79Q1 63 49 79Q24 40 43 0', mark ? gold : '#b46745', 2);
   for (let i = -3; i <= 3; i++) path(null, 'M' + i * 11 + ' 1q-12 37 0 71', '#52213537', 1.5);
-  if (mark) {
+  if (mark && crest) {
+    const tint = colour(style, 2)[1];
+    g.save();
+    g.translate(-4, 37);
+    o(0, 0, 30, 30, ink);
+    o(0, 0, 28, 28, tint);
+    o(0, 0, 26, 26, shade);
+    if (crest === 1) {
+      for (const d of [-1, 1]) l(pale, 4, [-20, 16 * d], [20, -14 * d]);
+      o(0, -4, 17, 14, pale);
+      box(pale, -9, 5, 18, 10);
+      for (const d of [-1, 1]) o(7 * d, -3, 5, 5, ink);
+      l(ink, 2, [0, 10], [0, 16]);
+    } else if (crest === 2) {
+      o(-3, 0, 20, 20, tint);
+      o(4, -4, 17, 18, shade);
+      p(pale, [8, -12], [11, -5], [18, -2], [11, 0], [8, 8], [5, 0], [-2, -2], [5, -5]);
+    } else if (crest === 3) {
+      o(0, -7, 12, 14, tint);
+      for (const d of [-1, 1]) {
+        o(5 * d, -5, 3, 4, ink);
+        l(tint, 4, [8 * d, 1], [18 * d, 10], [20 * d, 1]);
+        l(tint, 4, [5 * d, 3], [10 * d, 17], [14 * d, 14]);
+      }
+      l(tint, 4, [0, 1], [0, 21]);
+    } else if (crest === 4) {
+      p(tint, [-20, -10], [-8, -1], [0, -18], [8, -1], [20, -10], [14, 10], [-14, 10]);
+      l(pale, 3, [-12, 15], [12, 15]);
+    } else if (crest === 5) p(tint, [0, -20], [14, -19], [3, -3], [16, -3], [-10, 22], [-3, 4], [-16, 5]);
+    else if (crest === 6) {
+      l(tint, 4, [-15, -13], [-13, 0], [0, 7], [13, 0], [15, -13]);
+      l(tint, 5, [0, -17], [0, 21]);
+      for (let j = -1; j <= 1; j++) p(tint, [j * 15 - 6, -9], [j * 15, -20], [j * 15 + 6, -9]);
+    } else path(tint, 'M18 -7Q-3 -26 -15 -11Q-21 1 4 6Q19 15 -15 13Q-4 25 13 15Q25 1 -1 -4Q-15 -12 9 -8L6 -2Z', null);
+    g.restore();
+  } else if (mark) {
     o(-4, 36, 17, 17, dark);
     o(-4, 36, 15, 15, gold);
     o(-1, 32, 10, 10, '#ce2939');
@@ -115,7 +158,8 @@ function rigging() {
   for (const m of masts) mast(m);
 }
 // Raised forecastle, lower gun deck and the captain's gallery, with the windows, the rail and the lanterns.
-function hull() {
+function hull(style) {
+  const [, oak, dark] = colour(style, 0);
   path(
     ink,
     'M-236 -83 L-157 -80 L-141 -64 L83 -66 L120 -87 L159 -90 L177 -123 L225 -130 L232 -35 L216 -20 L205 2 Q21 33 -163 8 Q-211 -11 -236 -83Z',
@@ -174,7 +218,7 @@ function hull() {
 }
 // Only the wake, the pennants and the sails move by themselves; the rest is two pictures. sailing: under way, without the
 // water around her and the gangplank.
-export function packet(coastal, sailing = false, t = state.time) {
+export function packet(coastal, sailing = false, t = state.time, style = localSlot?.progress?.sunfin || 0) {
   g.save();
   if (!sailing) {
     g.translate(-235, -77);
@@ -200,19 +244,19 @@ export function packet(coastal, sailing = false, t = state.time) {
   still('packet rigging', 600, 300, 335, rigging);
   for (const [x, y, s] of masts) {
     const top = topOf(y, s);
-    wind(x + 3, top, '#fa3b35', x, t);
+    wind(x + 3, top, colour(style, 1)[1], x, t);
     o(x, top, 5, 5, ink);
     o(x - 1, top - 1, 3.6, 3.6, gold);
   }
   for (let n = 0; n < 2; n++) {
-    sail(-114, -202 + n * 50, 65 + n * 25, 47 + n * 10, '#ffd590', false, t);
-    sail(125, -212 + n * 47, 70 + n * 16, 44 + n * 9, n ? '#e74c3d' : '#fcd787', !!n, t);
+    sail(-114, -202 + n * 50, 65 + n * 25, 47 + n * 10, '#ffd590', false, t, style);
+    sail(125, -212 + n * 47, 70 + n * 16, 44 + n * 9, n ? '#e74c3d' : '#fcd787', !!n, t, style);
   }
-  sail(-5, -275, 81, 51, '#ffd68c', false, t);
-  sail(-5, -222, 108, 57, '#fff0b7', false, t);
-  sail(-5, -161, 134, 87, '#e94737', true, t);
+  sail(-5, -275, 81, 51, '#ffd68c', false, t, style);
+  sail(-5, -222, 108, 57, '#fff0b7', false, t, style);
+  sail(-5, -161, 134, 87, '#e94737', true, t, style);
   wind(181, -156, '#257d92', 1, t);
-  still('packet hull', 560, 210, 170, hull);
+  still('packet hull' + (style & 7), 560, 210, 170, () => hull(style));
   g.restore();
   if (sailing) return;
   // Gangplank leading up to the near rail.
@@ -229,7 +273,8 @@ function timber(x, y, w, h, c = oak) {
   box('#f3b262', x, y, w, 2);
 }
 // A course up or down the screen exposes the transom or cutwater and the full breadth of the sails.
-export function packetEnd(t, approach, yaw) {
+export function packetEnd(t, approach, yaw, style = 0) {
+  const [, oak, dark] = colour(style, 0);
   g.save();
   g.translate(0, 12);
   g.lineCap = 'round';
@@ -255,7 +300,7 @@ export function packetEnd(t, approach, yaw) {
   o(0, -32, 56, 29, teak);
   l(ink, 11, [0, -208], [0, -7]);
   l(brass, 5, [0, -208], [0, -7]);
-  wind(0, -210, '#ec4235', 3, t);
+  wind(0, -210, colour(style, 1)[1], 3, t);
   g.save();
   g.translate(yaw * 16, 0);
   for (const [y, w, h] of [
@@ -265,7 +310,7 @@ export function packetEnd(t, approach, yaw) {
   ]) {
     l(ink, 7, [-w * 0.58, y], [w * 0.58, y]);
     l(brass, 3, [-w * 0.58, y], [w * 0.58, y]);
-    sail(0, y, w, h, h > 50 ? '#e94737' : h > 35 ? '#fff0b7' : '#ffd68c', h > 50, t);
+    sail(0, y, w, h, h > 50 ? '#e94737' : h > 35 ? '#fff0b7' : '#ffd68c', h > 50, t, style);
   }
   g.restore();
   if (approach) {

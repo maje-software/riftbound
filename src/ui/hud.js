@@ -28,6 +28,7 @@ import { fights } from '../encounters/fights.js';
 import { CIRCLED, voidEncounter } from '../encounters/null.js';
 import { ACTS, isDuel } from '../encounters/nightTrial.js';
 import { ritual } from '../encounters/ritual.js';
+import { deckHud } from './shipwright.js';
 import { interactHint } from '../player/interact.js';
 import { activeQuests, ready, stepOf, story } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
@@ -290,6 +291,7 @@ export function renderHud() {
   const now = performance.now();
   if (now < hudNextAt) return;
   hudNextAt = now + 100;
+  deckHud();
   refreshShop();
   renderRecap();
   warnOfDanger();

@@ -150,7 +150,7 @@ function guestState(s, d) {
   s.live.holdAttack = !busy && !!d.hold;
   s.live.aimWorld = pointOf(d.aim);
   if (a.voyage) {
-    s.helmKeys = follows && !busy && Number.isInteger(d.helm) && d.helm >= 0 && d.helm < 16 ? d.helm : 0;
+    s.helmKeys = follows && !busy && Number.isInteger(d.helm) && d.helm >= 0 && d.helm < 128 ? d.helm : 0;
     return;
   }
   // Guests send directions, never a ledge or a height. Preserve a tap between host ticks.

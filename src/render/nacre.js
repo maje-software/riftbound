@@ -309,24 +309,3 @@ export function city(p, left, top, w, h, t, depth, progress) {
   manta(g, x - 418 + 188 * cos(t * 0.45), y + 14 + 136 * sin(t * 0.45), t, 1.2);
   caustics(left, top, w, h, t, 0.69);
 }
-export function submerge(left, top, w, h, t, d) {
-  if (!d) return;
-  g.save();
-  g.globalAlpha *= smooth(0, 1, d);
-  box(g, left, top, w, h, '#02235b36');
-  g.save();
-  g.translate(0, top);
-  for (let i = -1; i < w / 127 + 2; i++) {
-    const x = left + i * 127 + cos(t * 0.58 + i) * 31;
-    plane(g, linear(0, 0, 0, h, '#afffff3f', '#8fffee00'), x, 0, x + 52, 0, x - 220, h, x - 367, h);
-  }
-  g.restore();
-  for (let i = 0; i < 76; i++) {
-    const f = (t * 0.13 + i * 0.114) % 1;
-    const x = left + w * rand(i, 423) + 13 * cos(i + t),
-      y = top + h * (1 - f);
-    if (i % 4 === 1) ring(x, y, 3 * f + 2, 4, '#b6ffff66', 1.4);
-    else spot(g, x, y, 1.7, 1.7, '#9af9ec98');
-  }
-  g.restore();
-}

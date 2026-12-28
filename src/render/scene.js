@@ -57,6 +57,7 @@ import { drawGore } from './gore.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { solidSection } from '../world/shafts.js';
 import { focus as scoutFocus } from '../core/scout.js';
+import { underwater, gauge } from './pelagic.js';
 import { drawPassage, openPassage, compass } from './passage.js';
 import { paintSection } from './shaftView.js';
 import { rememberRim } from './descent.js';
@@ -117,12 +118,21 @@ function drawFrame() {
   newFrame();
   turnPage();
   locatePointer();
+  const v = !scoutFocus() && player.voyage;
+  if (!v?.swim || v.metres < 8) surface();
+  if (v?.swim && v.metres > 0) {
+    underwater(drawMember, encounterArt().starless.submerged);
+    if (v.metres >= 8) drawVignette();
+  }
+  if (v) compass();
+  if (v?.swim) gauge(v);
+}
+function surface() {
   const realm = pocketAt(player.x, player.y),
     place = placeOf(realm);
   if (!scoutFocus() && openPassage(player)) {
     drawPassage({ drawMember, drawParty, drawCombat });
     drawVignette();
-    compass();
     return;
   }
   if (player.dive && solidSection(player.dive)) {
@@ -138,7 +148,6 @@ function drawFrame() {
   } finally {
     recoverLandscape();
   }
-  if (player.voyage && !scoutFocus()) compass();
   if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
   drawHover();
 }

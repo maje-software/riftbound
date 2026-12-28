@@ -7,7 +7,7 @@ import { syncSupport } from '../world/elevation.js';
 import { mapJump } from '../player/mapJump.js';
 import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
-import { emit, toast } from './events.js';
+import { gameSfx, emit, toast } from './events.js';
 import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
 import { equipRelic, removeAccessory, removeCloak, usePotion } from '../items/gear.js';
@@ -54,7 +54,22 @@ const ACTIONS = {
   torch: { run: torch, aims: true },
   helm: {
     run: (a) => {
-      if (!state.shopOpen && !state.talentsPaused) helmAction(player, !!a.boost);
+      if (state.shopOpen || state.talentsPaused || state.dead || !player.voyage) return;
+      const v = player.voyage;
+      if (a.style !== undefined) {
+        if (!v.swim && Number.isInteger(a.style) && a.style >= 0 && a.style < 4096) {
+          v.style = curSlot.progress.sunfin = a.style;
+          gameSfx('sea-rig');
+        }
+      } else if (a.skill === 0 && v.swim) v.pulse = true;
+      else if (a.skill === 1) v.launch = true;
+      else if (a.fire && v.swim) v.fire = true;
+      else if (a.skill === undefined && !a.fire) {
+        if (a.boost && v.cool <= 0) gameSfx(v.swim ? 'sea-surge' : 'sea-sail');
+        // The discrete pilot toggle can arrive before the next steering sample with released keys.
+        if (curSlot.remote && !a.boost) curSlot.helmKeys = 0;
+        helmAction(player, !!a.boost);
+      }
     },
   },
   jump: { run: jump, own: true, steady: true },
@@ -108,6 +123,10 @@ const travels = (a) => {
 let interactionSerial = 0;
 export function queueAction(a, slot = localSlot) {
   if (slot.avatar.voyage && (a.type === 'jump' || a.type === 'dash')) a = { type: 'helm', boost: a.type === 'dash' };
+  if (slot.avatar.voyage) {
+    if (a.type === 'cast' && (a.slot === 0 || a.slot === 1)) a = { type: 'helm', skill: a.slot };
+    if (a.type === 'attack') a = { type: 'helm', fire: true };
+  }
   // A guest can start falling between movement packets. Reject the input locally as well as at execution.
   if (NET.role === 'guest' && slot.avatar.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   // Host receipt order, never a client-supplied priority or timestamp.

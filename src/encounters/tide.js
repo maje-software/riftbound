@@ -1,4 +1,6 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
+import { hurtPlayer } from '../player/damage.js';
+import { abyss, sovereign, king, liveSea, clearDeep, strikes, joinDeep } from '../world/hadal.js';
 import {
   oceanHint,
   oceanUse,
@@ -16,6 +18,7 @@ import { dismount } from '../player/mounts.js';
 import { backOnFeet } from '../player/flight.js';
 import { setSupport } from '../world/elevation.js';
 import {
+  eyeOfNight,
   tidePearl,
   diverOath,
   namelessLoop,
@@ -27,12 +30,13 @@ import {
 } from '../items/prizes.js';
 import { clearOath, tickOath } from './oaths.js';
 import { arch, throne, ruins, watch } from '../world/umbrage.js';
-import { tryMove } from '../world/collision.js';
+import { wet, acrossBank, chartPoint } from '../world/soundings.js';
+import { collides, tryMove } from '../world/collision.js';
 import { chasmRoute } from '../world/chasms.js';
 import { passRoute } from '../world/scarps.js';
 import { didDeed } from '../quests/journey.js';
 import { player, slots, curSlot, asPlayer, state } from '../core/state.js';
-import { forEachInside, forEachParticipant, inRoom, nearestAlive } from '../core/party.js';
+import { forEachHittable, forEachInside, forEachParticipant, inRoom, nearestAlive } from '../core/party.js';
 import { pocketAt } from '../core/constants.js';
 import { announce, burst, emit, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
@@ -52,7 +56,7 @@ import {
 } from '../world/tide.js';
 import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
-import { gainXp, killXp, progress } from '../player/progress.js';
+import { statTotals, gainXp, killXp, progress } from '../player/progress.js';
 import { grantPattern, addRelic, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { shape, clearShapes } from '../combat/shapes.js';
@@ -291,6 +295,25 @@ function summon(i) {
   fightSfx('horn');
 }
 let populated = false;
+export function swimFromBank(q) {
+  if (!q) return;
+  const shore = { x: player.x, y: player.y };
+  dismount();
+  backOnFeet();
+  state.moveTarget = null;
+  player.dash = 0;
+  curSlot.helmKeys = 0;
+  depart(player, q, chartPoint(shore).x > 0, progress().sunfin);
+  plunge(player);
+  Object.assign(player.voyage, { anchor: null, shore, heading: player.face || 0 });
+  setSupport(player);
+  gameSfx('sea-entry');
+}
+function leaveDeck() {
+  plunge(player);
+  gameSfx('sea-entry');
+  toast('HOLD X TO DESCEND · Z TO RISE · SPACE FOR A FULL DIVE');
+}
 export function useOcean() {
   const p = progress(),
     action = oceanUse(player, p);
@@ -303,8 +326,9 @@ export function useOcean() {
     state.moveTarget = null;
     player.dash = player.walkBlend = 0;
     curSlot.helmKeys = 0;
-    depart(player, from, from === home || (from === pirate && p.cayWest !== false));
+    depart(player, from, from === home || (from === pirate && p.cayWest !== false), p.sunfin);
     setSupport(player);
+    gameSfx('sea-rig');
     emit({ type: 'passage' });
     return toast('SUNFIN · STEER WITH WASD OR PRESS SPACE TO FOLLOW THE BUOYS');
   }
@@ -320,16 +344,23 @@ export function useOcean() {
           : 'BELLHAVEN · THREE BEACONS GUARD THE CROWN',
     );
   }
-  if (action === 'pilot') {
-    player.voyage.helm = !player.voyage.helm;
+  if (action === 'ashore') {
+    const q = player.voyage.land;
+    teleportTo(q.x, q.y);
+    gameSfx('sea-emerge');
     return;
   }
-  if (action === 'swim') {
-    plunge(player);
-    return toast('GLASSWATER · SPACE TO DIVE · RETURN TO YOUR ANCHOR TO BOARD');
+  if (action === 'salvage' && !p.aurelia) {
+    p.aurelia = true;
+    grantCurrency('coin', 420);
+    gainXp(60);
+    gameSfx('sea-treasure');
+    return toast('AURELIA · STRONGBOX SALVAGED · 420 GOLD');
   }
+  if (action === 'swim') return leaveDeck();
   if (action === 'board') {
     reboard(player);
+    gameSfx('sea-rig');
     setSupport(player);
     return;
   }
@@ -347,7 +378,7 @@ export function useOcean() {
   }
   if (typeof action === 'number' && !(p.nacreLights & action)) {
     p.nacreLights |= action;
-    gameSfx('heal');
+    gameSfx('sea-conch');
     return toast(
       p.nacreLights === 7 ? 'NACRE AWAKENS · RETURN TO THE CENTRAL TEMPLE' : 'A CONCH ANSWERS · FOLLOW THE NEXT LIGHT',
     );
@@ -356,7 +387,7 @@ export function useOcean() {
     p.nacrePearl = true;
     grantPattern(tidePearl, 'Epic');
     gainXp(140);
-    gameSfx('heal');
+    gameSfx('sea-pearl');
     toast('THE SUNKEN CITY · HEART OF NACRE · EPIC TRINKET');
   }
 }
@@ -365,8 +396,34 @@ function update(dt) {
     if (s.avatar.voyage && !s.sim.dead)
       asPlayer(s, () => {
         if (state.shopOpen || state.talentsPaused) return;
-        const event = steer(player, curSlot.remote ? curSlot.helmKeys || 0 : pilotKeys(state.input.keys), dt);
+        const v = player.voyage;
+        const keys = curSlot.remote ? curSlot.helmKeys || 0 : pilotKeys(state.input.keys);
+        if (v.launch) {
+          v.launch = false;
+          if (!v.swim) leaveDeck();
+          else {
+            const q = chartPoint(player);
+            if (v.metres > 0.6) toast('SURFACE TO CALL THE SUNFIN');
+            else if (!wet(q.x, q.y, true)) toast('MOVE INTO DEEPER WATER TO CALL THE SUNFIN');
+            else {
+              v.anchor = { ...q, heading: v.heading };
+              reboard(player);
+              gameSfx('sea-rig');
+            }
+          }
+        }
+        const prev = v.metres;
+        const bump = !v.swim && !v.runAground && Math.hypot(v.vx, v.vy) > 310;
+        const event = steer(player, keys, dt);
+        if (bump && v.runAground) gameSfx('sea-keel');
+        if (v.swim) {
+          if (prev < 2 && v.metres >= 2) gameSfx('sea-dive');
+          if (prev >= 2 && v.metres < 2) gameSfx('sea-emerge');
+          if (prev < 104 && v.metres >= 104) gameSfx('sea-deep');
+          v.land = v.metres < 0.6 ? acrossBank(player, (q) => !collides(q.x, q.y, player.r)) || null : null;
+        }
         setSupport(player);
+        if (event === 'blocked') toast('NO SAFE COURSE · STEER INTO OPEN WATER');
         if (event === 'arrived') toast('MOORING REACHED · PRESS E TO GO ASHORE');
       });
 
@@ -614,4 +671,94 @@ export const tideFight = {
     title: 'Across the Saltwind',
     text: 'Sail the Sunfin west from Saltwind. Search Cutlass Cay and dive at Glasswater Lagoon before rounding the cape. Clear the three beacon guards in Vesperra and light each fire for the northern Pearl Vault. Follow the watch road south into the Shadow Wastes to reach the Sunken Crown. The Underroads also have a new path east from Hollowroot Descent through Inkheart Reservoir.',
   }),
+};
+
+// Dive weapons are resolved on the host. Each machine judges cast impacts for its own swimmers.
+const inTrench = (s) => joinDeep(chartPoint(s.avatar), s.avatar.voyage);
+function impact() {
+  forEachHittable(() => {
+    if (player.voyage?.swim)
+      strikes(player, chartPoint(player), state.time, (d, inv, shake, label) =>
+        hurtPlayer(d, inv, shake, label, true, 'set', false, true),
+      );
+  });
+}
+function deepKill(e, d) {
+  const boss = e.kind === 'king';
+  for (const s of slots) {
+    if (s.sim.dead || (boss ? !inTrench(s) : s !== d.slot)) continue;
+    asPlayer(s, () => {
+      killXp({ x: player.x, y: player.y, level: e.level }, boss ? 620 : 16, boss ? 0.8 : 0.2);
+      if (!boss) {
+        grantCurrency('coin', 18);
+        gameSfx('sea-fall');
+        return;
+      }
+      const p = progress();
+      gameSfx('sea-defeat');
+      if (p.drownedStar) {
+        grantCurrency('coin', 120);
+        toast('VHORUUN FALLS · 120 GOLD');
+        return;
+      }
+      p.drownedStar = true;
+      grantPattern(eyeOfNight, 'Legendary');
+      grantCurrency('coin', 1100);
+      toast('VHORUUN’S BLACK SUN · LEGENDARY TRINKET · 1100 GOLD');
+    });
+  }
+}
+function diveTick(dt) {
+  const divers = [];
+  for (const s of slots) {
+    if (!s.avatar.voyage?.swim || s.sim.dead) continue;
+    const v = s.avatar.voyage;
+    const idle = s.sim.shopOpen || s.sim.talentsPaused;
+    if (idle) v.pulse = v.fire = false;
+    divers.push({
+      p: chartPoint(s.avatar),
+      v,
+      level: s.avatar.level,
+      slot: s,
+      shooting: !idle && (s.live.holdAttack || (s.remote ? s.helmKeys & 64 : s.live.keys.j)),
+      power: () => asPlayer(s, () => Math.round(20 + statTotals().attack * 0.63)),
+      blessed:
+        v.pulse &&
+        (s.gear.trinket?.name === eyeOfNight.name ||
+          s.gear.trinket2?.name === eyeOfNight.name ||
+          s.bag.some((i) => i?.name === eyeOfNight.name)),
+    });
+  }
+  if (!divers.length && !abyss.pack.length) return;
+  liveSea(
+    divers,
+    state.time,
+    dt,
+    () => !encounterActive('starless'),
+    (d, cue, all) => {
+      if (all) fightSfx(cue);
+      else asPlayer(d.slot, () => gameSfx(cue));
+    },
+    deepKill,
+  );
+  impact();
+}
+export const starlessFight = {
+  id: 'starless',
+  state: abyss,
+  joins: inTrench,
+  reset: clearDeep,
+  busy: () => !!sovereign(),
+  update: diveTick,
+  guestTick: impact,
+  bar() {
+    const e = sovereign();
+    if (!e || !inTrench(curSlot)) return null;
+    return {
+      title: king,
+      status: e.strike?.name || ['', 'The vigil', 'Broken crown', 'Starfall'][e.phase],
+      share: e.hp / e.max,
+      angry: e.phase > 1,
+    };
+  },
 };

@@ -1,4 +1,11 @@
 // Shared equipment recipes for one-off encounters and the testing menu.
+export const eyeOfNight = {
+  equipSlot: 'trinket',
+  name: 'Vhoruun’s Black Sun',
+  icon: '◉',
+  stats: { vitality: 38, haste: 7, crit: 5 },
+  lore: 'A star beneath the waves. Carry it to recharge the diving pulse two seconds faster.',
+};
 export const tidePearl = {
   equipSlot: 'trinket',
   name: 'Heart of Nacre',

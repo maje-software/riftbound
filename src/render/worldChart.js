@@ -4,6 +4,7 @@ import { OVERWORLD_WIDTH, world, pocketAt } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { player } from '../core/state.js';
 import { land, west, dock, port, shift, north, cay, beach } from '../world/tide.js';
+import { trench, hulk } from '../world/soundings.js';
 import { chartPoint, address, channel, lagoon, pirate, altars, shrine } from '../world/navigation.js';
 import { outline, roads } from '../world/coast.js';
 import { chartHarbours } from './harbours.js';
@@ -166,6 +167,21 @@ const midway = [-5800, 10304];
 // Called in local coordinates on the minimap and in chart coordinates on the atlas.
 export function nauticalMarks(g, X, Y, k, atlas = false) {
   const reef = { ...lagoon, ...address(lagoon) };
+  for (const [site, r, c] of [
+    [trench, 1160, '#fe779c'],
+    [hulk, 150, '#ffc166'],
+  ]) {
+    const q = address(site);
+    g.save();
+    g.beginPath();
+    g.arc(X(q.x), Y(q.y), Math.max(6, r * k), 0, 2 * Math.PI);
+    g.fillStyle = c + '37';
+    g.strokeStyle = c;
+    g.lineWidth = 1.6;
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
   g.save();
   g.beginPath();
   g.ellipse(X(reef.x), Y(reef.y), k * lagoon.rx, k * lagoon.ry, 0, 0, Math.PI * 2);
@@ -204,6 +220,8 @@ export function nauticalMarks(g, X, Y, k, atlas = false) {
     for (const [q, z] of [
       [cay, -1],
       [reef, 1],
+      [{ ...address(hulk), name: k < 0.019 ? 'Aurelia' : hulk.name, ry: 150 }, 1],
+      [{ ...address(trench), name: k < 0.019 ? 'Starless' : trench.name, ry: 1160 }, -1],
     ]) {
       const y = Y(q.y) + z * (q.ry * k + 16);
       g.strokeText(q.name, X(q.x), y);
@@ -216,11 +234,6 @@ export function nauticalMarks(g, X, Y, k, atlas = false) {
     g.strokeStyle = '#ffc067';
     g.setLineDash([3, 5]);
     g.stroke();
-    if (player.voyage?.anchor) {
-      const p = address(player.voyage.anchor);
-      g.fillStyle = '#ffa23a';
-      g.fillRect(X(p.x) - 4, Y(p.y) - 4, 8, 8);
-    }
   }
   g.restore();
 }
@@ -270,6 +283,8 @@ function passage(g, X, Y, k, named) {
     [port, 'Saltwind · Sunfin to Vesperra', port],
     [chartPoint(pirate), cay.name, pirate.land],
     [lagoon, lagoon.name, address(lagoon)],
+    [hulk, hulk.name, address(hulk)],
+    [trench, trench.name, address(trench)],
     [ferryLandfall, 'Bellhaven · Sunfin to the mainland', dock],
   ]) {
     const a = X(p.x),

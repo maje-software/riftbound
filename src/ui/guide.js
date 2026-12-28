@@ -203,7 +203,7 @@ const PAGES = {
       ) +
       article(
         'A passage west',
-        'Take the helm at Saltwind City’s western pier. Steer with WASD, use Shift for full sail or Space to follow the buoys. Press E to land at Cutlass Cay or swim inside Glasswater’s golden ring. Dive with Space and surge with Shift. Surface near your ship and press E to board.',
+        'Press E at a bank to swim or on Saltwind’s pier to take the helm. Sail anywhere with WASD. Use 3 to customise, Shift for speed and Space for the pilot. E docks or anchors. Hold X to dive or Z to rise. Release to hold depth. Space dives to the bottom or returns to the surface. Hold J to fire and press 1 to pulse. At the surface, 2 calls your ship. Swim to a bank and press E to climb out, or return to the ship and press E to board.',
       ) +
       article(
         'Bellhaven and the western isles',

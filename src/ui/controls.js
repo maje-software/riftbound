@@ -18,6 +18,7 @@ import { input, mouseWorld, player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
 import { present } from '../player/ready.js';
+import { shipwright } from './shipwright.js';
 import { cam, canvas, zoom } from '../render/canvas.js';
 import { profile } from './lobby.js';
 import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
@@ -120,7 +121,7 @@ const travels = (e, k) => travel(k, e.timeStamp, !e.riftAction && e.key === 'Shi
 const PRESS = {
   1: cast(0),
   2: cast(1),
-  3: cast(2),
+  3: () => (player.voyage && !player.voyage.swim ? shipwright() : cast(2)()),
   4: cast(3),
   5: cast(4),
   ' ': travels,

@@ -13,7 +13,10 @@ import { dashes } from './dashes.js';
 import { arrow, campSign, diamond, dot, sign } from './mapSigns.js';
 import { drawPocketPlan } from './pocketPlans.js';
 import { surfaceKey } from './worldChart.js';
-import { west } from '../world/tide.js';
+import { OPEN_SEA } from '../core/constants.js';
+import { address, chartPoint, range } from '../world/soundings.js';
+import { abyss, species, nearDepth } from '../world/hadal.js';
+import { west, shift } from '../world/tide.js';
 import { NET } from '../core/session.js';
 import { prettyKey } from '../ui/bindings.js';
 import { chartChasms } from './chasms.js';
@@ -217,6 +220,7 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
   // draw(x, y) paints a sign at this place of the world, if it is on this chart and in view.
   const put = (x, y, name, draw, extra) => {
     if (!onSheet(x, y, chart)) return;
+    if (surface === 'tide' && x >= OPEN_SEA) x = chartPoint({ x, y }).x + shift;
     const px = X(x),
       py = Y(y);
     if (!seen(px, py)) return;
@@ -374,6 +378,18 @@ function overMist(m, known, { realmNames, planSigns }) {
   if (chart === 'ground' && !pocket)
     for (const c of banditCamps)
       if (c.fort) m.put(c.x, c.y, 'Sami the Filthy Throat · Red Sash Hold', (x, y) => sign(g, x, y, '♛', '#ffb852', 19));
+  if (player.voyage?.swim) {
+    const p = chartPoint(player);
+    if (player.voyage.anchor) {
+      const q = address(player.voyage.anchor);
+      m.put(q.x, q.y, 'Sunfin', (x, y) => diamond(g, x, y, 5, '#ffa23a'));
+    }
+    for (const e of abyss.pack) {
+      if (!e.hp || range(e, p) > 1300 || !nearDepth(player.voyage, e)) continue;
+      const q = address(e);
+      m.put(q.x, q.y, species[e.kind], (x, y) => dot(g, x, y, e.kind === 'king' ? 5 : 3, '#ff5269'));
+    }
+  }
   // The party and oneself show in the mist as well.
   for (const s of slots)
     if (s !== localSlot && !s.sim.dead)

@@ -1,5 +1,6 @@
 // Sound channels, synthesized cues, mute and music scheduling.
-import {breakers} from './surf.js';
+import { oceanField, seaSound } from './ocean.js';
+import { breakers } from './surf.js';
 import { nightScore, evening } from './evening.js';
 import { prettyKey } from '../ui/bindings.js';
 import { playFoley, prepareFoley } from './foley.js';
@@ -168,12 +169,14 @@ export function playSfx(k, e = {}) {
   if (!audible()) return;
   if (k.startsWith('kiln:')) return playRaid(audio, k.slice(5));
   const remote = e.pid != null && e.pid !== localSlot?.id;
+  if (k === 'hurt' && player.voyage?.metres > 3) k = 'sea-hit';
   if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
   if (!PER_ACTOR.has(k)) {
     const now = audio.ac.currentTime;
     if (now - (heardAt.get(k) ?? -1) < 0.15) return;
     heardAt.set(k, now);
   }
+  if (k.startsWith('sea-')) return seaSound(audio, k);
   switch (k) {
     case 'archiveDoor':
       tone(55,37,2.8,.16,'sine'); tone(220,110,2.6,.075,'triangle'); tone(330,325,2.35,.044,'sine','fx',.32);
@@ -314,14 +317,16 @@ export function updateAudio() {
     return restMusic();
   }
   fetchAhead(ac.currentTime);
+  oceanField(audio, player.voyage);
+  const below = player.voyage?.metres > 2;
   // Rain is heard where it rains (0.035: about 10 dB under the old 0.119, which sounds half as loud).
-  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.035, ac.currentTime, 0.4);
+  audio.rainGain.gain.setTargetAtTime(below ? 0 : weather.rain * 0.035, ac.currentTime, 0.4);
   // The wind of the Pale Exile's snowstorms, and more softly of a boss's blizzard.
-  gale(audio, stormStrength(), gust());
+  gale(audio, below ? 0 : stormStrength(), gust());
   // The place's music, once it is yours (musicTheme(): a short way over a border it waits). A recorded song for it
   // (audio/tracks.js) replaces the generated theme while it plays.
-  evening(audio, player, tone, noise, intense);
-  breakers(audio,player,tone,noise);
+  if (!below) evening(audio, player, tone, noise, intense);
+  if (!player.voyage) breakers(audio, player, tone, noise);
   const unheard = !frontSettings.music;
   if (updateSongs(audio, theme, unheard) || unheard) return restMusic();
   // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.

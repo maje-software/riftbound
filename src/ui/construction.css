@@ -233,3 +233,130 @@
     font-size: 12px;
   }
 }
+
+/* A working camp replaces the quest card only while building on the surface. */
+#hud.builder:has(#campPlan:not([hidden])) #quest,
+#hud.builder #callLark {
+  display: none;
+}
+#hud.builder:has(#campPlan:not([hidden])) #objectives {
+  top: 207px;
+}
+#hud.builder:has(#campPlan:not([hidden]) .supply:not([hidden])) #objectives {
+  top: 239px;
+}
+#hud.builder:has(#campPlan.folded:not([hidden])) #objectives {
+  top: 74px;
+}
+#hud #campPlan {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  box-sizing: border-box;
+  width: 272px;
+  padding: 9px 15px 12px;
+  color: #f7e7c7;
+  background: radial-gradient(ellipse at 5% -20%, #773d2485, transparent 62%), linear-gradient(145deg, #1f293bf7, #0c1122f7);
+  border: 1px solid #c69c63;
+  border-radius: 12px 3px;
+  box-shadow:
+    0 3px 12px #080b19a1,
+    inset 0 0 0 3px #101321,
+    inset 0 0 0 4px #b28e535c;
+  font: 600 14px/1.2 var(--label);
+  pointer-events: auto;
+}
+#campPlan header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffca7c;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+#campPlan h3 {
+  margin: -1px 0 7px;
+  font: 700 18px var(--title);
+  color: #fff1cf;
+}
+#campPlan button {
+  color: #e2d2b4;
+  letter-spacing: 0;
+  cursor: pointer;
+  min-width: 0;
+  font: 700 12px var(--label);
+  padding: 0;
+  text-transform: none;
+  background: #111625bf;
+  border: 1px solid #64533c;
+  border-radius: 4px;
+}
+#campPlan header button {
+  width: 23px;
+  height: 21px;
+  font-size: 16px;
+}
+#campPlan section {
+  display: flex;
+  gap: 5px;
+}
+#campPlan section button {
+  position: relative;
+  flex: 1;
+  padding: 2px 0 3px;
+}
+#campPlan canvas {
+  display: block;
+  width: 35px;
+  height: 35px;
+  margin: auto;
+}
+#campPlan .built {
+  border-color: #47978d;
+  background: #103532;
+  color: #acffdc;
+}
+#campPlan button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: #ffda8c;
+  color: white;
+  box-shadow: 0 0 6px #edaf4555;
+}
+#campPlan i {
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  font-style: normal;
+  font-size: 13px;
+  color: #88ffdf;
+}
+#campPlan p {
+  margin: 7px 0 0;
+  color: #d3dceb;
+  line-height: 1.24;
+}
+#campPlan .supply {
+  margin-top: 7px;
+  width: 100%;
+  padding: 5px 0;
+  background: linear-gradient(#5c3820, #3c1e11);
+  border-color: #b68a4f;
+  color: #ffe6a3;
+  font-size: 13px;
+}
+#campPlan.folded :is(p, h3, section, .supply) {
+  display: none;
+}
+@media (max-height: 660px), (max-width: 970px) {
+  #hud #campPlan {
+    transform-origin: 100% 0;
+    transform: scale(0.88);
+    right: 8px;
+    top: 10px;
+  }
+}
+@media (max-width: 700px), (max-height: 475px) {
+  #hud #campPlan {
+    display: none;
+  }
+}

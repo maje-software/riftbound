@@ -14,7 +14,7 @@ import { setupLandscape } from './render/landscape.js';
 import { setupAudio } from './audio/audio.js';
 import { loop, setupLoop } from './core/loop.js';
 import { askHostForSeed, setupSeed } from './core/seed.js';
-import { PLAYER_COLORS, setupState, slots } from './core/state.js';
+import { PLAYER_COLORS, player, setupState, slots } from './core/state.js';
 import { setupBots } from './debug/bots.js';
 import { setupCanvasDebug } from './debug/canvas.js';
 import { setupDebugConsole } from './debug/console.js';
@@ -47,6 +47,7 @@ import { setupSouthlands } from './world/southlands.js';
 import { setupHomelandLooks } from './render/homelands.js';
 import { resumeSeed, restoreSavedCampaign, setupCampaign, beginning } from './save/campaign.js';
 import { setupControls, start } from './ui/controls.js';
+import { quickPlayRequested } from './ui/campaigns.js';
 import { setupDialogue } from './ui/dialogue.js';
 import { setupFrontierPanel } from './ui/frontierPanel.js';
 import { setupHud } from './ui/hud.js';
@@ -179,7 +180,7 @@ setupBreach(releaseHorrors);
 await buildStage('Painting the ground', 0.97);
 await groundReady();
 loading.remove();
-setupLobby();
+setupLobby(start);
 setupOrigins();
 setupPrologue();
 applyProfile();
@@ -189,8 +190,9 @@ netStart();
 
 // Go.
 setupLoop();
-restoreSavedCampaign();
-if (beginning) start();
+const quickPlay = quickPlayRequested();
+const restored = restoreSavedCampaign();
+if (beginning || (quickPlay && restored && player.originLocked)) start();
 requestAnimationFrame(loop);
 // While the title is up: the heights of the sky and the caves, or the first trip there would stop the game for a moment.
 const whenIdle = globalThis.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));

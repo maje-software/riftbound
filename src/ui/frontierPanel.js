@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { homePoint } from '../world/waypoints.js';
 import { playSfx } from '../audio/audio.js';
 import { cycleLength, cycleLengths, phase, setCycle, setHour } from '../world/day.js';
 import { saveProblem } from '../save/archive.js';
@@ -211,6 +212,7 @@ export function renderFrontPanel() {
       legend +
       (tasks.length ? ' Click a numbered objective to track it.' : '') +
       '</p><div class="atlasLog">' +
+      (homePoint() ? btn('travel', 'homestead', '⚑ Return to home camp') : '') +
       tasks.map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safe(r.q.title) + '</button>').join('') +
       '</div>';
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
@@ -221,27 +223,35 @@ export function renderFrontPanel() {
   if (frontTab === 'quests')
     el.innerHTML =
       taskBook() +
-      `<h3>Encounter guide</h3><p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
+      (homePoint()
+        ? '<article class="campEntry"><div><b>⚑ Home camp</b><p>Your banner is attuned. Return here when safe.</p></div>' +
+          btn('travel', 'homestead', 'Return to camp') + '</article>'
+        : '<article class="campEntry"><div><b>⚑ Build a home camp</b><p>Open Build with ' + keyHtml('7') +
+          ' and place a banner, hearth and workbench together. Press ' + keyHtml('e') +
+          ' by the banner to unlock fast travel.</p></div></article>') +
+      '<details class="leads"><summary>Encounter guide</summary>' +
       fights()
         .map((f) => f.journal?.())
         .filter(Boolean)
         .map((j) => `<article><div><b>${safe(j.title)}</b><p>${safe(j.text)}</p></div></article>`)
         .join('') +
-      '<h3>Exploration milestones</h3><p>Earn these bonuses automatically as you explore.</p>' +
+      '</details><details class="leads"><summary>Exploration milestones · ' +
+      frontQuests.filter((q) => p.claimed.includes(q.id)).length + '/' + frontQuests.length +
+      '</summary><p>Earn these bonuses automatically as you explore.</p>' +
       frontQuests
         .map(
           (q) =>
             `<article><div><b>${q.name}</b><p>${q.desc} · ${Math.min(q.goal, q.value())}/${q.goal} · ${milestoneXP(q)} XP / ${q.coins} gold</p></div>${p.claimed.includes(q.id) ? '✓ Earned' : ''}</article>`,
         )
         .join('') +
-      `<h3>Field notes</h3>${
+      `</details><details class="leads"><summary>Field notes · ${discovered().length}/${discoveries.length}</summary>${
         discoveries
           .filter((o) => discovered().includes(o.id))
           .map(
             (o) => `<article><div><b style="color:${o.color}">${safe(o.name)}</b><p>${safe(o.lore)}</p></div></article>`,
           )
           .join('') || `<p>Discover ancient relics with ${keyHtml('e')} to record their stories here.</p>`
-      }`;
+      }</details>`;
   if (frontTab === 'forge') el.innerHTML = forgeView(btn);
   if (frontTab === 'debug') mountDebug(el);
   labelTabs();
@@ -252,7 +262,7 @@ export function renderFrontPanel() {
       optionsHtml() +
       '<div id="keyChoices">' +
       bindingList(classOf().names) +
-      `<button data-resetbind="1">RESET KEYS</button></div><h3 id="saveChoices">Campaign saves</h3><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Import here to replace this character. Import on the title screen to add a separate character.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
+      `<button data-resetbind="1">RESET KEYS</button></div><h3 id="saveChoices">Campaign saves</h3><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Resume at a nearby attuned waystone, home camp or safe shore. Export to move your hero and explored map to another file. Import here to replace this character. Import on the title screen to add a separate character.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (frontTab === 'debug') refreshDebug();
@@ -320,6 +330,7 @@ export function setupFrontierPanel() {
       browseQuest(b.dataset.book);
       renderFrontPanel();
       frontPanel.querySelector('.entries').scrollTop = pos;
+      frontPanel.querySelector('.entries .selected')?.focus({ preventScroll: true });
       return;
     }
     if (b.dataset.lead) {

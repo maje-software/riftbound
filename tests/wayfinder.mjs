@@ -106,6 +106,11 @@ try {
   assert.equal(await p.evaluate(async () => (await import('/src/render/minimap.js')).pin.at.giver), 'hale');
   await p.keyboard.press('q');
   await p.waitForSelector('[data-book="ember1"].selected');
+  assert.ok(await p.$eval('.worldLeads', (list) => !list.open && list.querySelectorAll('button').length > 0));
+  await p.click('.worldLeads summary');
+  await p.click('.worldLeads button');
+  await p.waitForSelector('.worldLeads[open] .selected', { visible: true });
+  await p.click('[data-book="ember1"]');
   await p.keyboard.press('Escape');
   await p.evaluate(async () => {
     const q = await import('/src/quests/journey.js'),
@@ -151,6 +156,7 @@ try {
       { skills: [null, null, null, null, null] },
       { gear: { head: { stats: 'wrong' } } },
       { progress: { ...d.progress, visited: 'bad' } },
+      { progress: { ...d.progress, hearth: { seed: 12345, k: -4 } } },
       { progress: { ...d.progress, story: { on: { q: null }, done: {} } } },
       { avatar: { ...d.avatar, xp: 'bad' } },
     ];

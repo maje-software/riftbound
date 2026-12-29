@@ -22,7 +22,9 @@ The client defaults to the page hostname on port 8787, using secure WebSockets o
 Use WASD to move, left click or J to attack, 1–5 for abilities, Space to jump, Shift to dash and E to interact. H opens the guide, M the atlas and O the options and key bindings.
 
 - Press **7** or click **Build** to [gather, dig and build](docs/world.md#building-gathering-and-mining). Hold left click to work and right click to return to combat. Terrain, structures, materials and tool upgrades belong to the host's world. Everyone in the party can spend supplies and salvage pieces.
-- Choose a hero under **Saved characters** and select **Continue** or **Host saved hero**. **Create new hero** starts a separate campaign. In solo play, press Escape and use **Save & Switch Character** to return to the picker.
+- For a [home camp](docs/world.md#building-gathering-and-mining), use the project card to build a banner, hearth and workbench. Press **E** by the banner. Use **M** or **Q** to return when safe. Each hero chooses a home independently.
+- **Q** puts active quests, your next campaign chapter and nearby leads first. Expand **Wider world** to see the rest.
+- Under **Saved heroes**, select **Continue** to play immediately, **Restyle** to edit appearance or **Host saved hero** for co-op. **Create new hero** starts a separate campaign. In solo play, press Escape and use **Save & Switch Character** to return to the picker.
 - When joining with a new hero, choose **Host’s camp** to start together or **My homeland** for your own route. Both keep your ancestry and native waystone. Help fight, protect or heal nearby teammates to share ordinary kill XP. Each player accepts their own quests.
 - Solo and host campaigns autosave in this browser about every 15 seconds. Importing from the title adds a character. Importing in Options replaces the current campaign after confirmation. **Recover** on the title restores the selected character’s previous save.
 - The host browser saves guest heroes separately. Return using the same host, site and browser profiles. A seat identifies a reconnecting player within a room.

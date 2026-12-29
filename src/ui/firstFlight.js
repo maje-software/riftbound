@@ -36,6 +36,7 @@ const focus = {
   talent: '[data-ui="talents"]',
   dash: '#quickDash',
 };
+const routeLessons = new Set(['wake', 'meet', 'hunt', 'power', 'pack', 'back', 'errand', 'gather', 'home', 'road']);
 const quests = new Map();
 function homeQuests(home) {
   if (!quests.has(home))
@@ -261,7 +262,7 @@ export function setupFirstFlight() {
 }
 function paintCard(f) {
   const { id, title, text } = guide;
-  const dist = guide.target ? Math.round(separation(player, guide.target) / 10) : 0;
+  const dist = guide.target && !card.contains(el('destinations')) ? Math.round(separation(player, guide.target) / 10) : 0;
   const html = [title, text, dist, f.feathers, f.quiet].join('|');
   if (html === lastHTML) return;
   lastHTML = html;
@@ -292,7 +293,8 @@ export function updateFirstFlight() {
   }
   wasInside = !!(inside || (w && !f.left && separation(player, w.gate) < 140));
   if (!ending.hidden && (!live || state.time - trail.farewell > 5.6)) ending.hidden = true;
-  const active = inside && live && !f.hidden;
+  const creating = el('hud').classList.contains('builder');
+  const active = inside && live && !f.hidden && !creating;
   const previous = guide?.id;
   guide = active ? findLesson(w, f) : null;
   if (guide?.id === 'wake' && !heard.has('wake') && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
@@ -301,8 +303,16 @@ export function updateFirstFlight() {
   }
   trail.guiding = !!guide;
   trail.target = guide?.target;
+  // Keep the real map shortcut beside the directions while the tutorial covers the campaign panel.
+  const links = el('destinations');
+  const direct = routeLessons.has(guide?.id) && links.childElementCount === 1;
+  const owner = direct ? card.querySelector('section') : el('quest');
+  if (links.parentElement !== owner) {
+    owner.append(links);
+    lastHTML = '';
+  }
   card.hidden = !guide;
-  resume.hidden = !(inside && live && f.hidden);
+  resume.hidden = !(inside && live && f.hidden && !creating);
   el('hud').classList.toggle('guided', !!guide);
   el('hud').classList.toggle('waking', guide?.id === 'wake');
   el('hud').classList.toggle('larkExercise', !!guide && (!!player.flightTest || guide.id === 'fight'));

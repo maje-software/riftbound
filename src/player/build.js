@@ -2,7 +2,7 @@
 import { DEEP, OVERWORLD_WIDTH, pocketAt } from '../core/constants.js';
 import { player, slots, curSlot, state } from '../core/state.js';
 import { NET } from '../core/session.js';
-import { burst, emit, toast } from '../core/events.js';
+import { burst, emit, toast, gameSfx } from '../core/events.js';
 import { engaged, inFight } from '../encounters/rules.js';
 import { around, chop, scenery, salvageOf } from '../world/breakables.js';
 import { collides, rockNear } from '../world/collision.js';
@@ -18,7 +18,9 @@ import { isleProps, ferries } from '../world/homelands.js';
 import { wards } from '../world/dawnGate.js';
 import { layerOf } from '../world/layers.js';
 import { enemies, traders, obstacles } from '../world/map.js';
-import { waypoints } from '../world/waypoints.js';
+import { waypoints, campAt, homePoint } from '../world/waypoints.js';
+import { progress } from '../core/record.js';
+import { worldSeed } from '../core/seed.js';
 import { chests } from '../world/chests.js';
 import { people } from '../quests/people.js';
 import { price, plans, kit, reach, pace, listSupplies, yieldAt } from '../world/plans.js';
@@ -312,7 +314,9 @@ export function fitting() {
   for (const dy of [-ROW, 0, ROW])
     for (const dx of [-1, 0, 1]) {
       const c = tile(k + dx + dy);
-      if (!['gate', 'open', 'ladder'].includes(c?.prop)) continue;
+      if (c?.prop === 'flag') {
+        if (!campAt(c.k) || homePoint()?.k === c.k) continue;
+      } else if (!['gate', 'open', 'ladder'].includes(c?.prop)) continue;
       const d = Math.hypot(c.x - player.x, c.y - player.y);
       if (d < range) {
         range = d;
@@ -322,15 +326,26 @@ export function fitting() {
   return best;
 }
 export const fittingHint = (c) =>
-  c.prop === 'ladder'
-    ? c.y >= DEEP
-      ? 'E · CLIMB TO SURFACE'
-      : 'E · DESCEND MINE SHAFT'
-    : c.prop === 'open'
-      ? 'E · CLOSE DOOR'
-      : 'E · OPEN DOOR';
+  c.prop === 'flag'
+    ? 'E · MAKE THIS YOUR HOME CAMP'
+    : c.prop === 'ladder'
+      ? c.y >= DEEP
+        ? 'E · CLIMB TO SURFACE'
+        : 'E · DESCEND MINE SHAFT'
+      : c.prop === 'open'
+        ? 'E · CLOSE DOOR'
+        : 'E · OPEN DOOR';
 export function useFitting(c) {
   if (NET.role === 'guest' || !mayCast()) return;
+  if (c.prop === 'flag') {
+    if (!canWork() || engaged()) return toast('Leave combat and land before making camp');
+    if (!inRange(c.x, c.y, 86) || !campAt(c.k)) return toast('Keep a hearth and workbench within three squares');
+    progress().hearth = { seed: worldSeed, k: c.k };
+    burst(c.x, c.y - 52, '#7ef4e5', 32);
+    gameSfx('spiritRise');
+    toast('HOME CAMP · RETURN FROM THE ATLAS');
+    return;
+  }
   if (c.prop === 'ladder') {
     if (engaged()) return toast('Leave combat to use the shaft');
     const end = tile(c.k + (c.y >= DEEP ? -BELOW : BELOW));

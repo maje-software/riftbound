@@ -148,7 +148,7 @@ export function welcomeBack(d) {
   document.getElementById('sub').textContent = '';
   if (typeof d.heroName === 'string' && !NET_PARAMS.get('name')) nameEl.value = profile.name = d.heroName.slice(0, 16);
 }
-export function setupLobby() {
+export function setupLobby(play) {
   titleVideo();
   fitTitle();
   const nameEl = document.getElementById('playerName'),
@@ -201,7 +201,7 @@ export function setupLobby() {
     const d = readSlot();
     if (d) welcomeBack(d);
   }
-  titleSaves();
+  titleSaves(play);
   if (globalThis.__riftArt) {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');

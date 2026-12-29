@@ -208,9 +208,24 @@ export function taskBook() {
     (a, b) => distance(personById(a.giver)) - distance(personById(b.giver)),
   );
   const lead = campaignLead();
-  const ix = offered.indexOf(lead);
-  if (ix > 0) offered.unshift(...offered.splice(ix, 1));
-  const open = [...list.map((r) => r.q), ...offered];
+  // Keep every unlocked lead accessible, even when the suggested route is much shorter.
+  const here = pocketAt(player.x, player.y);
+  const campaign = offered.includes(lead) ? [lead] : [];
+  const local = offered
+    .filter((q) => {
+      const giver = personById(q.giver);
+      return (
+        q !== lead &&
+        !q.prologue &&
+        (q.level || 1) <= player.level + 2 &&
+        !otherLayer(player, giver) &&
+        pocketAt(giver.x, giver.y) === here &&
+        distance(giver) <= 3000
+      );
+    })
+    .slice(0, 3);
+  const more = offered.filter((q) => q !== lead && !local.includes(q));
+  const open = [...list.map((r) => r.q), ...campaign, ...local, ...more];
   const q = open.find((q) => q.id === selected) || list.find((r) => r.active)?.q || open[0];
   const button = (choice, mark, detail) =>
     '<button data-book="' +
@@ -225,17 +240,24 @@ export function taskBook() {
     (choice === lead ? 'Campaign · ' : '') +
     safe(detail) +
     '</small></span></button>';
+  const offer = (quest) => {
+    const giver = personById(quest.giver);
+    const at = local.includes(quest) ? Math.round(distance(giver) / 10) + ' m' : zone(giver);
+    return button(quest, '!', at + ' · Lv ' + (quest.level || 1));
+  };
   const left =
-    '<div class="entries"><h4>Quest log · ' +
-    list.length +
-    '</h4>' +
-    (list
+    '<div class="entries">' +
+    (list.length ? '<h4>Active · ' + list.length + '</h4>' : '') +
+    list
       .map((r) => button(r.q, r.num, r.active ? 'Tracking' : r.s ? (r.target ? zone(r.target) : 'Hunting') : 'Ready to return'))
-      .join('') || '<p>Select a lead to find its giver.</p>') +
-    '<h4>Available · ' +
-    offered.length +
-    '</h4>' +
-    offered.map((q) => button(q, '!', zone(personById(q.giver)) + ' · Lv ' + (q.level || 1))).join('') +
+      .join('') +
+    (campaign.length ? '<h4>Next chapter</h4>' + offer(lead) : '') +
+    (local.length ? '<h4>Nearby</h4>' + local.map(offer).join('') : '') +
+    (more.length
+      ? '<details class="worldLeads"' + (more.includes(q) ? ' open' : '') + '><summary>Wider world · ' +
+        more.length + '</summary>' + more.map(offer).join('') + '</details>'
+      : '') +
+    (!open.length ? '<p>All known quests complete.</p>' : '') +
     '</div>';
   let sheet = '<div class="parchment">No active leads. Explore the towns and the two faction capitals to find more work.</div>';
   if (q) {
@@ -265,7 +287,7 @@ export function taskBook() {
       safe(q.title) +
       '</h3><b>' +
       safe(giver.name) +
-      ' · Level ' +
+      ' · Suggested level ' +
       (q.level || 1) +
       '</b>' +
       '<p class="questStory">' +
@@ -295,7 +317,6 @@ export function taskBook() {
         '</summary><p>' +
         done.map((q) => '✓ ' + safe(q.title)).join('<br>') +
         '</p></details>'
-      : '') +
-    '<h3 class="logTitle">Expedition goals</h3>'
+      : '')
   );
 }

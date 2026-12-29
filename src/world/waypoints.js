@@ -1,11 +1,12 @@
 // Waypoints and safe fast travel rules.
-import { nearPiece } from './earthworks.js';
+import { nearPiece, sheltered, tile } from './earthworks.js';
+import { worldSeed } from '../core/seed.js';
 import { port } from './tide.js';
-import { far, marchBorder, pocketAt } from '../core/constants.js';
+import { far, marchBorder, OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { player, state } from '../core/state.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { engaged } from '../encounters/rules.js';
-import { progress } from '../player/progress.js';
+import { progress } from '../core/record.js';
 import { cityWaypoint } from './city.js';
 import { collides } from './collision.js';
 import { arena, respawnPoint } from './map.js';
@@ -13,6 +14,16 @@ import { arena, respawnPoint } from './map.js';
 export let waypoints;
 export function safeTravel() {
   return !pocketAt(player.x, player.y) && state.started && !state.dead && !player.fallT && !engaged();
+}
+// Recheck the structures every time. A guest may return to a different world or to a demolished camp.
+export function campAt(k) {
+  const c = tile(k);
+  if (!sheltered(c) || c.x >= OVERWORLD_WIDTH || c.y >= world.h || collides(c.x, c.y, 16)) return;
+  return { id: 'homestead', name: 'Home camp', x: c.x, y: c.y, k };
+}
+export function homePoint() {
+  const home = progress().hearth;
+  if (home && home.seed === worldSeed) return campAt(home.k);
 }
 export function atForge() {
   if (!safeTravel()) return false;

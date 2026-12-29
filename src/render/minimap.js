@@ -56,7 +56,7 @@ import { enemies, traders } from '../world/map.js';
 import { rivers } from '../world/rivers.js';
 import { strongholds } from '../world/strongholds.js';
 import { banditCamps } from '../world/emberwatch.js';
-import { waypoints } from '../world/waypoints.js';
+import { homePoint, waypoints } from '../world/waypoints.js';
 import { H, W, cam, ctx, zoom, stillCanvas } from './canvas.js';
 import { mainland } from './ground.js';
 import { weather } from './weather.js';
@@ -328,7 +328,21 @@ function markWorks({ g, scale, offset, view, w, h, put, small }) {
       });
     });
   }
+  const home = homePoint();
   for (const c of landmarks.values()) {
+    if (c.k === home?.k) {
+      put(
+        c.x,
+        c.y,
+        home.name,
+        (x, y) => {
+          diamond(g, x, y, small ? 7 : 10, '#81ffdc');
+          sign(g, x, y - (small ? 10 : 15), '⚑', '#ffdf94', small ? 14 : 19);
+        },
+        { waypoint: home.id },
+      );
+      continue;
+    }
     const flag = c.prop === 'flag';
     put(c.x, c.y, flag ? 'Camp standard' : 'Mine shaft', (x, y) =>
       sign(g, x, y, flag ? '⚑' : c.tunnel ? '↑' : '↓', flag ? '#ffc16b' : '#73f3e4', small ? 14 : 18));

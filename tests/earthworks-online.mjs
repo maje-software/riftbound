@@ -14,6 +14,8 @@ async function setup(page) {
       Z: 'world/elevation',
       F: 'world/breakables',
       N: 'core/session',
+      T: 'world/waypoints',
+      TP: 'player/teleport',
     }))
       window[n] = await import('/src/' + file + '.js');
     window.k = W.keyAt(5850, 7350);
@@ -134,6 +136,35 @@ try {
   });
   assert.equal(await returned.evaluate((id) => F.scenery[id].hp, tree.id), 0);
   assert.deepEqual(await returned.evaluate(() => dump()), await host.evaluate(() => dump()));
+  // The grid may arrive before this rejoining player finishes choosing their character.
+  await host.waitForFunction(() => S.slots[1]?.avatar.originLocked, { timeout: 5000 });
+  await returned.waitForFunction(() => S.player.originLocked, { timeout: 5000 });
+  await host.evaluate(() => {
+    W.deposit({ wood: 15, stone: 10, iron: 1 });
+    S.asPlayer(S.slots[1], () => TP.teleportTo(5850, 7470));
+  });
+  for (const [op, offset] of [
+    ['flag', 0],
+    ['bench', -1],
+    ['fire', 1],
+  ]) {
+    await recover(0.16);
+    await host.evaluate((op, offset) => order(op, k + W.ROW * 2 + offset), op, offset);
+    await returned.waitForFunction((op, offset) => W.tile(k + W.ROW * 2 + offset)?.prop === op, { timeout: 5000 }, op, offset);
+  }
+  await returned.waitForFunction(() => B.fitting()?.prop === 'flag', { timeout: 5000 });
+  await host.waitForFunction(() => S.asPlayer(S.slots[1], () => B.canWork() && B.fitting()?.prop === 'flag'), { timeout: 5000 });
+  await returned.keyboard.press('e');
+  await host.waitForFunction(() => S.slots[1].progress.hearth?.k === k + W.ROW * 2, { timeout: 5000 });
+  await returned.waitForFunction(() => T.homePoint()?.k === k + W.ROW * 2, { timeout: 5000 });
+  assert.equal(await host.evaluate(() => T.homePoint()), undefined);
+  await host.evaluate(() => S.asPlayer(S.slots[1], () => TP.teleportTo(5730, 7350)));
+  await returned.waitForFunction(() => S.player.x === 5730, { timeout: 5000 });
+  await returned.evaluate(() => A.queueAction({ type: 'frontAction', op: 'travel', id: 'homestead' }));
+  await host.waitForFunction(() => S.slots[1].avatar.y === 7470, { timeout: 5000 });
+  await returned.waitForFunction(() => S.player.y === 7470, { timeout: 5000 });
+  await host.evaluate(() => order('remove', k + W.ROW * 2 + 1));
+  await returned.waitForFunction(() => !T.homePoint(), { timeout: 5000 });
   assert.deepEqual(errors, []);
   console.log('Network gathering, mining, building, collision, refund, concurrent spend, use, deletion and rejoin passed.');
 } finally {

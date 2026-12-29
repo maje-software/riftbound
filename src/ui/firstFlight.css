@@ -126,6 +126,16 @@
   letter-spacing: 0.03em;
   text-transform: none;
 }
+#hud #firstFlight #destinations button {
+  color: #b8ffed;
+  background: linear-gradient(#294354, #142634);
+  border: 1px solid #477282;
+  padding: 4px;
+  margin-top: 6px;
+}
+#hud #firstFlight:has(#destinations) section {
+  padding-bottom: 6px;
+}
 #hud #firstFlight [data-guide='mute'],
 #hud #firstFlight [data-guide='skip'] {
   color: #abf3df;
@@ -206,6 +216,7 @@
   font: 600 16px var(--label);
   color: #a4f9eb;
 }
+#hud:has(#bearing:not([hidden])) #larkVoice,
 #hud:has(#bossCard:not([hidden])) #larkVoice,
 #hud:has(#dawnTitle:not([hidden])) #larkVoice {
   top: auto;

@@ -85,6 +85,7 @@ try {
   await page.select('#heroRoster', copy);
   assert.ok(await page.$('#recoverSave'));
   assert.ok(await page.$eval('#continueGame', (b) => b.disabled));
+  assert.ok(await page.$eval('#playSavedHero', (b) => b.disabled));
   await page.select('#heroRoster', 'first');
   assert.equal(await page.$('#recoverSave'), null);
   await navigate('#continueGame');
@@ -111,6 +112,21 @@ try {
   assert.equal(await guest.evaluate(async () => (await import('/src/core/seed.js')).worldSeed), 12345);
   assert.ok(await page.evaluate(async () => (await import('/src/save/campaign.js')).saveCampaign()));
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), key + '.hero.' + choices[0][0]), second);
+  // Continue with the preloaded save, then the older one that needs a different world.
+  await guest.close();
+  await page.goto(base + '?manual' + relayQuery);
+  await page.select('#heroRoster', 'first');
+  await page.click('#playSavedHero');
+  await page.waitForSelector('body.playing');
+  assert.deepEqual(await hero(), ['Rowan', 'ranger', 13, 12345]);
+  await page.goto(base + '?manual' + relayQuery);
+  await page.select('#heroRoster', choices[0][0]);
+  await navigate('#playSavedHero');
+  await page.waitForSelector('body.playing');
+  assert.deepEqual(await hero(), ['Ash', 'mage', 0, JSON.parse(second).seed]);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('#start', { visible: true });
+  assert.equal(await page.$('body.playing'), null);
   assert.deepEqual(errors, []);
   console.log('Separate heroes, save and switch, and hosting the selected campaign passed.');
 } finally {

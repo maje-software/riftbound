@@ -63,6 +63,10 @@ const PAGES = {
         `Lay planks across a river or chasm from the bank. Stairs climb steep banks. Use ${key('e')} at a door, rest at a hearth, and place a banner to mark your home on the map. Build a workbench and choose Tools nearby to upgrade everyone's kit. A forge lets you work on gear with ${key('f')} when safe.`,
       ) +
       article(
+        'Set a home camp',
+        `On the surface, place a Banner and build a Hearth and Workbench within three squares of it. Use ${key('e')} by the banner when safe. Each hero chooses their own home, even in a shared camp. Open the atlas with ${key('m')} to return. On the surface, your camp also counts as a nearby checkpoint. Dismantling any of the three pieces suspends it until repaired.`,
+      ) +
+      article(
         'Dig a mine',
         `Dig the same square four times. Place a shaft with 6 Timber and 2 Iron, then use ${key('e')} to descend or return outside combat. Carve sideways through the dark rock of the Underroads. Try a lantern and bring some planks for pits. Backfill with Raise or restore the old height with Level. Mined seams stay depleted.`,
       ) +

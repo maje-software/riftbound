@@ -1,6 +1,8 @@
 // Non-pausing construction palette. Send an intent through the normal action queue for each stroke.
 import './construction.css';
 import { orderAt, preview } from '../player/build.js';
+import { homePoint, campAt } from '../world/waypoints.js';
+import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { player, input } from '../core/state.js';
 import { present } from '../player/ready.js';
 import { queueAction } from '../core/actions.js';
@@ -9,7 +11,20 @@ import { cam, zoom, ctx as g, liveCanvas } from '../render/canvas.js';
 import { pointer } from '../render/pointer.js';
 import { ghost, surfacePath, planIcon } from '../render/homestead.js';
 import { pickPlot } from '../core/projection.js';
-import { tile, stores, materials, MAT, keyAt, midX, midY, RISE, ROW } from '../world/earthworks.js';
+import {
+  tile,
+  stores,
+  materials,
+  MAT,
+  keyAt,
+  midX,
+  midY,
+  RISE,
+  ROW,
+  closestPiece,
+  nearPiece,
+  CAMP_RANGE,
+} from '../world/earthworks.js';
 import { terrainZ, naturalZ } from '../world/elevation.js';
 import { pages, kit, plans, price, listSupplies, reach, pace } from '../world/plans.js';
 
@@ -35,6 +50,107 @@ function icon(op) {
   }
   return icons.get(op);
 }
+// The project card is a live survey of the structures, including work by other builders.
+const parts = ['flag', 'fire', 'bench'];
+let project,
+  projectText,
+  projectTitle,
+  folded = false;
+function setupProject() {
+  project = document.createElement('aside');
+  project.id = 'campPlan';
+  project.hidden = true;
+  project.innerHTML =
+    '<header><span>Field project</span><button type="button" aria-expanded="true" aria-label="Toggle camp project">−</button></header>' +
+    '<h3></h3><section></section><p></p><button class="supply" type="button" hidden></button>';
+  projectTitle = project.querySelector('h3');
+  projectText = project.querySelector('p');
+  const fold = project.querySelector('header button');
+  fold.onclick = () => {
+    folded = !folded;
+    project.classList.toggle('folded', folded);
+    fold.setAttribute('aria-expanded', String(!folded));
+    fold.textContent = folded ? '+' : '−';
+    fold.blur();
+  };
+  const supply = project.querySelector('.supply');
+  supply.onclick = () => {
+    page = 0;
+    selectPlan(supply.dataset.tool, true);
+    updateBuilding();
+    supply.blur();
+  };
+  for (const op of parts) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.piece = op;
+    b.title = plans[op][0] + ' · ' + listSupplies(price(op));
+    b.setAttribute('aria-label', b.title);
+    b.innerHTML = '<span>' + plans[op][0] + '</span><i></i>';
+    const art = liveCanvas(96, 96);
+    planIcon(art, op, 'prop');
+    b.prepend(art);
+    b.onclick = () => {
+      page = pages.findIndex(([, ops]) => ops.includes(op));
+      selectPlan(op, true);
+      updateBuilding();
+      b.blur();
+    };
+    project.querySelector('section').append(b);
+  }
+  hud.append(project);
+}
+function updateProject() {
+  const surface = player.x < OVERWORLD_WIDTH && player.y < world.h;
+  project.hidden = !surface;
+  if (!surface || folded) return;
+  const flag = closestPiece(player, 'flag', reach + 60);
+  const home = homePoint();
+  const ready = flag && campAt(flag.k);
+  const bound = ready && flag.k === home?.k;
+  const title = bound ? 'Your home camp' : ready ? 'Camp ready' : home ? 'A second camp' : 'Build a home camp';
+  if (projectTitle.textContent !== title) projectTitle.textContent = title;
+  const missing = {};
+  for (const b of project.querySelectorAll('[data-piece]')) {
+    const op = b.dataset.piece;
+    const done = op === 'flag' ? !!flag : nearPiece(flag || player, op, CAMP_RANGE);
+    if (!done) {
+      for (const [mat, n] of Object.entries(price(op))) missing[mat] = (missing[mat] || 0) + n;
+    }
+    if (b.classList.contains('built') !== done) {
+      b.classList.toggle('built', done);
+      b.lastElementChild.textContent = done ? '✓' : '';
+      b.setAttribute('aria-label', b.title + (done ? ' · Built' : ''));
+    }
+    if (b.getAttribute('aria-pressed') !== String(selected === op)) b.setAttribute('aria-pressed', String(selected === op));
+  }
+  for (const mat of Object.keys(missing)) {
+    missing[mat] -= stores[mat];
+    if (missing[mat] <= 0) delete missing[mat];
+  }
+  const supply = project.querySelector('.supply');
+  const need = listSupplies(missing);
+  const tool = missing.wood ? 'axe' : 'pick';
+  const text = need ? plans[tool][0] + ' · Need ' + need : '';
+  if (supply.textContent !== text) {
+    supply.hidden = !need;
+    supply.textContent = text;
+    supply.dataset.tool = tool;
+    supply.title = missing.wood
+      ? 'Gather timber from trees or crates'
+      : 'Mine boulders or dig at least three layers down for a chance of iron';
+  }
+  const note = bound
+    ? 'Return when safe from the atlas (' + prettyKey('m') + ') or journal (' + prettyKey('q') + '). Friends can choose this home too.'
+    : ready
+      ? 'Stand beside the banner and press ' + prettyKey('e') + ' to set your home. Return from the atlas.'
+      : !flag && home
+        ? 'Your current home is marked on the atlas. Choose another banner to move your home.'
+        : !flag
+          ? 'Place a banner, then build the other two pieces within three squares of it.'
+          : 'Keep the hearth and workbench within three squares of the banner to unlock fast travel.';
+  if (projectText.textContent !== note) projectText.textContent = note;
+}
 export const building = () => active;
 export function setupBuilding() {
   hud = document.getElementById('hud');
@@ -56,6 +172,7 @@ export function setupBuilding() {
     pages.map(([title], i) => '<button data-book="' + i + '">' + title + '</button>').join('') +
     '<button data-return="1">Combat <kbd>7</kbd></button></div>';
   hud.append(panel);
+  setupProject();
   document.getElementById('bottom').prepend(button);
   for (const m of materials) count[m] = panel.querySelector('.' + m + ' b');
   strip = panel.querySelector('.blueprints');
@@ -105,6 +222,7 @@ export function toggleBuilding() {
   input.holdAttack = false;
   buildUp();
   panel.hidden = !active;
+  project.hidden = !active;
   hud.classList.toggle('builder', active);
   button.hidden = active || !present();
   if (active) {
@@ -125,6 +243,7 @@ export function updateBuilding() {
     for (const k of [button.querySelector('kbd'), panel.querySelector('[data-return] kbd')]) k.textContent = key;
   }
   if (!active) return;
+  updateProject();
   const values = materials.map((m) => stores[m]).join(',') + '/' + stores.rank + '/' + page;
   if (last === values) return;
   last = values;

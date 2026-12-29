@@ -479,7 +479,8 @@
   gap: 10px;
 }
 #overlay.atForge #start,
-#overlay.atForge #acceptOrigin {
+#overlay.atForge #playSavedHero,
+#overlay.atForge #acceptOrigin:not(.secondary) {
   flex: auto;
   font: 700 clamp(16px, 2.17vh, 22px) var(--title);
   letter-spacing: 0.09em;
@@ -506,8 +507,8 @@
 #overlay.atForge #start::after {
   content: none;
 }
-#overlay.atForge #acceptOrigin::before,
-#overlay.atForge #acceptOrigin::after {
+#overlay.atForge #acceptOrigin:not(.secondary)::before,
+#overlay.atForge #acceptOrigin:not(.secondary)::after {
   content: '◆';
   color: #8f5420;
   font-size: 0.62em;
@@ -829,11 +830,14 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
 }
 #savedHeroes {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: stretch;
   gap: 5px 8px;
 }
 #savedHeroes label {
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
   grid-column: 1 / -1;
   font: 700 13px var(--label);
   color: #f2d395;
@@ -844,9 +848,23 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
   padding-inline: 5px;
   letter-spacing: 0.04em;
 }
-#overlay.atForge #lobby #continueGame {
-  padding-inline: 9px;
+#savedPlace {
+  color: #abe1da;
+  letter-spacing: 0.05em;
+  margin-left: auto;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#overlay.atForge #lobby :is(#continueGame, #playSavedHero) {
+  font: 700 clamp(13px, 1.85vh, 17px) var(--label);
+  padding: 4px 8px;
+  letter-spacing: 0.04em;
+  min-height: 32px;
   margin: 0;
+}
+#overlay.atForge #acceptOrigin.secondary {
+  flex: auto;
+  letter-spacing: 0.08em;
 }
 #heroRoster,
 #visitorRoster {
@@ -864,6 +882,8 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
 }
 
 #heroRoster {
+  font: 600 clamp(13px, 1.89vh, 16px) var(--label);
+  padding-inline: 6px 1px;
   margin: 0;
   min-width: 0;
   text-overflow: ellipsis;

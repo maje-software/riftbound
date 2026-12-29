@@ -104,6 +104,8 @@ export function restoreSavedCampaign(now = false) {
     const d = resumeSlot();
     if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
     restoreWorks(d.works);
+    // Restore felled trees before checking whether the hero can stand at a player-built camp.
+    if (d.geography === 2) restoreScenery(d.scenery, state.time);
     restoreHero(migrateHero(d));
     arrival = restoreCheckpoint(d.checkpoint);
     if (d.geography === 2 && d.atlas) restoreAtlas(d.atlas);
@@ -128,10 +130,10 @@ export function restoreSavedCampaign(now = false) {
     readSeal(d.seal);
     restoreBreach(d);
     restoreRoutes(d.supplies);
-    if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();
     renderGear();
     updateSkillHud();
+    return true;
   } catch (e) {
     const message = 'Campaign could not load. Autosave is off to protect it. Return to the title to import or recover a save.';
     protectSlot(message);

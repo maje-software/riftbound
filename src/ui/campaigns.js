@@ -13,6 +13,7 @@ import {
 import { CLASS_DEFS, RACE_DEFS } from '../player/classes.js';
 import { NET, NET_PARAMS, terrainLab } from '../core/session.js';
 import { worldSeed } from '../core/seed.js';
+import { waypoints } from '../world/waypoints.js';
 import { player } from '../core/state.js';
 import { beginElsewhere, beginning, restoreSavedCampaign, titleSeed } from '../save/campaign.js';
 import { applyProfile, welcomeBack } from './lobby.js';
@@ -28,24 +29,42 @@ function resumeQuery() {
   q.delete('seed');
   return q.toString();
 }
-export function loadCampaign() {
+// Carry a single Continue click across world generation. A later reload still opens the appearance screen.
+const QUICK_PLAY = 'riftbound.continue';
+export function quickPlayRequested() {
+  try {
+    const id = sessionStorage.getItem(QUICK_PLAY);
+    sessionStorage.removeItem(QUICK_PLAY);
+    return !!id && id === slotId && NET_PARAMS.has('resume') && !NET_PARAMS.has('mp');
+  } catch {
+    return false;
+  }
+}
+export function loadCampaign(play = false) {
   if (!readSlot() || NET.role === 'guest') return false;
+  if (play) {
+    try {
+      sessionStorage.setItem(QUICK_PLAY, slotId);
+    } catch {
+      // With session storage blocked, the usual Continue adventure button remains available.
+    }
+  }
   protectSlot('Loading campaign…');
   location.search = resumeQuery();
   return true;
 }
 // Continue in place only when the selected character belongs to the world already built behind the title.
-function continueCampaign() {
+function continueCampaign(play) {
   const d = readSlot();
   if (!d) {
     document.getElementById('sub').textContent = 'Character unavailable. Reload the title or recover a backup.';
     return;
   }
-  if (d.seed !== worldSeed) return loadCampaign();
+  if (d.seed !== worldSeed) return loadCampaign(!!play);
   history.replaceState(null, '', '?' + resumeQuery());
   welcomeBack(d);
   applyProfile();
-  restoreSavedCampaign(true);
+  if (restoreSavedCampaign(true) && player.originLocked) play?.();
 }
 // PLAY SOLO beside a save. True: the page is on its way to a world of its own.
 export const startsElsewhere = () =>
@@ -96,7 +115,13 @@ export async function importFile(input, status) {
     input.value = '';
   }
 }
-export function titleSaves() {
+const ports = {
+  'cutlass-cay': 'Cutlass Cay',
+  'saltwind-dock': 'Saltwind',
+  'bellhaven-dock': 'Bellhaven',
+  homestead: 'Home camp',
+};
+export function titleSaves(play) {
   if (NET_PARAMS.has('mp') || NET_PARAMS.has('resume')) return;
   const box = document.createElement('div'),
     status = document.getElementById('sub');
@@ -110,8 +135,9 @@ export function titleSaves() {
     const row = document.createElement('div');
     row.id = 'savedHeroes';
     row.innerHTML =
-      '<label for="heroRoster">Saved characters</label><select id="heroRoster"></select>' +
-      '<button type="button" id="continueGame" class="secondary">Continue</button>';
+      '<label for="heroRoster">Saved heroes <span id="savedPlace"></span></label><select id="heroRoster"></select>' +
+      '<button type="button" id="continueGame" class="secondary">Restyle</button>' +
+      '<button type="button" id="playSavedHero">Continue</button>';
     const select = row.querySelector('select');
     const labels = titleHeroes.map((hero) =>
       [hero.heroName || 'Wanderer', heroLabel(hero), RACE_DEFS[hero.avatar.raceId]?.name].filter(Boolean).join(' · '),
@@ -127,13 +153,22 @@ export function titleSaves() {
       observeSlot(select.value);
       recovery();
     };
-    row.querySelector('button').onclick = continueCampaign;
+    row.querySelector('#continueGame').onclick = () => continueCampaign();
+    row.querySelector('#playSavedHero').onclick = () => continueCampaign(play);
     document.getElementById('originPicker').before(row);
   }
   function recovery() {
     box.querySelector('#recoverSave')?.remove();
-    const resume = document.getElementById('continueGame');
-    if (resume) resume.disabled = !readSlot();
+    const resume = document.getElementById('playSavedHero');
+    if (resume) {
+      const d = readSlot();
+      resume.disabled = document.getElementById('continueGame').disabled = !d;
+      const key = d?.checkpoint;
+      const place = waypoints.find((w) => w.id === key)?.name || (Object.hasOwn(ports, key) && ports[key]);
+      document.getElementById('savedPlace').textContent = d ? place || '' : 'Backup only';
+      const select = document.getElementById('heroRoster');
+      select.title = select.selectedOptions[0]?.textContent || '';
+    }
     const backup = readSlot(true);
     if (!backup) return;
     const recover = document.createElement('button');

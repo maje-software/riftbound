@@ -1,6 +1,7 @@
 // Cut banks, walkable surfaces and modular buildings. The palette uses the same artwork as the world.
 import { ctx as g, cam, W, H, onSurface } from './canvas.js';
 import { player, state, slotById } from '../core/state.js';
+import { homePoint } from '../world/waypoints.js';
 import { DEEP } from '../core/constants.js';
 import { naturalZ, terrainZ } from '../world/elevation.js';
 import { ROW, RISE, TILE, eachTile, tile, midX, midY, raisedWall } from '../world/earthworks.js';
@@ -217,12 +218,24 @@ function prop(kind, c) {
     beam(-25, -44, 8, 43);
   } else if (kind === 'post') column(0, 0, 54);
   else if (kind === 'flag') {
+    const home = c && homePoint()?.k === c.k;
+    if (home) {
+      light(0, -27, 59, '#3ee9bf');
+      for (let j = 0; j < 5; j++) {
+        const age = (state.time * 0.4 + j / 5) % 1;
+        oval(-4 + Math.cos(j * 13 + age * 4) * 22, -age * 91, 1.6, 2.4, '#afffe8');
+      }
+    }
     column(-9, 0, 78);
     const d = Math.sin(state.time * 3) * 4;
-    slope([-7, -71, 22, -69 + d, 32, -59 + d, 22, -52 + d, 24, -32 + d, 8, -41, -7, -39], '#932338', ink, 2.7);
+    slope([-7, -71, 22, -69 + d, 32, -59 + d, 22, -52 + d, 24, -32 + d, 8, -41, -7, -39], home ? '#13665f' : '#932338', ink, 2.7);
     ray(-5, -68, 21, -66 + d, gold, 2);
     gem(9, -54 + d / 2, 8, '#f4ad44');
-    gem(9, -54 + d / 2, 4, '#9d2c43');
+    gem(9, -54 + d / 2, 4, home ? '#9fffee' : '#9d2c43');
+    if (home) {
+      light(-9, -85, 29, '#6ffff1');
+      gem(-9, -86 + 2 * Math.sin(state.time * 2.5), 5, '#8fffd7', '#fff5c2');
+    }
   } else if (kind === 'torch') {
     column(-4, -1, 56);
     beam(-10, -56, 29, 6);

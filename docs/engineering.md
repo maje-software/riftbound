@@ -29,11 +29,15 @@
 
 ### Shared terrain
 
-The [join revision](../src/net/joinSeed.js) is `earthworks-30`. A guest submits a tool and target through the action queue. The host checks the slot, reach, site state, occupancy and price before applying a stroke. Terrain orders carry the previous packed cell and upgrades carry the previous rank. A stale order cannot charge the party for a competing change. A repeated harvest also has to find a live resource.
+The [join revision](../src/net/joinSeed.js) is `hearths-31`. A guest submits a tool and target through the action queue. The host checks the slot, reach, site state, occupancy and price before applying a stroke. Terrain orders carry the previous packed cell and upgrades carry the previous rank. A stale order cannot charge the party for a competing change. A repeated harvest also has to find a live resource.
 
 [Earthworks](../src/world/earthworks.js) indexes 60-unit squares by 720-unit chunks. Use `naturalZ` to target the original footprint and `terrainZ` to stand on its edited surface. Never reorder the floor, prop or roof tables. Each optional campaign `works` record holds shared stock and alternating cell IDs and packed states. Negative keys identify exhausted resource nodes. Preserve obstacle and island prop ordering. The deepest mined layer survives backfill to prevent repeat ore rewards. Older campaigns start with an empty grid. The archive rejects duplicate records and incomplete ladder pairs.
 
 A host sends changes since each receiver’s revision on the existing ordered snapshots. State 4 deletes a restored empty plot. A full join, resync or receiver more than 1,024 mutations behind gets a replacement grid. The host campaign carries these changes across sessions. Export regularly as very extensive works can increase browser storage use. There are no per-player land claims.
+
+Each hero’s optional `progress.hearth` stores the world seed and banner cell. [Waypoints](../src/world/waypoints.js) resolve it against the current world, check for a hearth and workbench and test the landing. The host repeats the check on travel. Restore construction and felled trees before the checkpoint. Guests receive their own selection in private progress snapshots. A visitor’s home does not attach to structures in a different seed.
+
+[Saved heroes](../src/ui/campaigns.js) can enter directly or restyle before play. Cross-world Continue carries the selected slot in session storage for a single reload. Recovery, imports and hosting still pass through the normal title. Run `npm test -- "local characters and hosting"` for the two paths and `npm test -- Wayfinder` for rollback, journal navigation and tutorial pins.
 
 Run `npm test -- Earthworks` for [solo traversal and save checks](../tests/earthworks.mjs) and [two-client construction, spending, shafts and rejoining](../tests/earthworks-online.mjs).
 

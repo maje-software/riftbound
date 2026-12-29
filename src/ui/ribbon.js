@@ -110,7 +110,9 @@ export function destinations(lead) {
     const button = box.firstElementChild;
     const d =
       target && (otherLayer(player, target) || Math.round(Math.hypot(player.x - target.x, player.y - target.y) / 10) + ' m');
-    const label = '◇  ' + (target?.name?.startsWith('Ferry to') ? target.name : options[0][1]) + (d ? ' · ' + d : '');
+    const marked = target && !isActive(lead) && pin.at?.giver === lead.giver;
+    const title = target?.name?.startsWith('Ferry to') ? target.name : options[0][1];
+    const label = (marked ? '✓  ' + target.name + ' marked' : '◇  ' + title) + (d ? ' · ' + d : '');
     if (button.textContent !== label) button.textContent = label;
   }
 }

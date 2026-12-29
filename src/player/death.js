@@ -27,7 +27,7 @@ import {
 import { fightOf, fights } from '../encounters/fights.js';
 import { cows, enemies, respawnPoint } from '../world/map.js';
 import { groundY } from '../world/layers.js';
-import { waypoints } from '../world/waypoints.js';
+import { waypoints, homePoint } from '../world/waypoints.js';
 import { collides } from '../world/collision.js';
 import { putHome } from '../enemies/mobs.js';
 import { endBuffs } from './buffs.js';
@@ -114,7 +114,13 @@ export function mayWake(w) {
 export function nearestStone(from = player) {
   const at = doorOf(pocketAt(from.x, from.y)) || { x: from.x, y: groundY(from.y) };
   const distance = (w) => Math.hypot(w.x - at.x, w.y - groundY(at.y));
-  return waypoints.filter(mayWake).sort((a, b) => distance(a) - distance(b))[0];
+  const best = waypoints.filter(mayWake).sort((a, b) => distance(a) - distance(b))[0];
+  // A new camp competes with nearby stones on the surface only. Keep special entrances and voyages intact.
+  if (from === player && !player.voyage && !player.boarding && from.y < SKY && !pocketAt(from.x, from.y)) {
+    const camp = homePoint();
+    if (camp && (!best || distance(camp) < distance(best))) return camp;
+  }
+  return best;
 }
 // Where the current player wakes after a death.
 export function returnStone() {

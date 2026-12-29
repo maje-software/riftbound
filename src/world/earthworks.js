@@ -53,17 +53,27 @@ export function eachTile(x, y, w, h, visit) {
         }
     }
 }
-export function nearPiece(a, kind, r) {
-  if (!grid.size) return false;
+export function closestPiece(a, kind, r) {
+  if (!grid.size) return;
+  let found;
   const k = keyAt(a.x, a.y),
     n = Math.ceil(r / TILE);
   for (let j = -n; j <= n; j++)
     for (let i = -n; i <= n; i++) {
       const c = grid.get(k + i + j * ROW);
-      if (c?.prop === kind && Math.hypot(a.x - c.x, a.y - c.y) < r) return true;
+      if (c?.prop !== kind) continue;
+      const d = Math.hypot(a.x - c.x, a.y - c.y);
+      if (d < r) {
+        r = d;
+        found = c;
+      }
     }
-  return false;
+  return found;
 }
+export const nearPiece = (a, kind, radius) => !!closestPiece(a, kind, radius);
+// A banner links stations within three squares. Players may share a complete camp but choose homes individually.
+export const CAMP_RANGE = TILE * 3 + 0.01;
+export const sheltered = (c) => c?.prop === 'flag' && nearPiece(c, 'fire', CAMP_RANGE) && nearPiece(c, 'bench', CAMP_RANGE);
 export function validKey(k) {
   if (!Number.isSafeInteger(k) || k < 0 || k > ROW * 3000) return false;
   const x = midX(k),

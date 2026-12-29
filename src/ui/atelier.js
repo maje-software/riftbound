@@ -167,6 +167,7 @@ export function setupAtelier(root, profile, save) {
     back = actions.querySelector('#backOrigin');
   if (resume) {
     accept.textContent = 'Create new hero';
+    accept.classList.add('secondary');
     accept.setAttribute('aria-label', 'Create new hero');
   }
   const stage = query('.turntable'),

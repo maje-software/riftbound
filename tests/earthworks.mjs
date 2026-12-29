@@ -61,6 +61,10 @@ try {
   });
   await page.keyboard.press('7');
   await page.waitForSelector('#construction', { visible: true });
+  await page.click('#campPlan [data-piece=bench]');
+  await page.waitForSelector('[data-plan=bench][aria-pressed=true]');
+  await page.click('#campPlan .supply');
+  await page.waitForSelector('[data-plan=axe][aria-pressed=true]');
   await page.click('[data-plan=pick]');
   const at = await page.evaluate(() => {
     const x = W.midX(centerCell + 1),
@@ -226,6 +230,36 @@ try {
   });
   await takePicture(page, 'crossing');
   assert.equal(result.rank, 2);
+  await page.evaluate(() => {
+    const k = centerCell;
+    const at = () => W.keyAt(S.player.x, S.player.y);
+    const recall = () => {
+      A.queueAction({ type: 'frontAction', op: 'travel', id: 'homestead' });
+      step();
+    };
+    moveToCell(k);
+    W.deposit({ wood: 10, stone: 4, iron: 1 });
+    go('flag', k);
+    check(!T.campAt(k), 'no camp without a hearth');
+    go('fire', k + 1);
+    check(T.campAt(k) && !T.homePoint(), 'a finished camp must be chosen');
+    A.queueAction({ type: 'interact' });
+    step();
+    check(T.homePoint()?.k === k, 'attune to camp');
+    check(P.campaignData().checkpoint === 'homestead' && P.saveCampaign(), 'save beside a banner');
+    moveToCell(k + W.ROW * 3);
+    recall();
+    check(at() === k, 'atlas return');
+    moveToCell(k + W.ROW * 3);
+    W.restoreWorks();
+    check(!T.homePoint(), 'no stale camp');
+    check(P.restoreSavedCampaign(true) && at() === k && T.homePoint()?.k === k, 'restore camp before checkpoint');
+    go('remove', k + 1);
+    check(!T.homePoint(), 'no return after salvage');
+    moveToCell(k + W.ROW * 3);
+    recall();
+    check(at() === k + W.ROW * 3, 'stale travel rejected');
+  });
   assert.equal(await page.evaluate((i) => F.scenery[i].hp, saved), 0);
   assert.deepEqual(errors, []);
   console.log('Gather, mining, movement, shaft, tunnel, door, tools, forge and restore passed.');

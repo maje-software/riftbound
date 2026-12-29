@@ -360,6 +360,11 @@ header+.tier:before{display:none}
 #frontPanel .entries h4{margin:0 0 2px;padding:8px 12px;border-block:1px solid #785331;color:#ffdc88;background:linear-gradient(#52321f,#331d14);font:700 15px var(--title)}
 #frontPanel .entries>p{padding:5px 12px}
 #frontPanel .entries button{display:flex;align-items:center;width:100%;text-align:left;text-transform:none;letter-spacing:.015em;font-size:16px;gap:10px;padding:10px;border:0;border-bottom:1px solid #59432966;border-radius:0;box-shadow:none;background:transparent}
+.entries .worldLeads summary{cursor:pointer;font:700 15px var(--label);letter-spacing:.07em;text-transform:uppercase;color:#f2d395;padding:13px;background:linear-gradient(90deg,#10242c,#263234);border-bottom:1px solid #96704470}
+.entries .worldLeads summary:hover{color:#fff2c8;background:#274349}
+#frontPanel .campEntry{background:linear-gradient(100deg,#123639,#0d1a27);border:1px solid #62978d82;border-left:3px solid #68c4ae;padding:11px 16px;margin-top:14px}
+#frontPanel .campEntry b{color:#ffe0a5}
+#frontPanel .campEntry p{margin:4px 0 0;color:#c0d8dc}
 .entries i{flex:none;display:grid;place-content:center;width:23px;height:23px;border:1px solid #bc914b;color:#ffdd81;background:#302518;font:700 17px var(--label);border-radius:50%}
 .entries small{display:block;color:#bfb7a9;font:500 11px system-ui;margin-top:3px}
 #frontPanel .entries button:is(.selected,:hover){background:linear-gradient(90deg,#8f6032aa,#ad783f33);color:#ffefbd}

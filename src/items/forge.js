@@ -21,7 +21,7 @@ import { bag, gear, player, state } from '../core/state.js';
 import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency, pay } from './loot.js';
 import { frontQuests, milestoneXP, gainXp, progress } from '../player/progress.js';
-import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
+import { atForge, homePoint, safeTravel, waypoints } from '../world/waypoints.js';
 import { teleportTo } from '../player/teleport.js';
 
 export const greatCost = { coin: 100 };
@@ -70,8 +70,12 @@ export function frontAction(a) {
   const p = progress();
   switch (a.op) {
     case 'travel': {
-      const w = waypoints.find((w) => w.id === a.id);
-      if (!w || !p.waypoints.includes(w.id) || !safeTravel()) return;
+      const home = a.id === 'homestead';
+      const w = home ? homePoint() : waypoints.find((w) => w.id === a.id);
+      if (home && !w) return toast('Camp unavailable · check the banner, hearth and workbench');
+      if (!w || (!home && !p.waypoints.includes(w.id))) return;
+      if (player.voyage || player.boarding || player.dive || player.rising || player.shaftUntil || !safeTravel())
+        return toast('Travel when safe and on solid ground');
       teleportTo(w.x, w.y);
       state.talentsPaused = false;
       uiChanged('frontClose');

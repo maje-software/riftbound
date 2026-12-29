@@ -12,7 +12,7 @@ import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
 import { progress, xpToNext } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { startAtHomeland, homeCamp } from '../world/homelands.js';
-import { waypoints } from '../world/waypoints.js';
+import { waypoints, homePoint } from '../world/waypoints.js';
 import { dock, port, cay } from '../world/tide.js';
 import { pirate, range } from '../world/navigation.js';
 import { chestOpened, chests } from '../world/chests.js';
@@ -60,14 +60,14 @@ export function restoreCheckpoint(key) {
   if (player.voyage) player.voyage = null;
   if (player.boarding) player.boarding = null;
   if (player.moored) player.moored = null;
-  const w =
-    key === 'saltwind-dock'
-      ? { ...port, name: 'Saltwind' }
-      : key === 'cutlass-cay'
-        ? { ...pirate.land, name: cay.name }
-        : key === 'bellhaven-dock'
-          ? { ...dock, name: 'Bellhaven' }
-          : waypoints.find((o) => o.id === key && mayWake(o));
+  let w;
+  if (key === 'homestead') {
+    w = homePoint();
+    if (!w && !homeCamp()) w = waypoints.find((o) => o.id === 'home' && mayWake(o));
+  } else if (key === 'saltwind-dock') w = { ...port, name: 'Saltwind' };
+  else if (key === 'cutlass-cay') w = { ...pirate.land, name: cay.name };
+  else if (key === 'bellhaven-dock') w = { ...dock, name: 'Bellhaven' };
+  else w = waypoints.find((o) => o.id === key && mayWake(o));
   if (w) {
     player.x = w.x;
     player.y = w.y;

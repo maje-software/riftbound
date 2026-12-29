@@ -21,7 +21,7 @@ export const plans = {
   post: ['Column', 'Carved timber pillar for porches and piers.', { wood: 1 }, 'prop'],
   torch: ['Lantern', 'A warm pool of light. Especially useful underground.', { wood: 1, stone: 1 }, 'prop'],
   fire: ['Hearth', 'Rest by the fire to heal between encounters.', { wood: 4, stone: 3 }, 'prop'],
-  flag: ['Banner', 'Raise the sunburst standard over your camp.', { wood: 2, iron: 1 }, 'prop'],
+  flag: ['Banner', 'Add a hearth and workbench within three squares to unlock a home on the surface.', { wood: 2, iron: 1 }, 'prop'],
   bench: ['Workbench', 'Stand close to craft better tools for everyone in this world.', { wood: 5, stone: 2 }, 'prop'],
   anvil: ['Forge', 'Use the equipment forge here when safe on the mainland.', { stone: 8, iron: 4 }, 'prop'],
   upgrade: ['Tools', 'Craft at a workbench. Iron speeds up work. Crystal tools also increase ore yields.'],

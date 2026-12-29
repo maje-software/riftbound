@@ -485,7 +485,7 @@ const PAGES = {
   attacks: [
     'Boss attacks',
     () =>
-      '<p>Once wounded, many bosses mix these attacks into their usual moves. The same pattern never follows itself. Watch for a faster rhythm at 65% and 30% health.</p>' +
+      '<p>Some wounded bosses add a signature attack. Others alternate between a few patterns. Watch for a faster rhythm at 65% and 30% health.</p>' +
       Array.from(bossTactics, ([name, tip]) => article(name, tip)).join(''),
   ],
   raid: [

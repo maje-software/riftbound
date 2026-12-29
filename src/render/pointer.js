@@ -1,7 +1,17 @@
 // Store the real pointer in CSS pixels. Every rendered frame has its own interpolated camera and zoom.
 import { pickGround } from '../core/projection.js';
 import { player, state } from '../core/state.js';
-import { canvas, ctx, zoom, cam } from './canvas.js';
+import { canvas, liveCanvas, zoom, cam } from './canvas.js';
+
+// Keep the reticle above the HUD without intercepting clicks on the portrait or action bar.
+const reticle = liveCanvas(56, 56);
+const ctx = reticle.getContext('2d');
+reticle.setAttribute('aria-hidden', 'true');
+reticle.style.cssText =
+  'position:fixed;left:-14px;top:-14px;width:28px;height:28px;pointer-events:none;z-index:10000';
+reticle.hidden = true;
+document.body.append(reticle);
+let hostile;
 
 export const pointer = { x: 0, y: 0, inside: false };
 export const drawnAim = { x: 0, y: 0, known: false };
@@ -13,12 +23,14 @@ export function trackPointer(e) {
 }
 export function leavePointer() {
   pointer.inside = drawnAim.known = false;
+  reticle.hidden = true;
   canvas.style.cursor = '';
 }
 export function locatePointer() {
   // Never write this sample into a player's input. A remote cast may still be using that slot.
   drawnAim.known = pointer.inside && state.started && !state.dead && !state.talentsPaused && !state.shopOpen;
   if (!drawnAim.known) {
+    reticle.hidden = true;
     if (canvas.style.cursor) canvas.style.cursor = '';
     return;
   }
@@ -28,13 +40,17 @@ export function locatePointer() {
   drawnAim.planeY = y;
 }
 
-// The reticle and its immediate background are presented in the same frame, even on
-// browsers that use a separate hardware cursor plane during accelerated canvas blits.
 export function drawReticle(target) {
   if (!drawnAim.known) return;
   if (canvas.style.cursor !== 'none') canvas.style.cursor = 'none';
+  reticle.style.transform = `translate(${pointer.x}px,${pointer.y}px)`;
+  reticle.hidden = false;
+  if (hostile === !!target) return;
+  hostile = !!target;
+  ctx.clearRect(0, 0, 56, 56);
   ctx.save();
-  ctx.translate(pointer.x, pointer.y);
+  ctx.scale(2, 2);
+  ctx.translate(14, 14);
   ctx.lineCap = 'round';
   const accent = target ? '#ffbe7b' : '#fff3cb';
   ctx.beginPath();

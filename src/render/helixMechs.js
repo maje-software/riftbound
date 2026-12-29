@@ -265,6 +265,27 @@ function twins({ t, k, look, e }) {
   const side = moon ? -1 : 1;
   const lean = (drive * 0.36 - pull * 0.28) * side;
   at((drive - pull) * 15 * side, -81 + sin(4 * t) * 9 - pull * 13 + drive * 7, lean, side, 1, () => {
+    // Only Umbra carries the suspended crescent. Lux's rays slide out on separate rails.
+    if (moon) {
+      at(0, -17, 0.24 * sin(t * 2) + drive * 0.62, 1, 1, () => {
+        p('#314795', 'M-86 -64 Q0 60 86 -64 C73 65 -73 65 -86 -64Z', ink, 6);
+        line(ice, 4, 'M-86 -64 Q0 60 86 -64');
+        for (const s of [-1, 1]) {
+          const y = -74 + sin(t * 3 + s) * 8;
+          diamond(86 * s, y, 7, 16, ice, ink, 3);
+          star(86 * s, y, 9, white, t);
+        }
+      });
+    } else {
+      for (let i = 0; i < 12; i++) {
+        at(0, -9, (i * tau) / 12 + t * 0.22 + drive * 0.55, 1, 1, () => {
+          const r = 57 + (i % 2) * 9 + 18 * pull;
+          diamond(0, -r, 9, 23, gilt, ink, 3);
+          diamond(0, -r, 4, 19, gold);
+          star(0, -r - 14, 6, white, t);
+        });
+      }
+    }
     pair((s) => {
       at(12, 14, -0.27 + s * (0.18 + 0.58 * drive) + sin(t * 3 + s) * 0.14, 1, 1, () =>
         piece('saber-leg' + c, () => {
@@ -503,6 +524,16 @@ function gardener({ e, t, k, look, step, lift }) {
   }
   legs(false);
   at(0, y, 0, 1, 1, () => {
+    // A living canopy unfolds above the seed vault.
+    for (let i = -3; i <= 3; i++) {
+      const u = i * 0.46 + sin(t * 2 + i) * 0.08 + drive * i * 0.09;
+      at(0, -12, u, 1, 0.86 + 0.16 * cos(i) + 0.19 * pull, () => {
+        p('#164a44', 'M0 -26 Q-39 -76 0 -123 Q38 -72 0 -26Z', ink, 4);
+        fill('#419649', 'M0 -35 L-16 -74 0 -120Z');
+        line(jade, 2, 'M0 -40V-115M0 -66L12 -83M0 -80L-10 -92');
+        diamond(0, -116, 5, 10, gold, ink, 2);
+      });
+    }
     // The seed vault opens on six hinge plates, then expels the seed pods.
     pair((side) => {
       for (let i = 0; i < 3; i++) {

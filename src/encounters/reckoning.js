@@ -26,49 +26,39 @@ function cue(e, name) {
   const to = slots.filter((s) => within(s.avatar, e)).map((s) => s.id);
   emit({ type: 'sfx', name, to, x: e.x, y: e.y });
 }
-// Different enemy families favour different combinations. A draw never repeats the most recent cast.
-const war = ['clock', 'gate', 'blades', 'fault'];
-const fire = ['kiln', 'meteors', 'fault', 'blades', 'gate'];
-const cold = ['winter', 'gate', 'choir', 'meteors', 'fault'];
-const dark = ['abyss', 'sundial', 'blades', 'choir', 'gate'];
-const blood = ['blood', 'choir', 'blades', 'sundial', 'meteors'];
-const wood = ['thorn', 'gate', 'meteors', 'choir'];
-const water = ['tide', 'gate', 'sundial', 'fault'];
+// Opt in by encounter. An unlisted boss uses only its authored moves.
 const decks = {
-  hearthwyrm: fire,
-  clockmaker: war,
-  horrorGod: dark,
-  voidEntity: dark,
-  riftTitan: cold,
-  ancientOne: cold,
-  matriarch: cold,
-  bellguard: water,
-  brine: water,
-  waykeeper: wood,
-  amathis: blood,
-  hemon: blood,
-  orryx: ['rose', 'sundial', 'fault', 'choir', 'blades'],
-  maw: ['dawn', 'choir', 'sundial', 'gate', 'blades'],
+  clockmaker: ['clock', 'gate', 'blades'],
+  horrorGod: ['abyss', 'choir', 'sundial'],
+  voidEntity: ['abyss', 'fault', 'sundial'],
+  riftTitan: ['winter', 'fault', 'glacier'],
+  ancientOne: ['winter', 'glacier'],
+  amathis: ['blood', 'choir', 'blades'],
+  orryx: ['rose', 'sundial', 'fault', 'blades'],
+  maw: ['dawn', 'choir', 'gate'],
 };
+const wick = ['kiln', 'meteors', 'fault'];
+const brass = ['clock', 'sundial', 'blades'];
+const hart = ['thorn', 'roots'];
+const undertow = ['tide', 'undertow'];
 function deck(e) {
-  if (e.sami) return wood;
-  if (e.kind === 'covenantBoss') return [wood, dark, fire][e.wing] || wood;
-  if (e.kind === 'lanternling') return [fire, dark, war][e.role] || war;
-  if (e.kind === 'hearthwyrm' && e.cast === 'hydra') return ['kiln', 'sundial', 'choir', 'blades', 'gate'];
-  return decks[e.kind] || war;
+  if (e.kind === 'lanternling') return e.role === 0 ? wick : e.role === 2 ? brass : null;
+  if (e.kind === 'waykeeper') return e.site === 'briar' ? hart : null;
+  if (e.kind === 'brine') return e.index === 3 ? undertow : null;
+  return decks[e.kind];
 }
-// Trigger on engagement, never on the entrance animation. Some older world bosses predate the boss flag.
-const legacyBosses = new Set(['voidEntity', 'horrorGod', 'ancientOne', 'matriarch', 'amathis']);
+const legacyBosses = new Set(['voidEntity', 'horrorGod', 'ancientOne', 'amathis']);
 function engaged(e) {
-  if (e.kind === 'helixMech') return false;
-  if (!e.sami && !e.boss && !e.dungeonBoss && !legacyBosses.has(e.kind)) return false;
+  if (!e.boss && !e.dungeonBoss && !legacyBosses.has(e.kind)) return false;
   if (e.practice || e.friend || e.hp <= 0 || e.hp >= e.max || e.asleep > 0 || e.arrival > 0 || e.act === 'slumber') return false;
-  if (e.sami && e.ai?.state !== 'combat') return false;
-  return !['mawEcho', 'bloodMirror', 'heartAbbess', 'redMarshal'].includes(e.kind);
+  return !!deck(e);
 }
 const within = (a, e) =>
   !a.voyage && !a.fallT && Math.hypot(a.x - e.x, a.y - e.y) < 1050 && pocketAt(e.x, e.y) === pocketAt(a.x, a.y);
 const names = {
+  glacier: 'Glacier Teeth',
+  roots: 'Briar Fork',
+  undertow: 'Undertow',
   meteors: 'Starfall Hunt',
   choir: 'Hollow Choir',
   blades: 'Crown of Knives',
@@ -76,7 +66,7 @@ const names = {
   sundial: 'Black Sundial',
   fault: 'Mirror Fault',
 };
-// The two den bosses have mandatory routes through ice waves and frozen time.
+// The Ancient One has mandatory routes through ice waves and frozen time.
 // Chain a new attack directly after a normal strike, never out of those sequences.
 const denOpeners = new Set(['swipe', 'roar', 'shoulder', 'shards', 'howl']);
 const plans = new Map();
@@ -91,7 +81,7 @@ export function resetReckonings() {
 function cast(e, plan, targets, shape) {
   const p = plan.phase;
   const [school, ...pool] = deck(e);
-  const style = pick(pool.filter((k) => k !== plan.last));
+  const style = pool.length === 1 ? pool[0] : pick(pool.filter((k) => k !== plan.last));
   plan.last = style;
   const target = pick(targets),
     lock = ahead(target, 0.24);
@@ -144,7 +134,29 @@ function cast(e, plan, targets, shape) {
       delay: wait,
       lasts: 1.85 - 0.15 * p,
     });
+  const towards = Math.atan2(lock.y - e.y, lock.x - e.x);
+  const bud = (angle, distance, wait, r) =>
+    add({ x: lock.x + distance * cos(angle), y: lock.y + distance * sin(angle) }, { kind: 'circle', r, delay: delay + wait });
   switch (style) {
+    case 'glacier':
+      // Ice closes in from both ends of a ridge, finishing on the predicted footprint.
+      for (let j = 3 + p; j >= 0; j--) {
+        const offset = (3 + p - j) * 0.17;
+        bud(towards + PI / 2, j * 104, offset, 69);
+        if (j) bud(towards - PI / 2, j * 104, offset, 69);
+      }
+      return;
+    case 'roots':
+      // The trunk grows past the mark and splits into two curling branches.
+      bud(towards, 0, 0, 93);
+      for (let j = 1; j <= 3 + p; j++) for (const side of [-1, 1]) bud(towards + side * (0.36 + j * 0.15), j * 89, j * 0.23, 63);
+      return;
+    case 'undertow':
+      // A receding surf line pulls back to the point where the target was standing.
+      for (let j = 3; j > 0; j--)
+        add(lock, { kind: 'donut', r0: j * 118, r: j * 118 + 102, delay: delay + (3 - j) * (0.58 - p * 0.06) });
+      add(lock, { kind: 'circle', r: 112, delay: delay + 3 * (0.58 - p * 0.06) });
+      return;
     case 'blades':
       if (p > 0) add(lock, { kind: 'donut', r0: 186, r: 378, delay: delay + 0.21 });
       blades();
@@ -189,7 +201,7 @@ function cast(e, plan, targets, shape) {
       if (p > 0) add(lock, { kind: 'circle', r: 135, delay: delay + 1.38 });
     }
   }
-  if (p === 2 && !['choir', 'fault', 'meteors'].includes(style)) add(lock, { kind: 'circle', r: 148, delay: delay + 1.73 });
+  if (p === 2 && style === 'sundial') add(lock, { kind: 'circle', r: 148, delay: delay + 1.73 });
 }
 // Called by the same fight that advances the shared shape list. No second network clock or hazard list.
 export function tickReckonings(awake, shape, clearShapes) {
@@ -202,7 +214,7 @@ export function tickReckonings(awake, shape, clearShapes) {
       plans.set(e, plan);
     }
     plan.seen = now;
-    const den = e.kind === 'matriarch' || e.kind === 'ancientOne';
+    const den = e.kind === 'ancientOne';
     const followUp = plan.followUp && e.act === 'walk';
     if (den) plan.followUp = false;
     const phase = e.hp <= e.max * 0.3 ? 2 : e.hp <= e.max * 0.65 ? 1 : 0;
@@ -233,7 +245,7 @@ export function tickReckonings(awake, shape, clearShapes) {
     }
     cast(e, plan, targets, shape);
     if (den) e.ai.next = 4.4; // Let the last moving wall clear before another ice sequence.
-    plan.next = now + random(5.6, 7.9) - phase * 1.13;
+    plan.next = now + (deck(e).length === 2 ? random(9, 12) : random(5.6, 7.9)) - phase * 1.13;
   }
   for (const [e, plan] of plans)
     if (plan.seen !== now) {

@@ -118,11 +118,72 @@ export function drawGate(s, wait, at) {
   }
   g.restore();
 }
+// Leave the hazard perimeter to drawArea. Inside it, each family has its own moving silhouette.
+function signature(s, t) {
+  const c = s.color;
+  const load = Math.min(1, s.age / s.delay);
+  const hit = Math.max(0, t / 0.4);
+  g.globalAlpha *= 1 - hit;
+  if (s.school === 'tide') {
+    // Foam crests move inwards across the wet band. Keep the eye clear.
+    const r = s.r - (s.r - (s.r0 || 0)) * (0.12 + 0.72 * load);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12 - s.age * 0.8;
+      ring(r, 6, '#115b88', a, 0.39);
+      ring(r, 3, ivory, a, 0.27);
+      spot(g, r * cos(a), r * sin(a), 5, 5, c);
+    }
+    return;
+  }
+  const r = s.r * (0.45 + 0.45 * load + hit * 0.14);
+  if (s.school === 'winter') {
+    g.rotate(s.age * 0.33);
+    for (let i = 0; i < 6; i++) {
+      g.rotate(PI / 3);
+      stroke(g, 7, ink, 0, 0, 0, -r);
+      stroke(g, 3, ivory, 0, 0, 0, -r);
+      stroke(g, 3, c, -r * 0.2, -r * 0.8, 0, -r * 0.56, r * 0.2, -r * 0.8);
+      gem(g, 0, -r * 0.38, 6, r * 0.29, c);
+    }
+  } else if (s.school === 'thorn') {
+    for (let i = 0; i < 5; i++) {
+      g.rotate(tau / 5);
+      const w = r * (0.24 + sin(i + s.age * 4) * 0.06);
+      plane(g, ink, 0, 0, -w, -r * 0.53, 0, -r, w, -r * 0.62);
+      plane(g, '#48a550', 0, 0, -w * 0.84, -r * 0.53, 0, -r * 0.9);
+      stroke(g, 2.5, c, 0, 0, 0, -r * 0.87);
+    }
+    spot(g, 0, 0, 8, 8, ivory);
+  } else {
+    // A falling ember breaks out of a ragged plume.
+    const y = -120 * (1 - load);
+    light(g, 0, y, 76, '#ff5600bb');
+    for (let j = -2; j <= 2; j++) {
+      const x = j * 9;
+      plane(
+        g,
+        j % 2 ? '#ffb421' : '#e3481b',
+        x - 10,
+        y,
+        x + 6 * sin(s.age * 16 + j),
+        y - 62 - 17 * cos(j + s.age * 11),
+        x + 9,
+        y,
+      );
+    }
+    gem(g, 0, y, 22, 27, ink);
+    gem(g, 0, y, 17, 22, c);
+    gem(g, 0, y, 9, 14, ivory);
+  }
+  if (t >= 0) flare(0, 0, c, hit);
+}
 export function drawSeal(s) {
   const t = s.age - s.delay,
     c = s.color;
   g.save();
-  if (t < 0) {
+  if (s.school === 'winter' || s.school === 'thorn' || s.school === 'tide' || s.school === 'kiln') {
+    if (t < 0.4) signature(s, t);
+  } else if (t < 0) {
     g.rotate(s.age * 0.45);
     for (let j = 0; j < 12; j++) {
       g.rotate(PI / 6);

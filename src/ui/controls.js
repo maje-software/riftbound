@@ -314,6 +314,8 @@ export function setupControls() {
     mouseKeys.set(e.button, key);
     if (key === 'mouse2') walkToCursor();
     else if (key === 'mouse0') {
+      // Keep an attack drag on the game even over HUD buttons. Up/cancel releases capture.
+      if (e.isTrusted && e.pointerType !== 'touch') canvas.setPointerCapture(e.pointerId);
       input.holdAttack = true;
       queueAction({ type: 'attack', aim: { x: mouseWorld.x, y: mouseWorld.y } });
     } else if (key !== 'unbound') relayPointer(key, true);

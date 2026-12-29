@@ -36,7 +36,7 @@ export const CLASS_DEFS = {
       'Charge · rush or dive at a foe and ready a finisher',
     ],
     sounds: ['iceslash', 'slam', 'wave', 'heal', 'dash'],
-    cost: [6.5, 10, 11, 12.5, 9],
+    cost: [0, 10, 11, 12.5, 9],
     cd: [0.84, 2.1, 20, 5.5, 3],
   },
   necromancer: {

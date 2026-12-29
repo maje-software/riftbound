@@ -21,7 +21,7 @@ Use [class abilities](../src/player/abilities/), [specialisation signatures](../
 
 ## Mounted and flying combat
 
-Aimed Shot, Soulbolt, Arcane Bolt, Sanguine Orb and both forms of Nightblades cost zero Ember. Cleave retains its melee cost.
+All basic attacks cost zero Ember, including Cleave and both forms of Nightblades. Hold fire over the battlefield and drag across the HUD to keep aiming and attacking. Release before clicking a HUD button.
 
 Basic attacks, class abilities, legendary weapon arts, signatures and ultimates work in the saddle or with wings out. Casting interrupts the whistle while summoning a mount. Taking damage keeps you in the saddle and restarts the five-second wait before mounting again. Dashing, falling or going down dismounts you. Normal costs, cooldowns, melee reach, terrain cover, fall restrictions and boss flight ceilings still apply.
 

@@ -1,5 +1,8 @@
 // Reuse the guide's advice for the exact blow that ended a fight.
 export const bossTactics = new Map([
+  ['Glacier Teeth', 'Ice closes in from both ends of a ridge. Move across the ridge before its centre bursts.'],
+  ['Briar Fork', 'The Hart splits a root into two curling branches. Move behind the first burst.'],
+  ['Undertow', 'Nhal pulls three rings toward a marked spot. Cross a spent ring before the centre erupts.'],
   [
     'Crown of Knives',
     'The blades spiral in, cross the centre and scatter again. Step between two blades and keep turning. Watch for an outer ring.',

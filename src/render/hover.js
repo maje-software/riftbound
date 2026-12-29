@@ -1,4 +1,6 @@
 // The plate under the mouse: name, level and health of whatever creature you point at (every enemy, boss, cow and beast alike).
+import { markOf } from '../quests/talk.js';
+import { personById } from '../quests/people.js';
 import { TORCH_REACH, pickedSite, fuse, damp } from '../world/breakables.js';
 import { prettyKey } from '../ui/bindings.js';
 import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
@@ -36,7 +38,10 @@ export function drawHover() {
   const s = canvas.width / innerWidth; // one scale for both directions: setZoom() in render/canvas.js
   ctx.setTransform(s, 0, 0, s, 0, 0);
   if (e) drawPlate(e);
-  else drawSiteLabel();
+  else {
+    focus = null;
+    drawSiteLabel();
+  }
   drawReticle(e);
   ctx.restore();
 }
@@ -48,7 +53,12 @@ function anchor(w, h) {
     Math.round(Math.max(5, below + h + 6 > innerHeight ? pointer.y - h - 14 : below)),
   ];
 }
+let focus, since;
 function drawPlate(e) {
+  if (focus !== e) {
+    focus = e;
+    since = performance.now();
+  }
   const boss = !e.rare && e.kind !== 'elite' && isHeavy(e),
     friend = e.friend || cows.includes(e),
     name = e.practice ? 'Practice knight' : cows.includes(e) ? e.name || 'Cow' : creatureName(e),
@@ -84,6 +94,9 @@ function drawPlate(e) {
     ctx.fillText(tag, x + w - 9, y + 6);
     ctx.textAlign = 'left';
   }
+  const giver = friend && e.civic && personById(e.civic);
+  ctx.save();
+  if (giver && markOf(giver, true)) ctx.globalAlpha *= 1 - 0.75 * clamp((performance.now() - since - 350) / 450, 0, 1);
   ctx.fillStyle = '#2a1d24';
   ctx.fillRect(x + 9, y + 23, w - 18, 11);
   ctx.fillStyle = friend ? '#3f9f5a' : '#b8302b';
@@ -95,6 +108,8 @@ function drawPlate(e) {
   ctx.strokeText(text, x + w / 2, y + 23.5);
   ctx.fillStyle = '#fff';
   ctx.fillText(text, x + w / 2, y + 23.5);
+  ctx.restore();
+  ctx.textAlign = 'center';
   ctx.fillStyle = blocked ? '#ffaf83' : '#badeda';
   ctx.font = '600 12px Barlow, sans-serif';
   ctx.fillText(terrain, x + w / 2, y + 38);

@@ -6,6 +6,8 @@ import { pocketAt } from '../core/constants.js';
 import { wreck } from './tide.js';
 import { DRUM_HEIGHT, drumAt } from './disputes.js';
 import { CLASS_DEFS } from '../player/classes.js';
+// A guest stays airborne until the host takes over swimming. Rounds to zero in movement packets.
+export const SPLASH_ALT = 0.001;
 export const FALL_TIME = 1.15;
 // Heights within a connecting shaft are relative to its own lip, independent of regional terrain.
 // A rope brakes at both ends. Preserve the free-fall clock used by wings and ordinary openings.

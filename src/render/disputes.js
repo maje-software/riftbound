@@ -288,7 +288,7 @@ export function disputeSoldier(e) {
   at(e.x, e.y, size, 0, () => {
     g.lineJoin = g.lineCap = 'round';
     circle(0, 10, 18, 7, '#2018328a', 0, !war.pledge ? '#fcf6e88a' : e.friend ? '#86ffe1' : '#ff5847', 1.7);
-    if (captain || e.hp < e.max * (e.friend ? 0.5 : 1)) {
+    if (!e.friend && (captain || e.hp < e.max)) {
       const y = captain ? -60 : -49;
       box(-16, y, 32, 5, dusk);
       box(-15, y + 1, 30 * sat(e.hp / e.max), 3, e.friend ? f.edge : '#ff6655');

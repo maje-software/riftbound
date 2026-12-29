@@ -1,7 +1,7 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
 import { pilotKeys } from '../world/navigation.js';
 import { shaftKeys } from '../world/shafts.js';
-import { LAND_TIME, advanceShaft } from '../world/air.js';
+import { LAND_TIME, advanceShaft, SPLASH_ALT } from '../world/air.js';
 import { upper } from '../world/spans.js';
 import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
@@ -479,12 +479,13 @@ export function netGuestSend(dt) {
   NET.sendAcc %= 1 / NET.SEND_HZ; // what is over counts for the next one
   const a = localSlot.avatar,
     trial = isTrial(a.x, a.y, 2),
+    splash = a.alt === SPLASH_ALT && !a.flying,
     aim = aimWorldNow();
   NET.conn.send(
     {
       k: 'state',
-      x: trial || a.fallT ? a.x : +a.x.toFixed(1),
-      y: trial || a.fallT ? a.y : +a.y.toFixed(1),
+      x: trial || splash || a.fallT ? a.x : +a.x.toFixed(1),
+      y: trial || splash || a.fallT ? a.y : +a.y.toFixed(1),
       sid: a.surfaceId || undefined,
       via: via.length > 1 ? via.slice(0, -1) : undefined,
       face: +a.face.toFixed(3),
@@ -494,6 +495,7 @@ export function netGuestSend(dt) {
       tp: a.tp || 0,
       ak: NET.snapN,
       al: +(a.alt || 0).toFixed(2),
+      splash: splash || undefined,
       fl: !!a.flying,
       jt: a.jumpT ? +a.jumpT.toFixed(3) : undefined,
       jdir: a.flipAt ? a.flipDir : undefined,

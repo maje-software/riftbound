@@ -261,12 +261,12 @@ export function drawCow(cow) {
     ctx.arc(cow.x, cow.y, kickReach(cow, player), 0, 6.283);
     ctx.stroke();
   }
-  // Health bar like other creatures, red once it fights back.
+  if (cow.ai?.state !== 'combat') return;
   const barW = 38,
     barY = cow.y - 34;
   ctx.fillStyle = '#190e1c';
   ctx.fillRect(cow.x - barW / 2 - 1, barY - 1, barW + 2, 5);
-  ctx.fillStyle = cow.ai?.state === 'combat' ? '#e44c55' : '#8cc66b';
+  ctx.fillStyle = '#e44c55';
   ctx.fillRect(cow.x - barW / 2, barY, barW * clamp(cow.hp / cow.max, 0, 1), 3);
 }
 

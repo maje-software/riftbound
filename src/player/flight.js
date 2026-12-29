@@ -1,8 +1,10 @@
 // Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
+import { wet } from '../world/soundings.js';
+import { swimFromBank } from '../encounters/tide.js';
 import { inVortex } from '../world/vortex.js';
 import { aboard, flightWindow, helixWall } from '../world/helix.js';
 import { riskyDeck, fragileGap } from '../world/faults.js';
-import { altAt, jumpHeight } from '../world/air.js';
+import { altAt, jumpHeight, SPLASH_ALT } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { slip } from './precipice.js';
 import { spanAt } from '../world/spans.js';
@@ -13,7 +15,7 @@ import { rimWall } from '../world/umbrage.js';
 import { OVERWORLD_WIDTH, SKY, pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { freeFlight } from '../core/session.js';
+import { freeFlight, NET } from '../core/session.js';
 import { player, state } from '../core/state.js';
 import { inFight, sceneRunning } from '../encounters/rules.js';
 import { progress } from './progress.js';
@@ -140,6 +142,12 @@ export function updateFlight(dt, mx, my) {
   }
   if (low && (inChasm(player.x, player.y) || fragileGap(player.x, player.y, state.time))) {
     slip(player.x, player.y, true);
+    return true;
+  }
+  if (low && layer === 'ground' && player.x < OVERWORLD_WIDTH && wet(player.x, player.y)) {
+    if (player.alt > 0) glide(dt, course);
+    else if (NET.role === 'guest') player.alt = SPLASH_ALT;
+    else swimFromBank({ x: player.x, y: player.y }, null);
     return true;
   }
   if (low && (layer !== 'sky' || player.landing) && !footing(player.x, player.y)) {

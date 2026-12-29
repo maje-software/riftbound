@@ -1,5 +1,6 @@
 // One actionable hint at a time. Read the existing quest and combat state, never award progress for a UI click.
 import './firstFlight.css';
+import { equipmentSlot, gearChange, weaponLock } from '../items/loadout.js';
 import { player, state, bag, gear } from '../core/state.js';
 import { progress } from '../core/record.js';
 import { queueAction } from '../core/actions.js';
@@ -58,6 +59,17 @@ function challenge(w) {
     at,
   );
 }
+
+function canEquipReward(name) {
+  return !state.downed && bag.some((it) => {
+    if (it.name !== name || !it.equipSlot || !Object.hasOwn(gear, it.equipSlot)) return false;
+    const id = player.classId;
+    if ((it.order && it.order !== id) || (it.bound && it.bound !== id)) return false;
+    const slot = equipmentSlot(id, gear, it);
+    if (weaponLock(id, it, slot, gear)) return false;
+    return bag.length < 10000 || Object.keys(gearChange(slot, it)).filter((key) => gear[key]).length <= 1;
+  });
+}
 function findLesson(w, f) {
   const [hunt, gather, journey] = homeQuests(w.home),
     giver = personById(hunt.giver);
@@ -96,7 +108,7 @@ function findLesson(w, f) {
     return todo(task.id) ? task : exit;
   }
   if (separation(player, w.gate) < 245) return exit;
-  if (f.feathers === 3 && !f.victory && todo('gift') && bag.some((it) => it.name === keepsake.name)) {
+  if (f.feathers === 3 && !f.victory && todo('gift') && canEquipReward(keepsake.name)) {
     return hint(
       'gift',
       'A piece of sunrise',
@@ -111,7 +123,7 @@ function findLesson(w, f) {
       `Optional · Press ${key('e')} at the last lantern to challenge Corven for a <b>Rare cloak</b>. Or leave through the gate.`,
       w.lanterns[2],
     );
-  if (f.victory && todo('victory') && bag.some((it) => it.name === 'Mantle of the Night Kite'))
+  if (f.victory && todo('victory') && canEquipReward('Mantle of the Night Kite'))
     return hint(
       'victory',
       'The village sings',
@@ -148,7 +160,7 @@ function findLesson(w, f) {
     }
   }
   if (!near && own.done[hunt.id] && !own.done[gather.id]) {
-    if (todo('weapon') && gear.mainhand?.id?.startsWith('gear_origin_') && bag.some((it) => it.name === weapon))
+    if (todo('weapon') && gear.mainhand?.id?.startsWith('gear_origin_') && canEquipReward(weapon))
       return hint('weapon', 'Your first weapon', `Press ${key('b')} to open your bags. ${mobile() ? 'Tap' : 'Right-click'} <b>${weapon}</b> to try it on.`, giver);
     if (todo('talent') && unspent() && !spentTotal())
       return hint(
@@ -303,9 +315,9 @@ export function updateFirstFlight() {
     else if (lines[guide.id]) narrate(guide.id, false);
   }
   lastQuiet = f.quiet;
-  // Fast learners can trigger several hints within one sentence. Only urgent warnings interrupt Lark.
+  // Fast learners can trigger several hints within one sentence. Interrupt stale equipment instructions and urgent combat cues.
   if (guide.id !== previous && spoken && spoken.id !== guide.id) {
-    if (guide.id === 'heal' || guide.id === 'fight' || spoken.id === 'fight') silence();
+    if (guide.id === 'heal' || guide.id === 'fight' || ['fight', 'gift', 'victory', 'weapon'].includes(spoken.id)) silence();
   }
   // At a sprint there is only time for the farewell. The gate line is still available on replay.
   if (guide.id === 'gate' && separation(player, w.gate) < 245) return;

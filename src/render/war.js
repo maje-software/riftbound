@@ -252,7 +252,7 @@ export function drawSoldier(e) {
   if (e.civic) return;
   const w = e.r * 2,
     top = e.y - 43 * size;
-  if (e.hp < e.max || captain) {
+  if (!e.friend && (e.hp < e.max || captain)) {
     ctx.fillStyle = '#12101bcc';
     ctx.fillRect(e.x - e.r, top, w, 4);
     ctx.fillStyle = f.color;

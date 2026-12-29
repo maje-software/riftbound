@@ -296,15 +296,14 @@ function summon(i) {
   fightSfx('horn');
 }
 let populated = false;
-export function swimFromBank(q) {
+export function swimFromBank(q, shore = { x: player.x, y: player.y }) {
   if (!q) return;
-  const shore = { x: player.x, y: player.y };
   dismount();
   backOnFeet();
   state.moveTarget = null;
   player.dash = 0;
   curSlot.helmKeys = 0;
-  depart(player, q, chartPoint(shore).x > 0, progress().sunfin);
+  depart(player, q, chartPoint(shore || q).x > 0, progress().sunfin);
   plunge(player);
   Object.assign(player.voyage, { anchor: null, shore, heading: player.face || 0 });
   setSupport(player);

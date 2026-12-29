@@ -346,7 +346,7 @@ export function drawElite(e) {
     ctx.strokeStyle=color;ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#fff9d0';ctx.lineWidth=2;ctx.stroke();ctx.restore();
   }
   const top = -(e.side && d.look === 'knight' ? 47 : d.style === 'stag' ? 98 : TALL[d.look] || 46) * s;
-  if (e.hp < e.max || fighting || e.side) {
+  if (!e.friend && (e.hp < e.max || fighting || e.side)) {
     ctx.fillStyle = '#0c0a12dd';
     ctx.fillRect(-30, top, 60, 6);
     ctx.fillStyle = e.friend ? '#6fd08a' : '#e2483f';

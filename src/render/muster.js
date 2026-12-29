@@ -17,11 +17,12 @@ function mob(e) {
   if (e.coat) drawResident(e);
   const y = e.y - (e.role === 'official' ? 87 : e.role === 'traveller' ? 73 : uniform ? (e.role === 'captain' ? 91 : 68) : 58);
   if (e.hit > 0) oval(e.x, e.y + 2, 21, 6, '#ff64305a');
-  const color = e.friend ? '#89d7a2' : '#ff6149';
-  g.fillStyle = '#160f1dd9';
-  g.fillRect(e.x - 20, y, 40, 5);
-  g.fillStyle = color;
-  g.fillRect(e.x - 19, y + 1, (38 * e.hp) / e.max, 3);
+  if (!e.friend) {
+    g.fillStyle = '#160f1dd9';
+    g.fillRect(e.x - 20, y, 40, 5);
+    g.fillStyle = '#ff6149';
+    g.fillRect(e.x - 19, y + 1, (38 * e.hp) / e.max, 3);
+  }
   if ((uniform || e.coat) && (!e.friend || e.hit > 0)) label(e.name, e.x, y - 9, e.friend ? '#ffe8b0' : '#ffaf82', 12);
   if (e.role === 'guard' && e.swing > 0) {
     g.save();

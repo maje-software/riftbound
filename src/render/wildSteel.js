@@ -259,6 +259,7 @@ export function drawTechnique(e) {
 // Briefly show the exact sliver removed by a hit. Only store the last visible value per creature.
 const woundsTaken = new WeakMap();
 export function healthStrip(e, y, r) {
+  if (e.friend) return;
   const decorated = e.rare || e.sami,
     width = Math.max(32, 2 * r) + (decorated ? 8 : 0);
   const amount = Math.max(0, Math.min(1, e.hp / e.max));

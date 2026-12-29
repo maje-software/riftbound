@@ -1,4 +1,6 @@
 // Host: receiving guests, building and sending snapshots.
+import { wet } from '../world/soundings.js';
+import { swimFromBank } from '../encounters/tide.js';
 import { aboard, flightWindow, helixWall, inAudience } from '../world/helix.js';
 import { confirmPulse } from '../enemies/auras.js';
 import { charging } from '../player/onslaught.js';
@@ -190,6 +192,8 @@ function guestState(s, d) {
     return;
   }
   takePose(s, d);
+  if (d.splash && mayFly && !a.alt && !a.flying && !a.fallT && layerOf(a.y) === 'ground' && wet(a.x, a.y))
+    asPlayer(s, () => swimFromBank({ x: a.x, y: a.y }, null));
   if (!s.sim.dead) recordGuestMotion(a, now, 1000 / NET.SEND_HZ);
 }
 const pointOf = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : null);

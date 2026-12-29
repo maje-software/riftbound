@@ -1,4 +1,5 @@
 // Fixed terrain shared by walking, aim and hill shading. Never reads the simulation's random state.
+import { uplink } from './helix.js';
 import { skylights, shelfHeight, apronDistance } from './crossings.js';
 import { citadel, ramp } from './citadel.js';
 import { terraces, terraceWeight } from './terraces.js';
@@ -307,7 +308,7 @@ export function prepareHeights() {
 export function landZ(x, y) {
   if (x > FAR_ROOMS && y >= POCKETS.archive.top && y <= POCKETS.hemon.bottom) {
     const room = pocketAt(x, y);
-    if (room === 'beacon' || room === 'briar' || room === 'archive' || room === 'hemon') return 0;
+    if (room === 'beacon' || room === 'briar' || room === 'archive' || room === 'hemon' || room === 'helix') return 0;
   }
   // These are level interior floors and hand-built water levels, outside the mainland height field.
   if (x > W && x <= FAR_ROOMS && y > POCKETS.highcourt.top && y < POCKETS.weir.bottom) return 0;
@@ -324,7 +325,10 @@ export function landZ(x, y) {
     b = row(f, k + cols, t),
     c = row(f, k + 2 * cols, t),
     d = row(f, k + 3 * cols, t);
-  return (a + 4 * b + c + s * (3 * (c - a) + s * (3 * (a - 2 * b + c) + s * (d - a + 3 * (b - c))))) / 6;
+  const bed = (a + 4 * b + c + s * (3 * (c - a) + s * (3 * (a - 2 * b + c) + s * (d - a + 3 * (b - c))))) / 6;
+  if (layer !== 1 || Math.abs(x - uplink.x) > 820 || Math.abs(y - uplink.y) > 820) return bed;
+  // One machined landing surface, blended into the sky height field outside the dock.
+  return 64 + (bed - 64) * smooth(510, 820, Math.hypot(x - uplink.x, y - uplink.y));
 }
 
 // By pocket (core/constants.js pocketAt()).

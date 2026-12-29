@@ -1,4 +1,5 @@
 // Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
+import { aboard, flightWindow, helixWall } from '../world/helix.js';
 import { riskyDeck, fragileGap } from '../world/faults.js';
 import { altAt, jumpHeight } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
@@ -103,6 +104,17 @@ function changeLayer(top, alt, text) {
 // Part of the own player's tick (a network guest runs it for itself). mx, my: the direction of the movement keys.
 // Returns true while flying: then it has moved the player, and walking is skipped.
 export function updateFlight(dt, mx, my) {
+  if (aboard(player)) {
+    const held = state.input.keys[' '] || state.input.keys['6'];
+    const up = !!(held && flightWindow() && (progress().skyborne || freeFlight));
+    if (!up && !player.alt) return false;
+    if (up && !player.alt) takeOff();
+    player.flying = up;
+    player.alt = clamp((player.alt || 0) + (up ? 0.56 : -0.7) * dt, 0, FLIGHT.duringFight);
+    glide(dt, steer(dt, mx, my, up));
+    player.walkBlend = 0;
+    return true;
+  }
   const ascend = !!state.input.keys['6'],
     was = player.alt || 0,
     up = wingsOut(dt, !!state.input.keys[' '] || ascend, was),
@@ -144,7 +156,7 @@ function wingsOut(dt, held, was) {
   return was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0));
 }
 function takeOff() {
-  if (player.mount || player.mounting) dismount();
+  if ((player.mount && player.mount !== 'eclipse') || player.mounting) dismount();
   player.airVX = player.airVY = player.bank = 0;
   if (player.jumpT) {
     // Transfer the same height into flight coordinates, avoiding a downward snap on takeoff.
@@ -199,6 +211,12 @@ function driftToLand(course) {
   return false;
 }
 export function glide(dt, { dx, dy, speed }) {
+  if (aboard(player)) {
+    const x = player.x + dx * speed * dt, y = player.y + dy * speed * dt;
+    if (!helixWall(x, player.y, player.r)) player.x = x;
+    if (!helixWall(player.x, y, player.r)) player.y = y;
+    return;
+  }
   const nx = clamp(player.x + dx * speed * dt, player.r, OVERWORLD_WIDTH - player.r - 1),
     ny = clampY(player.y + dy * speed * dt, player.r);
   // At a long landing drift's top speed a single step must not hop an entire spine.

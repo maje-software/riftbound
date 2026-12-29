@@ -3,7 +3,7 @@ import { ascent, crown as c, hallAt, ascentRoom, ALERT_LINE } from '../world/blo
 import { asPlayer, player, slots } from '../core/state.js';
 import { enemies } from '../world/map.js';
 import { announce, burst, fightSfx } from '../core/events.js';
-import { progress } from '../player/progress.js';
+import { progress } from '../core/record.js';
 import { receiveHealing } from '../player/healing.js';
 import { ahead, watchPlayers } from './predict.js';
 

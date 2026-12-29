@@ -1,7 +1,9 @@
 // Independently equipped cloaks. The same dyed fabrics identify the item on the hero and in the bag.
 import { houses, houseOf, insignia } from './insignia.js';
 import { furnaceSeal } from './relicArt.js';
+import { janusSeal } from './helixRelics.js';
 const dye = {
+  janus: ['#a1d9ff', '#354193', '#10122b', '#ffd875'],
   road: ['#9c7152', '#5d4243', '#281c2c', '#d2ad83'],
   storm: ['#4b91bd', '#244977', '#152340', '#c7e7fb'],
   leaf: ['#9bb95a', '#286655', '#122435', '#f9b965'],
@@ -30,6 +32,7 @@ export function cloakMotif(it) {
   if (houses[house]) return house;
   const name = it?.name || '';
   if (name === 'Shroud of the Hollow') return 'hollow';
+  if (name === 'Yesterday’s Wake') return 'janus';
   if (name === 'Travel Wrap') return 'wrap';
   if (name === 'Wayfarer’s Cape') return 'trail';
   if (name === 'Greenwood Cape') return 'grove';
@@ -66,6 +69,7 @@ export function cloakShape(v) {
 function badge(g, brush, motif, metal, t) {
   const { p, jewel } = brush;
   const shade = '#17132c';
+  if (motif === 'janus') return janusSeal(g, t);
   if (motif === 'hollow') {
     p(metal, [-14, -6, -6, -2, 0, -6, 6, -2, 14, -6, 9, 2, 4, 5, 0, 13, -4, 5, -9, 2], shade, 1);
     p(shade, [-10, -2, 0, -4, 10, -2, 4, 3, 0, 8, -4, 3], null);

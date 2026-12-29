@@ -80,3 +80,11 @@ The [nine-piece study](../src/render/relicArt.js) adapts the flame edge to Firek
 **Enclosed helmets.** [Full shells](../src/render/greatHelms.js) cover the head on Siege Helm, Horn-Crowned Helm, Helm of the Last Rank, Mask of a Stranger, Crown of the Unburnt and Epic or Legendary Veil of the Hollow. The rear view uses a separate shell and hides the eyes. Shadow wisps stay behind the shoulders. The Suspicious Cow Mask has its own enclosed shell. [Open crowns, hoods and circlets](../src/render/headpieces.js) keep the face visible.
 
 Review the icons, drops and equipped models together at game size while idle, walking and attacking. Check the cloak from behind. The [catalogue](../src/render/catalogue.js) poses the same equipment on a neutral rig for 256 px inventory art and cached ground models. Preserve the grip, cloak clasps and moving boot, glove and shoulder joints. [Goldwork](../src/render/goldwork.js) adds jewellery settings, feathered pauldrons and guards. The second ring and trinket occupy the opposite hand and belt hook. Tonics and the orchard apple use their own illustrations. The forger, merchants, character sheet, bag and comparison tooltips all use the shared inventory art.
+
+## Helix art and sound
+
+The dock floats above Skyreach. Enclosed halls revolve around a three-pronged iris. Side streets lead past moving freight, ceramic trees and the geared cliffs of Mount Crucible. Use the same floor boundaries for the scenery and navigation. Reserve the glowing gold markers for paths, objectives and treasure.
+
+[ORISON](../src/render/orison.js) keeps its face and reactor through all transformations. The moving halo, railguns, wings and paired dragon emitters carry [forked electric arcs](../src/render/orisonStorm.js). This electricity is part of the model. Floor warnings still come from the simulation. Radio calls use the Voices channel, captions and original synthetic speech. The eleven mechanical effects use Effects. The [script](../src/encounters/helixVoice.js) names the assets in public/assets/voice.
+
+Mounts use front, rear and side poses. Keep the saddle, hands, legs, reins and weapon grip aligned through turns. The selector uses the same renderer as the world.

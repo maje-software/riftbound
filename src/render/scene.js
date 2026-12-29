@@ -7,6 +7,7 @@ import { inKiln } from './kiln.js';
 import { drawKeepWall } from './roadStone.js';
 import { drawWatch } from './watch.js';
 import { provinceGround, provinceObjects } from './provinces.js';
+import { drawHelix } from './helixScene.js';
 import { drawBloodCourt } from '../encounters/hemon.draw.js';
 import { drawArchiveScene } from '../encounters/archive.draw.js';
 import { civicScene, drawCivicScene } from './civicScene.js';
@@ -98,6 +99,7 @@ function treesInView() {
 }
 // Places apart from the open country and what paints each. flat: straight onto the screen, without a surface to lay on hills.
 const PLACES = {
+  helix: { paint: () => drawHelix(), flat: true },
   hemon: { paint: () => drawBloodCourt(), flat: true },
   archive: { paint: () => drawArchiveScene(), flat: true },
   tide: { paint: () => tideScene(), flat: true },

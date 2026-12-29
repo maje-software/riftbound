@@ -395,19 +395,44 @@ const PAGES = {
       );
     },
   ],
+  helix: [
+    'Helix Engine',
+    () =>
+      article(
+        'Break the shield',
+        `Fly east and slightly south from Skyreach Sanctum to the citadel. Destroy all three shield pylons, then press ${key('e')} at the centre to board the Helix Engine.`,
+      ) +
+      article(
+        'Climb seven decks',
+        `Each deck has two trials and a guardian. Follow the room objective to reach the next checkpoint. Press ${key('e')} at the lift to ascend or at the west evacuation beacon to leave.`,
+      ) +
+      article(
+        'Beyond the guardian',
+        `On decks two, four and six, take the east bridge into the district. Press ${key('e')} at both relays to power the lift. Check the side roads for sealed caches before your party ascends.`,
+      ) +
+      article(
+        'Cantor and ORISON',
+        `When Cantor or ORISON starts Deck Purge, hold ${key(' ')} to spread your wings and stay clear of the floor.`,
+      ) +
+      article(
+        'Eclipse Strider',
+        'Defeat ORISON for the legendary mechanical mount, weapon and trinket. Select the Strider in Mounts. It can take flight once you have unlocked your wings.',
+        '<button data-tab="mounts">Mounts</button>',
+      ),
+  ],
   mounts: [
     'Mounts',
     () => {
       const s = stable();
       return (
-        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Mount up on open ground outside combat. You can shoot and use abilities in the saddle. You stay mounted when hit. Dashing dismounts you.</p>` +
+        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Mount up on open ground outside combat. You can shoot and use abilities in the saddle. You stay mounted when hit. Dashing dismounts you.</p><button data-tab="mounts">Browse mounts</button>` +
         Object.entries(MOUNTS)
           .map(([id, m]) => {
             const have = s.have.includes(id);
             return article(
               `<span style="color:${have ? '#ffe08a' : '#8798a8'}">${m.name} · +${m.speed}% speed</span>`,
-              have ? (s.use === id ? 'You ride this one.' : 'In your stable.') : `From ${m.from}${stablePrice(id)}.`,
-              `<button data-mount="${id}" ${have && s.use !== id ? '' : 'disabled'}>${have ? (s.use === id ? 'RIDING' : 'RIDE') : 'NOT YET'}</button>`,
+              have ? (s.use === id ? 'Selected for summoning.' : 'In your stable.') : `From ${m.from}${stablePrice(id)}.`,
+              `<button data-mount="${id}" ${have && s.use !== id ? '' : 'disabled'}>${have ? (s.use === id ? 'SELECTED' : 'SELECT') : 'NOT YET'}</button>`,
             );
           })
           .join('') +

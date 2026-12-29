@@ -1,5 +1,6 @@
 // Private charts for royal residences and the two disputed crossings. These draw from the live room
 // plans and bridge state, so a closed sluice can never be mistaken for a passable span on the map.
+import { helix, deckOf, decks, zone, elevator, gap, nextRelay } from '../world/helix.js';
 import { progress } from '../player/progress.js';
 import { player } from '../core/state.js';
 import { hallAt, stairOpen, court, servants, bridgeEnd, throne, mirror, bridgeOut } from '../world/bloodCourt.js';
@@ -25,12 +26,15 @@ const archivePlan = {
   },
 };
 const plans = { hemon: court, archive: archivePlan, ...wayhouses, highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
-export const statePlan = (id) => (id === 'hemon' ? hallAt(player) || court : plans[id]);
+export const statePlan = (id) => (id === 'helix' ? enginePlan() : id === 'hemon' ? hallAt(player) || court : plans[id]);
 export const tint = { sun: '#ffdb88', moon: '#aef2ef', free: '#fff0bc' };
 const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
 
 // Engraved signs share a narrow outline to keep their shape against snow, torchlight and water.
 const emblems = {
+  lift: 'M-6 5H6V7H-6Z M-6 0L0 -7L6 0H2V3H-2V0Z',
+  relay: 'M0 -8L3 -4L1 0L6 6H3L0 3L-3 6H-6L-1 0L-3 -4Z',
+  cache: 'M-7 -2V-5H7V-2Z M-7 -1H-2V1H2V-1H7V5H-7Z',
   town: 'M-7 6V-3L-4 -6L-2 -3V-6L0 -9L2 -6V-3L4 -6L7 -3V6H2V1Q0 -2 -2 1V6Z',
   village: 'M-7 0L0 -6L7 0H5V5H1V1H-1V5H-5V0Z',
   outpost: 'M-4 7V-7L6 -4L-2 0V7Z',
@@ -206,9 +210,192 @@ function frontPlan(g, p) {
   g.restore();
 }
 
+// Three connected chambers per deck. Districts extend past the halfway point to the neighbouring deck.
+// Keep their access road on the guardian's sheet until the party ascends.
+const engineSheets = new Map();
+function enginePlan() {
+  const district = helix.mode === 'district' ? zone() : null;
+  const deck = deckOf(district?.y ?? player.y);
+  const key = deck + (district ? 'd' : 'r');
+  if (engineSheets.has(key)) return engineSheets.get(key);
+  const rooms = decks[deck],
+    [first, , last] = rooms;
+  const bounds = {
+    left: first.x - 1230,
+    right: district ? district.x + 2780 : last.x + last.r + 590,
+    top: first.y - (district ? 2530 : 1490),
+    bottom: first.y + (district ? 2530 : 1490),
+  };
+  const plan = {
+    id: 'helix',
+    key,
+    rooms,
+    district,
+    bounds,
+    x: (bounds.left + bounds.right) / 2,
+    y: first.y,
+    name: 'Deck ' + (deck + 1) + ' · ' + (district?.name || first.title),
+    legend:
+      '<b style="color:#ffda65">●</b> Objective · <b style="color:#7df7ff">●</b> Evacuation beacon. ' +
+      (district
+        ? 'Disconnect both relays to power the lift. Look for sealed caches in the side passages.'
+        : 'Clear each chamber to open the next bridge. After the guardian falls, follow the east bridge or take the lift.'),
+  };
+  engineSheets.set(key, plan);
+  return plan;
+}
+function engineLink(g, a, b, open) {
+  g.save();
+  g.translate(a.x, a.y);
+  g.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+  const length = Math.hypot(b.y - a.y, b.x - a.x);
+  const edge = open ? '#55dce0' : '#925565';
+  g.fillStyle = edge;
+  g.fillRect(0, -135, length, 270);
+  g.fillStyle = open ? '#24576c' : '#352d41';
+  g.fillRect(0, -112, length, 224);
+  g.strokeStyle = open ? '#9bfff3' : '#c27a80';
+  g.lineWidth = 21;
+  for (let x = 250; x < length - 250; x += 275) {
+    g.beginPath();
+    g.moveTo(x, -47);
+    g.lineTo(x + (open ? 49 : 0), 0);
+    g.lineTo(x, 47);
+    g.stroke();
+  }
+  g.restore();
+}
+function engineRoom(g, c) {
+  const locked = c.index > helix.step;
+  const active = c.index === helix.step && !['lift', 'district', 'cleared'].includes(helix.mode);
+  const trim = locked ? '#746477' : active ? c.color : '#6bdfce';
+  g.save();
+  g.translate(c.x, c.y);
+  const circle = (r, w, color, fill) => {
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    if (fill) {
+      g.fillStyle = fill;
+      g.fill();
+    }
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.stroke();
+  };
+  circle(c.r, 20, trim, locked ? '#242435' : active ? '#29314b' : '#14374a');
+  circle(c.r - 79, 19, trim + '88', trim + '0d');
+  g.save();
+  for (let i = 0; i < 24; i++) {
+    g.rotate(Math.PI / 12);
+    const len = i % 3 === 0 ? 109 : 55;
+    g.fillStyle = trim;
+    g.fillRect(-12, c.r - len, 24, len - 10);
+  }
+  g.restore();
+  circle(220, 12, trim + '88', trim + '13');
+  if (c.task === 'boss') {
+    circle(405, 10, trim + '77');
+    for (let i = 0; i < 8; i++) {
+      g.rotate(Math.PI / 4);
+      g.fillStyle = trim + '55';
+      g.fillRect(-13, 410, 26, c.r - 570);
+    }
+  } else {
+    for (let i = 0; i < 4; i++) {
+      g.rotate(Math.PI / 2);
+      g.strokeStyle = trim + '70';
+      g.strokeRect(-75, 293, 150, 150);
+    }
+  }
+  g.restore();
+}
+function engineFloor(g, p) {
+  const { rooms, district: d, bounds } = p;
+  const w = bounds.right - bounds.left,
+    h = bounds.bottom - bounds.top;
+  g.save();
+  g.lineWidth = 8;
+  g.strokeStyle = '#3b697838';
+  g.beginPath();
+  for (let x = 0; x < w; x += 320) {
+    g.moveTo(bounds.left + x, bounds.top);
+    g.lineTo(bounds.left + x, bounds.bottom);
+  }
+  for (let y = 0; y < h; y += 320) {
+    g.moveTo(bounds.left, bounds.top + y);
+    g.lineTo(bounds.right, bounds.top + y);
+  }
+  g.stroke();
+  g.restore();
+  for (let i = 1; i < rooms.length; i++) engineLink(g, rooms[i - 1], rooms[i], rooms[i].index <= helix.step);
+  if (d) {
+    engineLink(g, rooms[2], d, true);
+    g.save();
+    g.translate(d.x, d.y);
+    g.lineWidth = 24;
+    g.strokeStyle = rooms[2].color;
+    g.fillStyle = '#1e4051';
+    g.fillRect(-2340, -2060, 4680, 4120);
+    g.strokeRect(-2340, -2060, 4680, 4120);
+    g.fillStyle = '#102130';
+    g.strokeStyle = '#5e8595';
+    g.lineWidth = 17;
+    for (const [x, y, w, h] of d.blocks) {
+      g.fillRect(x, y, w, h);
+      g.strokeRect(x, y, w, h);
+      g.fillStyle = '#456172';
+      g.fillRect(x + 16, y + 10, w - 32, 38);
+      g.fillStyle = '#102130';
+    }
+    g.restore();
+  }
+  for (const c of rooms) engineRoom(g, c);
+}
+function engineMarks({ g, p, X, Y, mark, names, extent }) {
+  const { rooms, district: d } = p;
+  for (const c of rooms) {
+    const over = c.index < helix.step || (c.index === helix.step && ['lift', 'district', 'cleared'].includes(helix.mode));
+    const text = (over ? '✓  ' : '') + (c.task === 'boss' && c.index > helix.step ? 'Guardian' : c.name);
+    if (names && extent > 350)
+      sign(
+        g,
+        X(c.x),
+        Y(c.y - c.r) - 15,
+        text,
+        over ? '#9dffdf' : c.index === helix.step ? c.color : '#bdc3d6',
+        extent > 710 ? 14 : 11,
+      );
+  }
+  if (d) {
+    // Do not bury the live objective dot beneath the relay or lift icon.
+    const active = nextRelay();
+    g.save();
+    g.strokeStyle = '#ffda65';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(X(active.x), Y(active.y), names ? 14 : 9, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+    for (let i = 0; i < 2; i++) {
+      const done = helix.locks & (1 << i);
+      mark(d.sites[i], (done ? '✓ ' : '') + 'Relay ' + (i + 1), done ? 'moon' : 'sun', 'relay', 21);
+    }
+    const ready = helix.locks === 3;
+    mark(d.sites[2], ready ? 'Lift' : 'Sealed lift', ready ? 'sun' : 'free', 'lift', -21);
+    for (let i = 3; i <= 4; i++) {
+      const opened = helix.caches & (1 << (i - 3));
+      if (opened || gap(d.sites[i], player) < 640)
+        mark(d.sites[i], opened ? 'Opened' : 'Sealed cache', opened ? 'moon' : 'sun', 'cache', 16);
+    }
+  } else if (helix.mode === 'lift' || helix.mode === 'cleared') {
+    mark(elevator(), helix.mode === 'lift' ? 'Lift' : 'Skyreach', 'sun', 'lift', 19);
+  }
+}
+
 // Each kind of place: floor() paints it in world units, marks() puts the signs on it, in pixels. on: the arguments of
 // drawStatePlan(), with p, extent (its width in pixels) and mark(at, label, side, kind, dy): dy moves the name off the sign.
 const KINDS = {
+  helix: { floor: engineFloor, marks: engineMarks },
   // A hall of the Blood Court, with the stair at its end.
   hall: {
     floor(g, p) {
@@ -349,6 +536,7 @@ function contest({ g, p, X, Y, extent }) {
   sign(g, x, y - 12, label, tint[side], 11);
 }
 function kindOf(p) {
+  if (p.id === 'helix') return KINDS.helix;
   if (p.id === 'hemon') return p.stairs ? KINDS.hall : KINDS.throneRoom;
   if (p.id === 'archive') return KINDS.archive;
   if (wayhouses[p.id]) return KINDS.wayhouse;

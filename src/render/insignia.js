@@ -1,5 +1,6 @@
 // The same heraldry is chased into armour, embroidered on cloaks and projected on a charged hit.
 import { tierSets } from '../items/sets.js';
+import { machineImpact } from './helixRelics.js';
 import { disk, ink, path, star, white } from './enamel.js';
 import { linear } from './gradients.js';
 
@@ -100,6 +101,7 @@ export function mantle(g, a, t) {
   star(g, 7 + 3 * u, -7 - 9 * u, 3.2 * Math.sin(Math.PI * u), a.gem);
 }
 export function impact(g, id, k, legend = false) {
+  if (id === 'rail' || id === 'trinity') return machineImpact(g, k, id === 'trinity');
   const colors = houses[id]?.colors || old[id];
   if (!Array.isArray(colors)) return;
   const [base, , light, metal, glow] = colors;

@@ -163,7 +163,10 @@ function bonuses(it, slot) {
     html += line(art.text, 'equipPower');
   }
   const power = legendaryPower(it);
-  if (power) html += line(power.text + (dual(player.classId, it) ? ' Matching weapons share this effect.' : ''), 'equipPower');
+  if (power) {
+    const shared = dual(player.classId, it) || it.equipSlot === 'trinket';
+    html += line(power.text + (shared ? ' Matching copies share this effect.' : ''), 'equipPower');
+  }
   if (it.set && !tierSets.has(it.set)) html += line(it.set, 'weaponArt');
   return html;
 }

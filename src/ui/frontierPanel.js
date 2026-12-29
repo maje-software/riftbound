@@ -9,6 +9,7 @@ import { statePlan } from '../render/stateCharts.js';
 import { courtName } from '../world/states.js';
 import { surfaceKey } from '../render/worldChart.js';
 import { forgeView, setShelf } from './armours.js';
+import { showStable, stableFrame } from './stables.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { heightOf } from '../combat/altitude.js';
@@ -46,7 +47,7 @@ const TABS = { map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', setti
 function labelTabs() {
   for (const t of frontPanel.querySelectorAll('nav [data-tab]')) {
     const { tab } = t.dataset;
-    t.innerHTML = engraving(tab) + (tabNames[tab] || tab.toUpperCase()) + '<kbd>' + keyHtml(TABS[tab]) + '</kbd>';
+    t.innerHTML = engraving(tab) + (tabNames[tab] || tab.toUpperCase()) + (TABS[tab] ? '<kbd>' + keyHtml(TABS[tab]) + '</kbd>' : '');
     if (tab === frontTab) t.setAttribute('aria-current', 'page');
     else t.removeAttribute('aria-current');
   }
@@ -184,6 +185,7 @@ export function renderFrontPanel() {
     debug: 'Debug menu',
     guide: 'Traveller’s Guide',
     spells: 'Spellbook',
+    mounts: 'Mounts',
   }[frontTab];
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safe(id)}" ${disabled ? 'disabled' : ''}>${safe(label)}</button>`;
@@ -213,6 +215,7 @@ export function renderFrontPanel() {
       '</div>';
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   }
+  if (frontTab === 'mounts') showStable(el);
   if (frontTab === 'spells') el.innerHTML = spellbook();
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
@@ -253,6 +256,7 @@ export function renderFrontPanel() {
 }
 export function frontierFrame(elapsed) {
   if (frontTab === 'debug') refreshDebug();
+  if (frontTab === 'mounts') stableFrame();
   if (!frontSettings.shake) setShakeValue(0);
   frontFrameTime += elapsed;
   frontFrames++;
@@ -293,7 +297,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel" role="dialog" aria-labelledby="frontTitle"><header><div><div class="kicker">RIFTBOUND</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel" role="dialog" aria-labelledby="frontTitle"><header><div><div class="kicker">RIFTBOUND</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="mounts">Mounts</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -343,6 +347,11 @@ export function setupFrontierPanel() {
       frontPanel.querySelector('section').scrollTop = 0;
       renderFrontPanel();
       showGuideMatch(b.dataset.match);
+      return;
+    }
+    if (b.hasAttribute('data-whistle')) {
+      closeFrontPanel();
+      queueAction({ type: 'mount' });
       return;
     }
     if (b.dataset.mount) {
@@ -439,6 +448,12 @@ export function setupFrontierPanel() {
       }
       if (document.getElementById('overlay').style.display !== 'none') return;
       if (frontTab) {
+        if (frontTab === 'mounts' && k === 'z') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat) frontPanel.querySelector('[data-whistle]')?.click();
+          return;
+        }
         if (e.target.tagName === 'INPUT' && k !== 'escape') return;
         if (k === 'escape' || tab) {
           e.preventDefault();

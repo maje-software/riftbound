@@ -175,7 +175,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   v.height = height;
   v.breadth = width * (v.stalker ? 0.93 : v.warrior ? 1.055 : 1) * (fem ? 0.88 : 1.035);
   if (kit.head?.design?.shadow && !dead && !a.portraitStill) helmShadow(g, v, low);
-  if (award & 1 && !dead) pinions(g, v, award, low);
+  if (award & 1 && !dead && a.mount !== 'eclipse') pinions(g, v, award, low);
   const wristX = rig.gripX || 0,
     wristHeight =
       (rig.gripY || 0) -
@@ -324,8 +324,15 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     if (reining || (!stored && (s > 0 || drawing || gripping))) {
       const reach = v.bow ? (s > 0 ? v.bow.grip : v.bow.hand) : glide + (s > 0 ? 15 : -1),
         side = reining ? ride.dir * dir : 0,
-        x = (reining ? side * (s === side ? 16 : 3) : wristX + reach * Math.cos(angle)) - bodyX,
-        y = (reining ? (s === side ? -5 - rig.saddle : 2) : wristHeight + reach * Math.sin(angle)) - bodyY;
+        x = (reining ? (ride.vertical ? s * 10 : side * (s === side ? 16 : 3)) : wristX + reach * Math.cos(angle)) - bodyX,
+        y =
+          (reining
+            ? ride.vertical
+              ? -4 - rig.saddle
+              : s === side
+                ? -5 - rig.saddle
+                : 2
+            : wristHeight + reach * Math.sin(angle)) - bodyY;
       hand = {
         x: (x * Math.cos(lean) + y * Math.sin(lean)) / breadth - shoulder,
         y: y * Math.cos(lean) - x * Math.sin(lean) + 13,

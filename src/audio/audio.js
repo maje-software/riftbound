@@ -4,6 +4,7 @@ import { breakers } from './surf.js';
 import { nightScore, evening } from './evening.js';
 import { prettyKey } from '../ui/bindings.js';
 import { accent } from './accents.js';
+import { helixSound } from './helix.js';
 import { playFoley, prepareFoley } from './foley.js';
 import { player, state, localSlot, slotById } from '../core/state.js';
 import { descentCue } from './descent.js';
@@ -178,6 +179,7 @@ export function playSfx(k, e = {}) {
     heardAt.set(k, now);
   }
   if (accent(k, tone, noise)) return;
+  if (k.startsWith('helix-')) return helixSound(k, tone, noise);
   if (k.startsWith('sea-')) return seaSound(audio, k);
   switch (k) {
     case 'archiveDoor':

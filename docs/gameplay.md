@@ -88,3 +88,11 @@ The effect does not stack. Friendly units, residents, practice targets and kills
 **Verified behaviour, unresolved intent.** A screenshot showed the Royal messenger and caravan with friendly health bars. [Road traffic](../src/world/passers.js) supplies no faction side for those travellers. [Muster](../src/encounters/muster.js) needs a side opposed to the party pledge and an unprotected target. [Combat](../src/player/combat.js) excludes friends. This explains a green bar even after pledging. The exact save, location and runtime scene were unavailable.
 
 [Elemental state](../src/combat/elements.js) and muster deaths select burning or an arm or head fall. [The graphics option](direction.md#motion-light-and-sound) controls visible gore. Traveller allegiance, quest protection and player-triggered executions are separate decisions. To reproduce a report, compare a neutral passer with an unprotected enemy of the opposite faction and record the killing effect.
+
+## Helix encounters and equipment
+
+The [expedition](../src/encounters/helix.js) has six guardians before ORISON. Guardians use their own [attack patterns](../src/encounters/helixArsenal.js) and the common shape renderer. Hold Space with wings through Deck Purge. Ordinary jumps do not clear its altitude check. ORISON changes from Assault to Siege at 75% health, Seraph at 50% and Trinity at 25%. Trinity fires the three arsenals together. Damage stops at mode boundaries during transitions.
+
+Each guardian awards a [named item](../src/items/helixLoot.js) and gold. The final kill also grants ORISON’s Heart, 2,000 gold in total, and the Eclipse Strider on first acquisition. The God Machine main hand attunes to the recipient’s class. Rail Strike accelerates weapon arts. Trinity adds a barrier, Ember and cooldown recovery. Their counters share the normal legendary hit and recovery rules.
+
+The Mounts tab in the field guide lists the character’s rides with animated previews and selection. Press Z to ride. The Eclipse Strider keeps the rider in the saddle during wing flight. The original wing unlock is still required.

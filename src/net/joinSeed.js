@@ -4,7 +4,7 @@ import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'cataclysm-sync-22';
+  return 'helix-sync-23';
 }
 
 // Why the relay turns somebody away, in words.

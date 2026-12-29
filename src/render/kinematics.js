@@ -214,9 +214,20 @@ export function legChain(v, s) {
     };
   }
   if (r.ride) {
-    // Only the near leg crosses the saddle cloth. Keep the heel below the knee and
-    // the toe in the iron, even when aiming back over the tail or landing a jump.
-    const { dir, gait, phase, spring } = r.ride;
+    // Both heels hold the saddle when viewed head on. The near leg crosses the cloth in profile.
+    // The toes stay in the irons, even when aiming back over the tail or landing a jump.
+    const { dir, gait, phase, spring, vertical } = r.ride;
+    if (vertical) {
+      const sway = Math.sin(phase - 0.45) * gait;
+      return {
+        hip: r.x + s * 6,
+        kneeX: s * (18 + spring * 2) + sway,
+        kneeY: 8 + r.y * 0.35 - spring,
+        dx: s * (21 + spring * 2) + sway,
+        dy: 23 + 1.5 * sway * s - 2 * spring,
+        roll: s * (0.11 + spring * 0.1),
+      };
+    }
     const side = dir * r.dir;
     const swing = Math.sin(phase - 0.3) * gait;
     return {

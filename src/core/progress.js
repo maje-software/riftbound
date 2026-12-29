@@ -8,6 +8,8 @@ export function newProgress() {
     chests: 0,
     claimed: [],
     bosses: [],
+    helixStep: 0,
+    helixDistrict: false,
     voidWins: 0,
     arenaBest: 0,
   };

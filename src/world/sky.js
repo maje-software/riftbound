@@ -1,5 +1,6 @@
 // The Skyreach: floating islands above the clouds, wind rings between them, who lives there. Above the ground map (+SKY).
 import { OVERWORLD_WIDTH, SKY, SOUTHLANDS, far, world } from '../core/constants.js';
+import { uplink } from './helix.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
@@ -20,6 +21,7 @@ export const aeris = { x: SANCTUM.x, y: SANCTUM.y - 120, name: 'AERIS · KEEPER 
 export const islandEdge = (o, a) =>
   o.r * (0.86 + 0.08 * Math.sin(a * 3 + o.seed) + 0.06 * Math.sin(a * 5 + o.seed * 2.3) + 0.04 * Math.sin(a * 9 + o.seed * 4));
 export function islandAt(x, y, r = 0) {
+  if (Math.hypot(x - uplink.x, y - uplink.y) < uplink.r - r) return uplink;
   for (const o of islands) {
     const dx = x - o.x,
       dy = y - o.y,

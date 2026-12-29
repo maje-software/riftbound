@@ -1,5 +1,6 @@
 // The conversation window: a portrait that talks, the whole text at once with the voice walking through it, and the answers.
 import './trade.css';
+import './helixRadio.css';
 import { seal } from '../render/heraldry.js';
 import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
@@ -131,11 +132,16 @@ export function closeDialogue() {
 let lineLeft = 0;
 export function showSpeech(e) {
   line.innerHTML = '<b></b><span></span>';
+  const radio = e.clip?.startsWith('helix-');
   line.classList.toggle('sami', e.who === 'SAMI');
+  line.classList.toggle('helix', !!radio);
+  line.classList.toggle('fractured', !!radio && /phase|critical/.test(e.clip));
   line.firstChild.textContent = e.who || '';
   line.lastChild.textContent = e.text;
   line.classList.add('show');
-  lineLeft = e.clip ? 3 + e.text.length * 0.09 : 2.6 + e.text.length * 0.055; // a recorded line is spoken slowly
+  // Radio cuts last 2–4.1 s. Keep the longest calls readable without obscuring the next mechanic.
+  if (radio) lineLeft = Math.max(3.9, 2.25 + e.text.length * 0.056);
+  else lineLeft = e.clip ? 3 + e.text.length * 0.09 : 2.6 + e.text.length * 0.055;
 }
 
 // A treasury label is read in silence. The side's stamped brass or silver seal replaces the speaker.

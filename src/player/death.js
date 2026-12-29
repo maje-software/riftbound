@@ -1,4 +1,5 @@
 // Going down, revive, respawn, team wipe, resetting the world.
+import { aboard, checkpoint, districtStart, helix } from '../world/helix.js';
 import { crossings, palaceDoor } from '../world/states.js';
 import { atCourt, ruby, audience } from '../world/bloodCourt.js';
 import { citadel } from '../world/citadel.js';
@@ -116,6 +117,7 @@ export function nearestStone(from = player) {
 }
 // Where the current player wakes after a death.
 export function returnStone() {
+  if (aboard(player)) return { ...(helix.mode === 'district' ? districtStart() : checkpoint()), name: 'Helix Engine' };
   const p = progress();
   if (atCourt(player)) return { x: citadel.x, y: citadel.y + 74, name: 'Blackwake Hold' };
   if (inArchive(player)) return { ...archiveDoor, y: archiveDoor.y + 74, name: 'Salt Cathedral' };

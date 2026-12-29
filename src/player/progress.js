@@ -1,5 +1,6 @@
 // XP, levels, talents, stats, quests and per-player progress.
-import { newProgress } from '../core/progress.js';
+import { progress } from '../core/record.js';
+export { progress };
 import { UNBURNT, tierSets, unburntPower } from '../items/sets.js';
 import { gearChange, loadShot } from '../items/loadout.js';
 import { countSet, setWeight, setContribution, attunements } from '../items/regalia.js';
@@ -8,7 +9,7 @@ import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
-import { baseStats, curSlot, gear, player, skills, state } from '../core/state.js';
+import { baseStats, gear, player, skills, state } from '../core/state.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { sceneRunning } from '../encounters/rules.js';
 import { RATES } from './buffs.js';
@@ -151,16 +152,6 @@ export function gainXp(amount) {
     toast(`LEVEL ${player.level} · TALENT POINT +1 · PRESS T`);
     burst(player.x, player.y, '#ffe08a', 24);
   }
-}
-// Before there is a slot: an empty record. Frozen with everything in it, so that writing to it fails at once instead of getting
-// lost.
-let nobody;
-const frozen = (o) => {
-  for (const v of Object.values(o)) if (v && typeof v === 'object') frozen(v);
-  return Object.freeze(o);
-};
-export function progress() {
-  return curSlot?.progress || (nobody ??= frozen(newProgress()));
 }
 export function discoverRegion() {
   const r = regionAt(player.x, player.y),

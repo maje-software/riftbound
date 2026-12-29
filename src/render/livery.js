@@ -7,6 +7,7 @@ import { hashString } from '../rng.js';
 const grades = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
 // Material, midtone, shadow, highlight, binding, stone. Cloth stays dark beside polished edges.
 const finishes = {
+  helix: ['plate', '#396185', '#17152c', '#acfcff', '#f2cc72', '#ff4967'],
   warrior: ['plate', '#587394', '#253450', '#d9ecff', '#f7c777', '#ff5139'],
   ranger: ['hide', '#337358', '#183343', '#8bcf7c', '#efbe69', '#bbf64e'],
   mage: ['cloth', '#3553ab', '#171d51', '#87bcff', '#ffce6b', '#55edff'],
@@ -45,6 +46,12 @@ const stones = {
 };
 const material = { Plate: 'plate', Silk: 'cloth', Bone: 'hide', Leather: 'leather', Scale: 'hide', Velvet: 'cloth' };
 const named = [
+  [/^(God Machine|ORISON’s Heart|Kestrel’s Pinions|Janus’s Paradox|Lens of the Relay|Choirbox)$/, 'helix'],
+  [/^(Molt’s Crucible|Foundry Carapace)$/, 'ember'],
+  [/^(Prism of the Twins|Yesterday’s Wake)$/, 'dusk'],
+  [/^(The Gardener’s Trellis|Seed Vault Seal)$/, 'verdigris'],
+  [/^Cantor’s Voice Coil$/, 'dawn'],
+  [/^Slipstream Sabatons$/, 'frost'],
   [/ of the Hollow$/, 'hollow'],
   [/Last Dance|Banner-Bearer|Auralon’s Bloom|Twin Nightfalls|Oathkeeper’s Signet/, 'velvet'],
   [/Ward of the Reef|First Wing/, 'verdigris'],

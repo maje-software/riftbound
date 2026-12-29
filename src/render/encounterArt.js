@@ -1,5 +1,6 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
 import { drawGravemaw, drawBells } from '../encounters/gravemaw.draw.js';
+import { drawMech } from './helixMechs.js';
 import {drawCourtFoe} from '../encounters/hemon.draw.js';
 import { drawTitan, drawTitanGround, drawTitanHazards } from '../encounters/titan.draw.js';
 import { drawBreachGround, drawBreachHazards, drawInvader, drawBreachSky } from '../encounters/breach.draw.js';
@@ -40,6 +41,7 @@ export function encounterArt() {
     muster:residentArt,
     titan: { rigid:true, mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
     breach: { rigid:true, ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },
+    helix: { mob: drawMech, reach: 530 },
     hemon:{mob:drawCourtFoe,reach:470},
     archive: { mob: drawWitness, reach: 540 },
     nocturne: { rigid:true, ground: drawBurrows, mob: drawNightCreature, reach: 135 },

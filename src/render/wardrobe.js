@@ -2,6 +2,7 @@
 import { houses, mantle, insignia } from './insignia.js';
 import { breastplate, pendant, charm, plume, pinion } from './goldwork.js';
 import { paintRelic } from './relicArt.js';
+import { pinions } from './helixRelics.js';
 import { outline } from './outlines.js';
 
 const ink = '#140f20',
@@ -236,7 +237,8 @@ export function pauldron(g, b, v, s, x) {
   if (a.design) {
     paintRelic(g, a.design, v.t, rig.flash, s);
     if (a.socket) b.jewel(4, 6, 2.35, a.gem);
-  } else if (a.family === 'hollow') pinion(g, a);
+  } else if (a.label === 'Kestrel’s Pinions') pinions(g, v.t, a.gem);
+  else if (a.family === 'hollow') pinion(g, a);
   else if (a.family === 'unburnt') plume(g, a);
   else if (houses[a.house]) mantle(g, a, v.t);
   else classPauldron(g, b, v, a);

@@ -1,5 +1,6 @@
 // Class weapons and their item finishes, painted in the animated grip's local frame.
 import { plume, pendant } from './goldwork.js';
+import { machineBlade, machineFocus, machineCup, railScope } from './helixRelics.js';
 import { weaponGlow, weaponLight } from './weaponEffects.js';
 import { paintRelic } from './relicArt.js';
 import { bladeTrail, fang, fingers, focusStaff, weaponFinish } from './classKit.js';
@@ -136,6 +137,7 @@ function chalice(g, b, v, w) {
     p(rim, [-8, -14, 0, -10, 8, -14, 5, -9, 0, -7, -5, -9], ink, 0.65);
     jewel(0, -11, 2.4 + 0.28 * variant, gem);
   } else p('#413a4b', [-7, -13, -4, -12, -5, -10], null);
+  if (w.label === 'God Machine') machineCup(g, v.t, w.socket && w.gem);
   staffSpark(g, v, 0, -27);
   const y = -27 + Math.sin(v.t * 3) * 2;
   if (rank === 5) {
@@ -172,7 +174,12 @@ export function weapon(g, b, v) {
   // carries the grip farther forward than a warrior holding the same sword.
   if (form !== 'bow' && v.bow) g.translate(v.bow.grip - 15, 0);
   g.save();
-  if (w.design && (form === 'sword' || form === 'axe')) {
+  const machine = w.label === 'God Machine';
+  const socket = w.socket && w.gem;
+  if (machine && (form === 'sword' || form === 'knives')) {
+    g.translate(15, 0);
+    machineBlade(g, v.t, form === 'knives', socket);
+  } else if (w.design && (form === 'sword' || form === 'axe')) {
     // Let the rear blade clear the face while keeping the haft under the fingers.
     if (form === 'axe') {
       g.translate(6, 0);
@@ -182,14 +189,17 @@ export function weapon(g, b, v) {
     if (w.socket) b.jewel(w.design.gemX, 0, 3.3, w.gem);
   } else if (form === 'chalice') chalice(g, b, v, w);
   else if (form === 'axe' || form === 'hammer') polearm(g, b, w, form === 'hammer');
-  else if (form === 'gun' || form === 'crossbow') longarm(g, b, v, w, form === 'gun');
-  else if (form === 'bow') heldBow(g, b, v, w);
+  else if (form === 'gun' || form === 'crossbow') {
+    longarm(g, b, v, w, form === 'gun');
+    if (machine) railScope(g, v, socket);
+  } else if (form === 'bow') heldBow(g, b, v, w);
   else if (form === 'knives') {
     g.translate(15, 0);
     fang(g, b, v, magic, w);
   } else if (form === 'staff' || form === 'skull') {
     staffSpark(g, v, 39, -8);
-    focusStaff(g, b, v, magic, w, form === 'skull');
+    if (machine) machineFocus(g, v, form === 'skull', socket);
+    else focusStaff(g, b, v, magic, w, form === 'skull');
   } else {
     if (v.rig.twoHanded && !a.portraitStill) {
       g.translate(15, 0);
@@ -260,7 +270,8 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
       g.stroke();
       g.restore();
     }
-    fang(g, b, v, off.gem, off);
+    if (off.label === 'God Machine') machineBlade(g, v.t, true, off.socket && off.gem);
+    else fang(g, b, v, off.gem, off);
     weaponGlow(g, v, 'knives', true);
     if (!a.portraitStill) fingers(g, b, v, v.skin, 0);
     if (v.kit.ring) b.jewel(0, 0, 1.6, v.kit.ring.gem);

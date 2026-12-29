@@ -88,3 +88,21 @@ The atlas and the painted roads share the same paths. Keep both side roads north
 1. [Ascent](../src/encounters/ascent.js) uses three full rooms. Dodge charges and wait out wards in the Hall of Blades, kill cantors and evade copied runes in the Sanguine Library, then jump pulses and avoid the executioner in the Chapel of the Pulse. Clearing a floor restores resources and opens the north stairs. E moves the party.
 2. Drink from the chalice on the dais. [Bloodfalls and a river](../src/render/crimsonHall.js) replace the pillar-heavy backdrop here. The [transition into phase two](../src/render/bloodVortex.js) draws Hemon into a blood vortex and reforms him. Resist the pull, jump the blast, avoid stuns, leave the seal and return to its safe centre. Account for exposed edges, rings, Garran the Red Marshal and the Heart Abbess. The earlier successful trial prompted a fight-specific speed increase. [Hemon](../src/encounters/hemon.js) uses `tempo = 1.5` and a 192-second deadline. This sets no general raid multiplier.
 3. Victory turns the [court](../src/world/bloodCourt.js) into a home. Home returns from safe ground. The throne changes surface respawn. Veyra restores vitality and Ember, Corvin refreshes abilities and Sable opens the Emberwatch route. The echo offers a rematch and the gate replays the ascent. Preserve one-time crown rewards and returning characters' ownership.
+
+## The Helix Engine
+
+Fly east and slightly south from Skyreach Sanctum with the Ancient One’s wings. Three shield generators surround the central boarding iris. Destroy them, land on the platform and press E at the centre. The [deck plans](../src/world/helix.js) are shared by the walls, atlas, minimap and [renderer](../src/render/helixScene.js). The raid is on solid ground. Cantor and ORISON briefly open the airspace during Deck Purge.
+
+| Deck | Trials | Guardian | Route onward |
+| --- | --- | --- | --- |
+| Launch Control | Signal Chase and Black Box | Kestrel | East lift |
+| Foundry Nine | Smelter and Pressure Locks | Molt | Freight Meridian |
+| Mirror Lab | Refraction and Glass Circuit | The Twins | East lift |
+| The Choir | Echo Vault and Organ Pipes | Cantor | The Lattice Wilds |
+| Seed Archive | Gene Splice and Cold Storage | The Gardener | East lift |
+| Time Division | Rewind and Causal Loop | Janus | Mount Crucible |
+| God Machine | Last Firewall and Root Access | ORISON | Return to Skyreach |
+
+Each trial requires four 22-second cycles, the objective and destruction of the remaining guards. The timed cycles alone total 1,232 seconds on a fresh run. Carrier and defence clocks pause away from the objective. The other trials involve picking up and returning a core, hot switches, transmitting notes or charging relays.
+
+The districts open to the east after their guardian falls. Explore the working railway, mechanical gardens and mountain switchbacks. Disable two relays in either order and take the lift as a group. Two caches per district grant personal first-find relics. The climb on Mount Crucible uses a projected slope, layered cliffs, parallax and walkable switchbacks on the same navigation plane. The west evacuation beacon returns a hero to Skyreach. Heroes retain the last checkpoint on re-entry. Clear ORISON to start a new expedition.

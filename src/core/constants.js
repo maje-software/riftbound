@@ -40,6 +40,7 @@ export const POCKETS = {
   archive: room(5400, 9600, 24400, 31700),
   beacon: room(5400, 9600, 32000, 36000),
   briar: room(5400, 9600, 37000, 41000),
+  helix: room(10800, 24300, 25800, 47200),
   hemon: room(5400, 9600, 41600, 47200),
 };
 export const DUNGEON_BOUNDS = POCKETS.verdant,
@@ -53,6 +54,7 @@ export function pocketAt(x, y) {
   if (x <= OVERWORLD_WIDTH) return '';
   if (x >= OPEN_SEA) return 'tide';
   if (x > FAR_ROOMS) {
+    if (inside(POCKETS.helix, x, y)) return 'helix';
     if (inside(hemon, x, y)) return 'hemon';
     if (inside(archive, x, y)) return 'archive';
     if (inside(beacon, x, y)) return 'beacon';

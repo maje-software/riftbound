@@ -17,7 +17,7 @@ export function boots(g, b, v) {
     plate = greave?.material === 'plate';
   const size = (fem ? 0.87 : 1) * (stone ? 1.2 : race === 'sylvan' ? 0.88 : 1);
   for (const s of rig.dy * rig.step > 0 ? sides : reverse) {
-    if (rig.ride && s !== rig.dir * rig.ride.dir) continue;
+    if (rig.ride && !rig.ride.vertical && s !== rig.dir * rig.ride.dir) continue;
     const { hip, kneeX, kneeY, dx, dy, ground, swing, roll } = legChain(v, s);
     if (!a.alt && !a.mount && !a.portraitStill && !a.fallT && !a.jumpT) oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
     g.lineCap = 'round';

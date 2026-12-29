@@ -1,6 +1,7 @@
 // Joint-local metalwork, pendants, matched rings and belt relics, shared with the inventory studies.
 import { path, disk, star, ivory, ink, white } from './enamel.js';
 import { linear } from './gradients.js';
+import { janusSeal, machineHeart } from './helixRelics.js';
 
 const metal = (a) => linear(-8, -12, 6, 10, '#895030', ivory, a.rim, '#9b4e2d', a.rim, ivory);
 const enamel = (a) => linear(-9, -7, 6, 11, a.light, a.base, a.shade, a.base);
@@ -47,7 +48,14 @@ export function ring(g, a) {
     g.restore();
   }
   g.translate(0, -12);
-  stone(g, a, a.cut);
+  if (a.label === 'Prism of the Twins') {
+    for (const side of sides) {
+      mirror(g, side, 6 * side, 0);
+      g.scale(0.82, 0.91);
+      stone(g, side === 1 ? a : { ...a, gem: '#5deff9' }, 2);
+      g.restore();
+    }
+  } else stone(g, a, a.cut);
   g.restore();
 }
 export function pendant(g, a, t) {
@@ -85,10 +93,21 @@ export function locket(g, a, t) {
   }
   g.save();
   g.translate(0, 6);
-  pendant(g, a, t);
+  if (a.label === 'Cantor’s Voice Coil') {
+    for (let i = -2; i <= 2; i++) {
+      g.save();
+      g.translate(i * 6, -Math.abs(i) * 1.5);
+      g.scale(1, 1 - 0.16 * Math.abs(i));
+      path(g, 'M-3 -9V7L0 13L3 7V-9Z', metal(a), 2.3);
+      path(g, 'M-1 -5H1V7H-1Z', a.shade);
+      disk(g, 0, 5 + 2 * Math.sin(t * 3 + i), 1.2, a.gem);
+      g.restore();
+    }
+  } else pendant(g, a, t);
   g.restore();
 }
 export function charm(g, a, t) {
+  if (a.label === 'ORISON’s Heart') return machineHeart(g, t);
   const trim = metal(a);
   if (a.label === 'The Hollow Pearl') {
     path(g, 'M0 17Q-23 4 -16 -12L-8 -10Q0 -24 8 -10L16 -12Q23 4 0 17Z', enamel(a), 3);
@@ -190,6 +209,16 @@ export function pinion(g, a) {
   g.restore();
 }
 export function breastplate(g, a) {
+  if (a.label === 'Janus’s Paradox') {
+    path(g, 'M-16 -17L0 -12L16 -17L10 -8L0 -1L-10 -8Z', enamel(a), 2);
+    path(g, 'M-14 -15L-3 -10L-6 -7ZM14 -15L3 -10L6 -7Z', a.light);
+    g.save();
+    g.translate(0, -9);
+    g.scale(0.83, 0.83);
+    janusSeal(g);
+    g.restore();
+    return;
+  }
   if (a.family === 'hollow') {
     path(g, 'M-17 -18L-7 -14L0 -8L7 -14L17 -18L12 -10L16 -12L10 -5L0 0L-10 -5L-16 -12L-12 -10Z', a.rim, 1.4);
     path(g, 'M-14 -14L-4 -9L0 -6L4 -9L14 -14L8 -6L0 -2L-8 -6Z', a.shade);

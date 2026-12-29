@@ -14,6 +14,7 @@ const tones = {
   blood: ['#99002c', '#ff315b', '#ffd4bd'],
   soul: ['#077581', '#4affa2', '#e0ff97'],
   storm: ['#2352c7', '#51baff', '#d4ffff'],
+  machine: ['#ae2452', '#52fcff', '#fff7c6'],
 };
 export function weaponLight(signature) {
   return tones[signature?.tone]?.[1];

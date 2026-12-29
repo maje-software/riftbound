@@ -247,6 +247,7 @@ const forged = new Map([
   ['Grail of Mercy', 'blood'],
   ['Last Moon', 'moon'],
   ['Singularity Edge', 'soul'],
+  ['God Machine', 'machine'],
   ['The Unfinished Sentence', 'fire'],
   ['Fang of the Hollow', 'shade'],
   ['Ward of the Hollow', 'moon'],

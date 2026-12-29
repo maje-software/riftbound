@@ -11,6 +11,7 @@ import { sovereign } from '../world/hadal.js';
 import { inReef, chartPoint, range } from '../world/navigation.js';
 import { cay, sea, ship, coast, decks, wreck } from '../world/tide.js';
 import { bells } from '../world/belfry.js';
+import { helix, roomAt, zone } from '../world/helix.js';
 import { halls } from '../world/warren.js';
 import { works } from '../world/works.js';
 import { underRegion } from '../world/underlands.js';
@@ -110,6 +111,11 @@ const PLACES = [
       ],
     };
   },
+  (realm) =>
+    realm === 'helix' && {
+      goal: [helix.mode === 'district' ? zone().name : roomAt().name, statusOf('helix')],
+      zone: ['THE HELIX ENGINE', helix.mode === 'district' ? zone().name : roomAt().title],
+    },
   (realm) =>
     realm === 'hemon' && {
       goal: [blackwakeRoom(player)?.name || 'The Blood Court', statusOf('hemon')],

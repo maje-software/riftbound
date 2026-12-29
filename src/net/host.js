@@ -1,4 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
+import { aboard, flightWindow, helixWall } from '../world/helix.js';
 import { confirmPulse } from '../enemies/auras.js';
 import { charging } from '../player/onslaught.js';
 import { wingSigil } from '../player/appearance.js';
@@ -85,6 +86,11 @@ function welcomeBack(slot, from, key) {
 // short path, using the last accepted support, before committing ANY of the move.
 // A surface ID is a consistency check only. Never adopt an elevation sent by a guest.
 function validSupport(a, d, mayFly) {
+  if (aboard(d)) {
+    if (helixWall(d.x, d.y, a.r)) return false;
+    if (d.al || d.fl) return mayFly && d.al <= 0.3 && (flightWindow() || (!d.fl && d.al <= a.alt));
+    return true;
+  }
   if (layerOf(d.y) === 'sky' && isTrial(d.x, groundY(d.y), a.r)) return false;
   if ((d.al || d.fl) && (!mayFly || pocketAt(d.x, d.y))) return false;
   // A continuous hillside has a single floor. Skybreak alone allows stacked surfaces.

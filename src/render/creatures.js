@@ -352,6 +352,10 @@ export function drawCreature(e) {
   const art = encounterArt()[fightOf(e)?.id];
   if (art) {
     art.mob(e);
+    if (e.kind === 'helixMech' && e.model !== 6) {
+      const rise = [195, 205, 178, 226, 177, 196, 320, 68, 78, 81, 127][e.model];
+      healthStrip(e, e.y - rise, e.r);
+    }
     return;
   }
   if (e.kind === 'dogmonkey') {

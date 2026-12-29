@@ -15,6 +15,7 @@ import { openView } from './effects.js';
 import { linear } from './gradients.js';
 import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
+import { drawUplink } from './helixScene.js';
 import { SANCTUM, aeris, islandEdge, islands, launchPad, windRings } from '../world/sky.js';
 import { waypoints } from '../world/waypoints.js';
 import { forEachFlock } from './wilds.js';
@@ -475,6 +476,7 @@ export function drawSkyScene() {
   drawGloam();
   const passed = progress().rings || [];
   for (const o of islands) drawIsland(o);
+  drawUplink();
   drawBanks(ctx, cam.x, cam.y, W, H, 1);
   for (const q of windRings) if (inView(q.x, q.y, 90)) drawRing(q, passed.includes(q.id));
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);

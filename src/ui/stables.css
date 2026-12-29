@@ -1,0 +1,114 @@
+/* Full stable portraits stay readable as the book folds to one column. */
+#frontPanel .stableBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+#frontPanel .stableBar b {
+  font: 700 19px var(--title);
+  color: #ffe3ad;
+}
+#frontPanel .stableBar span {
+  display: block;
+  color: #bad0dd;
+}
+#frontPanel .stableBar button {
+  background: linear-gradient(#96562d, #532718);
+  color: #fff0c0;
+  border-color: #f7cc71;
+}
+#stableList {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#stableList article {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 116px 1fr auto;
+  gap: 6px;
+  padding: 8px 12px 8px 0;
+  background: linear-gradient(98deg, #202f48, #0b1324);
+  border: 1px solid #43536c;
+  border-radius: 5px;
+}
+#stableList canvas {
+  width: 100%;
+  background: radial-gradient(ellipse, #81affe26, transparent 72%);
+}
+#stableList article:not(.owned) canvas {
+  filter: saturate(0.62);
+}
+#stableList strong {
+  display: block;
+  font: 700 16px/1.12 var(--title);
+  color: #ffdf96;
+}
+#stableList article span {
+  font: 700 14px var(--label);
+  color: #96eddc;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#frontPanel #stableList p {
+  margin: 0;
+  font: 13px/1.32 system-ui;
+  color: #b7c9d6;
+}
+#frontPanel #stableList button {
+  font: 700 13px var(--label);
+  padding: 7px 9px;
+  min-width: 70px;
+}
+#frontPanel #stableList button:disabled {
+  cursor: default;
+  opacity: 1;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: #a4b1c9;
+}
+#stableList article.legendary {
+  background: radial-gradient(ellipse at center left, #56355b, #18172f);
+  border-color: #844975;
+}
+#stableList article.legendary strong {
+  color: #ffb75e;
+}
+#stableList article.chosen {
+  border-color: #e6b65d;
+  box-shadow: inset 0 0 20px #ffc77827;
+}
+#frontPanel #stableList .chosen button:disabled {
+  color: #ffda7e;
+}
+@media (max-width: 880px) {
+  #stableList {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  #frontPanel > section > nav [data-tab='settings']:nth-child(7) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 480px) {
+  #frontPanel .stableBar button {
+    flex: none;
+    padding: 8px;
+  }
+  #stableList article {
+    grid-template-columns: 98px 1fr;
+    padding: 7px 10px 9px 0;
+    gap: 0 4px;
+  }
+  #stableList article canvas {
+    grid-row: 1/3;
+  }
+  #frontPanel #stableList button {
+    justify-self: start;
+    padding: 5px 0;
+    margin-top: 4px;
+  }
+}

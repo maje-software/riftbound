@@ -61,7 +61,11 @@ export function gesture(a, t, pose, dead, cue, ride) {
             : tracks[id]?.[slot],
     duration = ult ? 0.91 : cue?.finisher ? 0.47 : slot === 0 ? 0.34 : move === 'stream' ? 0.92 : 0.56,
     focus = 1 - ease(age, duration * 0.63, duration),
-    targetFace = angleBetween(a.face || 0, cue?.aim ?? a.face ?? 0, focus),
+    resting =
+      Number.isFinite(ride?.face) &&
+      !cue &&
+      t - Math.max(a.foughtAt ?? -Infinity, a.bowAt ?? -Infinity, a.castAt ?? -Infinity) > 4.3,
+    targetFace = resting ? ride.face : angleBetween(a.face || 0, cue?.aim ?? a.face ?? 0, focus),
     drift = movement(a, t, targetFace, focus > 0.02, portrait),
     { face, dir } = drift,
     local = Math.atan2(Math.sin(face), Math.abs(Math.cos(face))),
@@ -408,7 +412,7 @@ function finish(a, t, rig, drift, dead, portrait, cue) {
     rig.y *= 0.62;
     rig.lean =
       0.7 * rig.lean +
-      dir *
+      (rig.ride.vertical ? Math.sin(phase) * gait * 0.17 : dir) *
         rig.dir *
         (0.04 + gait * (0.14 + 0.055 * Math.cos(phase - 0.83)) + land * 0.11 + spring * 0.14) *
         (1 - rig.focus * 0.8);

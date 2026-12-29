@@ -3,6 +3,7 @@ import { footBlocks, onPeak, atSea, skybreakReady } from './relief.js';
 import { onSpine } from './gloam.js';
 import { courtWall } from './bloodCourt.js';
 import { openLip } from './brinks.js';
+import { helixWall } from './helix.js';
 import { archiveWall } from './archive.js';
 import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
@@ -112,6 +113,7 @@ const outOf = (b, x, y, r) => x - r < b.left || x + r > b.right || y - r < b.top
 export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infinity, descending = false) {
   if (x > FAR_ROOMS) {
     const room = pocketAt(x, y);
+    if (room === 'helix') return helixWall(x, y, r);
     if (room === 'hemon') return courtWall(x, y, r);
     if (room === 'archive') return archiveWall(x, y, r);
     if (wayhouses[room]) return wayhouseWall(wayhouses[room], x, y, r);

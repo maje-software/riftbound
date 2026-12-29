@@ -3,6 +3,7 @@ import { jumpHeight, LAND_TIME } from '../world/air.js';
 import { player, state } from '../core/state.js';
 import { MOUNTS, CAST } from '../player/mounts.js';
 import { ctx } from './canvas.js';
+import { turnMount, trappings } from './mountTurns.js';
 import { oval, paintHorse } from './horses.js';
 import { light } from './gradients.js';
 import { label } from './war.js';
@@ -18,48 +19,65 @@ const gold = '#ffcd72';
 function heading(a, t) {
   const last = tracks.get(a);
   const linked = last && last.tp === a.tp && last.mount === a.mount && t >= last.time && t - last.time < 0.3;
-  let dir = linked ? last.dir : Math.cos(a.face) < 0 ? -1 : 1;
-  if (linked) {
-    const dx = a.x - last.x,
-      dy = a.y - last.y;
-    if (Math.abs(dx) > 0.04 + 0.12 * Math.abs(dy)) dir = Math.sign(dx);
+  let dx = linked ? a.x - last.x : Math.cos(a.face || 0);
+  let dy = linked ? a.y - last.y : Math.sin(a.face || 0);
+  if (linked && (Math.hypot(dx, dy) < 0.08 || Math.abs(dy) > 160)) {
+    dx = last.dx;
+    dy = last.dy;
   }
-  tracks.set(a, { x: a.x, y: a.y, mount: a.mount, tp: a.tp, dir, time: t });
-  return dir;
+  // Separate entry and exit thresholds keep a diagonal on uneven ground from flickering between views.
+  const vertical = Math.abs(dy) > Math.abs(dx) * (linked && last.vertical ? 1.24 : 1.58) ? Math.sign(dy) : 0;
+  const dir = vertical ? (linked ? last.dir : 1) : dx < 0 ? -1 : 1;
+  const track = { x: a.x, y: a.y, mount: a.mount, tp: a.tp, dx, dy, dir, vertical, time: t };
+  tracks.set(a, track);
+  return track;
 }
 
 export function drawMount() {
   const kind = MOUNTS[player.mount]?.look || 'courser';
   const t = state.time,
-    dir = heading(player, t);
+    { dir, vertical, dx, dy } = heading(player, t);
   const heavy = kind === 'bear' || kind === 'cow',
     small = kind === 'lynx' || kind === 'boar' || kind === 'glasswing';
   const scale = small ? 1.2 : kind === 'bear' || kind === 'saint' ? 1.46 : 1.36;
-  const gait = Math.min(1, player.walkBlend || 0);
+  const flight = Math.min(1, (player.alt || 0) * 4);
+  const gait = Math.min(1, player.walkBlend || 0) * (1 - flight);
   const phase = (player.walkCycle || 0) * (heavy || kind === 'boar' ? 0.29 : small ? 0.37 : 0.34);
   const arrival = arrivals.get(player);
   const settle = arrival === undefined ? 1 : Math.min(1, Math.max(0, (t - arrival) / 0.32));
   const hop = Math.sin(settle * Math.PI),
     enter = (1 - settle) ** 2;
-  const spring = Math.min(1, jumpHeight(player) / 75);
+  const spring = Math.max(flight, Math.min(1, jumpHeight(player) / 75));
   const land = Math.sin(Math.PI * Math.min(1, (player.landT || 0) / LAND_TIME));
-  const ride = { dir, gait, phase, spring, land };
+  const ride = {
+    dir,
+    vertical,
+    flight,
+    gait,
+    phase,
+    spring,
+    land,
+    face: vertical ? (vertical * Math.PI) / 2 : Math.atan2(dy * 0.45, dx),
+  };
   ctx.save();
   ctx.translate(player.x, player.y);
-  if (!player.jumpT) {
-    oval(0, 24, 42, 8, '#08031665');
-    oval(0, 25, 30, 5, '#0b08133d');
+  if (!player.jumpT && !flight) {
+    oval(0, 24, vertical ? 29 : 42, vertical ? 10 : 8, '#08031665');
+    oval(0, 25, vertical ? 21 : 30, 5, '#0b08133d');
   }
   ctx.translate(0, -state.rockHop);
   if (kind === 'saint') light(ctx, 0, -8, 92, '#fff0a866', 1, 6 / 92);
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.scale(dir * scale, scale);
-  ctx.translate(-11 * enter, -hop * 2);
+  ctx.translate(vertical ? 0 : -11 * enter, -hop * 2);
   ctx.globalAlpha *= 0.42 + 0.58 * Math.min(1, settle * 3);
   // paintHorse leaves the context on the spine and records the bridle's moving contact point.
-  const rise = paintHorse(kind, t, gait * (1 - spring), false, phase, ride);
-  const top = small ? -19 : -16;
+  const rise =
+    vertical && kind !== 'eclipse' ? turnMount(kind, t, ride) : paintHorse(kind, t, gait * (1 - spring), false, phase, ride);
+  if (!vertical) trappings(kind, t, gait, phase);
+  const top = vertical ? -21 : small ? -19 : -16;
   ctx.translate(0, top);
+  if (vertical) ctx.scale(1.16, 0.63);
   oval(-1, 3, 15, 5, '#130c2875');
   herald(ctx, 'M-15 -5Q-5 -1 6 -3L11 -7L12 -2Q9 5 0 5L-12 3Z', '#6d3731', ink, 1.55);
   herald(ctx, 'M-13 -3Q-3 1 7 -2L10 -4L8 0Q-2 4 -12 0Z', '#ca8252');
@@ -67,10 +85,10 @@ export function drawMount() {
   ctx.restore();
   // Offsets relative to the rider, in world pixels. A short hero sits on the same saddle.
   const seat = 7 - top * scale + hop * 6 - 13 * enter;
-  ride.x = -dir * scale * (2.5 + 11 * enter);
+  ride.x = vertical ? 0 : -dir * scale * (2.5 + 11 * enter);
   ride.y = -state.rockHop - (rise + hop * 2) * scale - seat;
-  ride.bitX = (ride.bitX + 2.5) * scale;
-  ride.bitY = ride.bitY * scale + seat;
+  ride.bitX = vertical ? scale * 11 : (ride.bitX + 2.5) * scale;
+  ride.bitY = (vertical ? (vertical < 0 ? -28 : -5) : ride.bitY) * scale + seat;
   return ride;
 }
 
@@ -81,6 +99,23 @@ export function reins(g, v) {
   const side = ride.dir * rig.dir;
   const x = ride.bitX,
     y = ride.bitY / height;
+  if (ride.vertical) {
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 6, 10 + ride.gait * Math.sin(ride.phase) * 3, rig.stored ? 10 : 8, rig.stored ? -4 - rig.saddle : 4);
+      g.strokeStyle = ink;
+      g.lineWidth = 3.3;
+      g.stroke();
+      g.strokeStyle = '#d79557';
+      g.lineWidth = 1.45;
+      g.stroke();
+      g.restore();
+    }
+    return;
+  }
   const grip = rig.stored ? 16 : 13,
     lift = rig.stored ? -5 - rig.saddle : 4;
   const slack = (rig.stored ? 8 : 14) + Math.sin(ride.phase - 0.8) * ride.gait * 2;

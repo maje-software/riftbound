@@ -1,6 +1,6 @@
 // Reputation with the homeland factions (beside the war's two sides): standing ranks, earning it, the quartermasters' locks.
 import { gameSfx, toast } from '../core/events.js';
-import { progress } from './progress.js';
+import { progress } from '../core/record.js';
 
 // home: the district (world/relief.js) where the faction lives; its quartermaster stands at that camp.
 export const HOME_FACTIONS = {

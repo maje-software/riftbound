@@ -152,9 +152,12 @@ export function mountAtlas(el, travel) {
   atlas.shores = surfaceKey(chartKey());
   const plan = statePlan(chartKey());
   const fit = atlas.shores ? fitSurface : fitView;
-  if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey()))
+  // Several decks and their districts share the same pocket. Refit after a lift or district door opens.
+  const floorChanged = plan?.id === 'helix' && atlas.floor !== plan.key;
+  if (!atlas.scale || floorChanged || (atlas.chart && atlas.chart !== chartKey()))
     Object.assign(atlas, mapCentre(), { scale: atlas.shores || plan || chartKey() === 'aerie' ? 0 : 0.113 });
-  if (atlas.chart !== chartKey()) delete atlas.previous;
+  if (floorChanged || atlas.chart !== chartKey()) delete atlas.previous;
+  atlas.floor = plan?.key;
   atlas.chart = chartKey();
   atlas.zoom = null;
   // Every frame while it moves, otherwise a few times a second (the pin and the people on it are alive).
@@ -238,7 +241,8 @@ export function mountAtlas(el, travel) {
     if (!c.isConnected || !c.getClientRects().length) return;
     // Online play continues with the map open. Replace the projection and its
     // controls in one pass when a transfer arrives from the host.
-    if (atlas.chart !== chartKey()) return renderFrontPanel();
+    if (atlas.chart !== chartKey() || (atlas.chart === 'helix' && statePlan('helix').key !== atlas.floor))
+      return renderFrontPanel();
     requestAnimationFrame(paint);
     if (survey.debug && !atlas.previous) {
       atlas.previous = { x: atlas.x, y: atlas.y, scale: atlas.scale };

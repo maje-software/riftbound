@@ -1,4 +1,5 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { mechDamage } from '../world/helix.js';
 import { claimEmber } from './rush.js';
 import { setPowers, legendaryPower, recovery } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
@@ -178,10 +179,12 @@ function chargedPowers() {
   const full = set && (!set.order || set.order === player.classId) && setPieces(name) === set.size && setPowers[set.style];
   const main = legendaryPower(gear.mainhand);
   const off = gear.offhand?.weapon && legendaryPower(gear.offhand);
-  if (!full && !main && !off) return;
+  const charm = legendaryPower(gear.trinket);
+  const otherCharm = legendaryPower(gear.trinket2);
+  if (!full && !main && !off && !charm && !otherCharm) return;
   const counters = (curSlot.powerCounters ??= new Map());
   const ready = [];
-  for (const power of [full, main, off !== main && off]) {
+  for (const power of [full, main, off !== main && off, charm, otherCharm !== charm && otherCharm]) {
     if (!power) continue;
     let c = counters.get(power);
     if (!c) counters.set(power, (c = { power, hits: 0, ready: 0 }));
@@ -200,6 +203,13 @@ function landPower(c, t) {
     pid: curSlot.id,
   });
   switch (p.effect) {
+    case 'trinity':
+      player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.12);
+      player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
+      player.energy = Math.min(100, player.energy + 9);
+      for (let i = 1; i < 5; i++) state.skillCooldowns[i] = Math.max(0, (state.skillCooldowns[i] || 0) - 1);
+      gameSfx('helix-puzzle');
+      break;
     case 'guard':
       player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.08);
       player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
@@ -280,6 +290,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
   if (target.outpost != null && amount > 0) amount = defendSquad(target, amount, source);
+  if (target.kind === 'helixMech') amount = mechDamage(target, amount);
   const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
   aggroMobOnDamage(target);

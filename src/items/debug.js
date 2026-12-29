@@ -19,6 +19,7 @@ import { PRIZES as dragons } from '../encounters/wyrm.js';
 import { LIGHT_LOOT } from '../encounters/maw.js';
 import { ORRERY } from '../encounters/warren.js';
 import { eyeOfNight, tidePearl } from './prizes.js';
+import { cacheRelics, engineRelics } from './helixLoot.js';
 import { tongue } from '../encounters/gravemaw.js';
 import { HEART } from '../encounters/works.js';
 import * as prizes from './prizes.js';
@@ -108,6 +109,7 @@ export function debugItems() {
   fixed(eyeOfNight, 'Legendary', 'Starless Trench');
   fixed(tidePearl, 'Epic', 'Glasswater Lagoon');
   fixed(tongue, 'Epic', 'Gravemaw');
+  for (const relic of [...engineRelics, ...cacheRelics]) fixed(relic, relic.rarity, 'The Helix Engine');
   for (const base of [hourglass, vein]) fixed(base, 'Legendary', 'Boss');
   for (const base of arena) for (const rarity of ['Rare', 'Epic']) rolled(base, rarity, 'Arena');
   for (const base of dungeon) rolled(base, 'Rare', 'Verdant Covenant');

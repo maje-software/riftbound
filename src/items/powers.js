@@ -12,6 +12,7 @@ const effects = {
   edge: 'gain 2 Edges',
   scorch: 'burn for 32% attack per second for 3s',
   rush: 'recover 2s of weapon art cooldown',
+  trinity: 'gain a 12% health barrier for 4s, restore 9 Ember and cut 1s from skills 2–5',
 };
 function power(name, every, bonus, effect, style) {
   return {
@@ -38,6 +39,8 @@ export const setPowers = {
   unburnt: power('Rekindle', 5, 90, 'scorch', 'unburnt'),
 };
 const legends = new Map([
+  ['God Machine', power('Rail Strike', 5, 85, 'rush', 'rail')],
+  ['ORISON’s Heart', power('Trinity', 9, 70, 'trinity', 'trinity')],
   ['Twilight & Midnight', power('Nightshade', 6, 55, 'venom', 'shadowstalker')],
   ['Moonpiercer', power('Hunter’s Moon', 5, 70, 'snare', 'caelune')],
   ['The Last Watch', power('Hold Fast', 6, 40, 'guard', 'warrior')],

@@ -60,6 +60,7 @@ function deck(e) {
 // Trigger on engagement, never on the entrance animation. Some older world bosses predate the boss flag.
 const legacyBosses = new Set(['voidEntity', 'horrorGod', 'ancientOne', 'matriarch', 'amathis']);
 function engaged(e) {
+  if (e.kind === 'helixMech') return false;
   if (!e.sami && !e.boss && !e.dungeonBoss && !legacyBosses.has(e.kind)) return false;
   if (e.practice || e.friend || e.hp <= 0 || e.hp >= e.max || e.asleep > 0 || e.arrival > 0 || e.act === 'slumber') return false;
   if (e.sami && e.ai?.state !== 'combat') return false;

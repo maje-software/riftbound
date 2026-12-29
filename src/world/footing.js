@@ -69,6 +69,7 @@ function surface(a, layer, place) {
   if (harbourGround(x, y)) return 'cobble';
   if (place === 'tide') return island(x, y);
   if (place === 'mine') return 'metal';
+  if (place === 'corsair') return 'wood';
   if (place === 'verdant') return 'grass';
   if (place) return 'stone';
   if (onBridge(x, y)) return x > shadowBorder ? 'cobble' : 'wood';

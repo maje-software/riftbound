@@ -13,6 +13,7 @@ import { wyrmFight } from './wyrm.js';
 import { nightKiteFight } from './nightKite.js';
 import { roadFight } from './roadwatch.js';
 import { navalFight, starlessFight, tideFight } from './tide.js';
+import { boardingFight } from './boarding.js';
 import { belfryFight } from './belfry.js';
 import { warrenFight } from './warren.js';
 import { ancientFight } from './ancient.js';
@@ -45,6 +46,7 @@ export const lineup = [
   watchFight,
   tideFight,
   navalFight,
+  boardingFight,
   starlessFight,
   worksFight,
   wyrmFight,

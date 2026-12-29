@@ -123,6 +123,8 @@ export function cameraFor(p) {
   const realm = p === player && pocketAt(p.x, p.y),
     hall = realm === 'hemon' ? hallAt(p) : palaces[courtSide(pocketAt(p.x, p.y))],
     view = hall ? hallView(p, hall) : openView(p, realm);
+  // The decks lie at the lower edge of the world, where the picture would otherwise stop.
+  if (realm === 'corsair') view.y = p.y - H / 2 - (p.z || 0) - liftOf(p);
   if (realm === 'helix' && helix.mode === 'battle' && helix.step === 20) {
     view.x += framing.orisonX;
     view.y += framing.orisonY;

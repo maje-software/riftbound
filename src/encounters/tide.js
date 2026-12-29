@@ -1,5 +1,5 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
-import { fleet, clearFleet, board, boardable, useBoard, leave, runFleet, fitShip } from '../world/privateers.js';
+import { fleet, clearFleet, boardable, runFleet, fitShip } from '../world/privateers.js';
 import { hurtPlayer } from '../player/damage.js';
 import { abyss, sovereign, king, liveSea, clearDeep, strikes, joinDeep } from '../world/hadal.js';
 import {
@@ -320,7 +320,7 @@ export function useOcean() {
     action = oceanUse(player, p);
   if (!action) return;
   const v = player.voyage;
-  if (action === 'occupied' || (!v?.board && v?.plundered + 0.75 > state.time)) return;
+  if (v?.landed + 0.75 > state.time) return;
   if (action === 'returnShip') {
     if (player.jumpT || player.alt || player.fallT) return toast('LAND BEFORE BOARDING');
     const m = player.moored;
@@ -336,26 +336,7 @@ export function useOcean() {
     return;
   }
   if (action === 'grapple') {
-    board(player, curSlot.id, boardable(player), state.time);
-    gameSfx('sea-grapple');
-    return;
-  }
-  if (action === 'deck') {
-    useBoard(v, curSlot.id, state.time, (e) => {
-      for (const s of slots) {
-        if (
-          s.sim.dead ||
-          (s !== curSlot && (!e.crew.includes(s.id) || !s.avatar.voyage || distance(chartPoint(s.avatar), e) > 1600))
-        )
-          continue;
-        asPlayer(s, () => {
-          const gold = grantCurrency('coin', 260 + (e.index % 3) * 80);
-          gainXp(48);
-          gameSfx('sea-treasure');
-          toast(e.name.toUpperCase() + ' · PLUNDERED · +' + gold + ' GOLD · 48 XP');
-        });
-      }
-    });
+    player.grapple = boardable(player).id; // encounters/boarding.js takes them across
     return;
   }
   if (['home', 'haven', 'pirate'].includes(action)) {
@@ -449,13 +430,6 @@ function update(dt) {
         if (state.shopOpen || state.talentsPaused) return;
         const v = player.voyage;
         const keys = curSlot.remote ? curSlot.helmKeys || 0 : pilotKeys(state.input.keys);
-        if (v.board) {
-          if (v.returning) {
-            leave(v);
-            v.returning = false;
-          }
-          return;
-        }
         if (v.launch) {
           v.launch = false;
           if (!v.swim) leaveDeck();
@@ -823,7 +797,7 @@ export const starlessFight = {
   },
 };
 
-// Host-owned ship health is separate from each hero's HP. Only crew on deck can claim the hold.
+// Host-owned ship health is separate from each hero's HP.
 export const navalFight = {
   id: 'privateers',
   state: fleet,

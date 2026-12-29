@@ -88,6 +88,7 @@ function doorOf(pocket) {
     weir: bank('weir'),
     tide: port,
     rift: port,
+    corsair: port,
     verdant: DUNGEON_GATE,
     beacon: wayhouses.beacon.gate,
     briar: wayhouses.briar.gate,

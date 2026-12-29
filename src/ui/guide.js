@@ -192,7 +192,7 @@ const PAGES = {
       ) +
       article(
         'Taking a pirate ship',
-        `Sail west of Saltwind to find the Black Pennant. Hold ${key('j')} to fire and steer out of red circles. Close on a smoking wreck and press ${key('e')} to board. Use ${key('j')} to slash and ${key('shift')} to dodge. Clear the deck and open the chest at the bow with ${key('e')}. Retreat with ${key('2')}.`,
+        `Sail west of Saltwind to find the Black Pennant. Hold ${key('j')} to fire and steer out of red circles. Close on a smoking wreck and press ${key('e')} to board. On deck you fight with your own weapons, abilities and talents. Defeat the crew and their captain, collect what they drop and open the chest at the bow with ${key('e')}. The plank at the stern leads back to your ship.`,
       ),
   ],
   places: [

@@ -1,7 +1,6 @@
-// Shared patrols, volleys and boarding parties. The host alone advances these chart positions and ship encounters.
+// Shared patrols and broadsides. The host alone advances these chart positions. The fight on deck: encounters/boarding.js.
 import { wet, sounding, inReef, range, chartPoint } from './soundings.js';
 import { clamp } from '../core/math.js';
-import { clearPilot } from './pilot.js';
 
 export const fleet = { ships: [] };
 export const upgrades = [
@@ -18,42 +17,10 @@ export function fitShip(v, p) {
   v.guns = rank(p, 1);
   v.canvas = rank(p, 2);
 }
-export const prize = { x: 262, y: 0 };
-export const ready = (b) => b.guards.every((o) => o.hp <= 0);
-export const lootable = (b) => ready(b) && range(b, prize) < 86;
-export function boardable(a, occupied = false) {
+// A crippled ship within reach of the grapples. Allies can follow a party that is already on its deck.
+export function boardable(a) {
   const q = chartPoint(a);
-  return fleet.ships.find((e) => e.hp === 0 && !!e.owner === occupied && !e.sunk && range(e, q) < 360 && clearShot(e, q));
-}
-export function board(a, id, e, t) {
-  const v = a.voyage;
-  e.owner = id;
-  v.volley = null;
-  clearPilot(v);
-  v.helm = false;
-  v.vx = v.vy = v.boost = v.cool = 0;
-  v.board = {
-    id: e.id,
-    name: e.name,
-    x: -250,
-    y: 0,
-    guard: 100,
-    face: 0,
-    guards: [-1, 1, 0].map((k, i) => ({ x: k ? 25 : 191, y: k * 78, hp: k ? 2 : 4, cap: !k, next: t + 1 + i * 0.53 })),
-  };
-}
-export function leave(v) {
-  const e = fleet.ships.find((o) => o.id === v.board?.id);
-  if (e) e.owner = null;
-  v.board = null;
-}
-export function useBoard(v, id, t, reward) {
-  const e = fleet.ships.find((o) => o.id === v.board.id && o.owner === id && !o.sunk);
-  if (!e) return leave(v);
-  if (!lootable(v.board)) return;
-  e.sunk = v.plundered = t;
-  leave(v);
-  reward(e);
+  return fleet.ships.find((e) => e.hp === 0 && !e.sunk && !e.looted && range(e, q) < 360 && clearShot(e, q));
 }
 const patrols = [
   [-3030, 10300, 'Black Pennant'],
@@ -80,7 +47,9 @@ function spawn(x, y, name, index, t) {
     max,
     heading: Math.PI,
     fireAt: t + 1.8,
-    crew: [],
+    crew: [], // the ids of the players who hit it
+    hands: ['corsair', 'corsair', 'corsair', 'corsairGunner', 'corsairGunner', 'corsairCaptain'], // still standing on deck
+    berth: null, // its deck while somebody is aboard (world/corsairDeck.js)
   });
 }
 export function clearFleet() {
@@ -107,59 +76,6 @@ function patrolsNear(sailors, t) {
       spawn(q.x, q.y, patrols[serial % patrols.length][2], patrols.length + serial, t);
       break;
     }
-  }
-}
-function skirmish(d, t, dt) {
-  const { v, keys, fire, fx } = d,
-    b = v.board;
-  const dx = Number(!!(keys & 2)) - Number(!!(keys & 1)),
-    dy = Number(!!(keys & 8)) - Number(!!(keys & 4));
-  const speed = ((b.dodge > t ? 573 : 243) * dt) / (Math.hypot(dx, dy) || 1);
-  b.x = clamp(b.x + dx * speed, -313, 313);
-  b.y = clamp(b.y + dy * speed, -130, 130);
-  b.walk = !!(dx || dy);
-  if (b.walk) b.face = Math.atan2(dy, dx);
-  const alive = b.guards.filter((o) => o.hp > 0);
-  if (fire && !(b.next > t)) {
-    b.next = t + 0.38;
-    b.swing = t;
-    const target = alive.sort((a, c) => range(a, b) - range(c, b))[0];
-    if (target) b.face = Math.atan2(target.y - b.y, target.x - b.x);
-    if (target && range(target, b) < 126) {
-      target.hp--;
-      target.hit = t;
-      fx('sea-steel');
-    } else fx('sea-stroke');
-  }
-  for (const o of alive) {
-    if (!o.hp) continue;
-    const r = range(o, b);
-    if (o.cut) {
-      if (t < o.cut.at) continue;
-      if (t < o.cut.at + 0.24) {
-        if (!o.cut.done && range(b, o.cut) < o.cut.r && !(b.dodge > t) && !(b.inv > t)) {
-          b.guard -= o.cap ? 29 : 18;
-          b.inv = t + 0.55;
-          fx('sea-hit');
-        }
-        o.cut.done = true;
-        continue;
-      }
-      o.cut = null;
-    }
-    if (r > 65) {
-      const k = Math.min(1, ((o.cap ? 98 : 126) * dt) / r);
-      o.x += (b.x - o.x) * k;
-      o.y += (b.y - o.y) * k;
-    }
-    if (t >= o.next && r < 110) {
-      o.cut = { x: b.x, y: b.y, r: o.cap ? 104 : 77, at: t + 0.79 };
-      o.next = t + 2.25;
-    }
-  }
-  if (b.guard <= 0) {
-    leave(v);
-    fx('sea-keel', 'REPELLED · REGROUP AND BOARD AGAIN');
   }
 }
 function clearShot(a, b) {
@@ -228,23 +144,16 @@ function pirateShip(e, sailors, t, dt) {
   }
 }
 export function runFleet(party, t, dt) {
-  const sailors = party.filter((d) => !d.v.board);
-  for (const e of fleet.ships) {
-    if (e.owner && !party.some((d) => d.id === e.owner && d.v.board?.id === e.id)) e.owner = null;
-  }
   fleet.ships = fleet.ships.filter((e) => {
-    if (e.owner) return true;
+    if (e.berth !== null) return true;
     if (e.sunk) return t - e.sunk < 65;
     if (!e.hp) return t - e.disabled < 100;
-    return sailors.some((d) => range(d.p, e) < 3700);
+    return party.some((d) => range(d.p, e) < 3700);
   });
-  patrolsNear(sailors, t);
+  patrolsNear(party, t);
   for (const d of party) {
-    if (d.v.board) skirmish(d, t, dt);
-    else {
-      playerGuns(d, t);
-      if (d.v.hull < d.v.capacity && !(d.v.damaged + 8 > t)) d.v.hull = Math.min(d.v.capacity, d.v.hull + dt * 5);
-    }
+    playerGuns(d, t);
+    if (d.v.hull < d.v.capacity && !(d.v.damaged + 8 > t)) d.v.hull = Math.min(d.v.capacity, d.v.hull + dt * 5);
   }
-  for (const e of fleet.ships) pirateShip(e, sailors, t, dt);
+  for (const e of fleet.ships) pirateShip(e, party, t, dt);
 }

@@ -22,6 +22,7 @@ import { chests } from '../world/chests.js';
 import { people } from '../quests/people.js';
 import { waypoints } from '../world/waypoints.js';
 import { encounterActive, fightBusyToast } from './rules.js';
+import { inStartingZone } from '../world/dawnGate.js';
 
 export const road = {
   turn: 0,
@@ -54,7 +55,9 @@ const target = () => (road.mode === 'hunt' && road.phase === 'live' ? { x: road.
 const vendorName = () => (road.vendor === 'tinker' ? 'Ada’s mending cart' : 'Bram’s night market');
 const title = () => (road.mode === 'hunt' ? 'Hunt · ' + ROSTER[road.moon ? 'nightglass' : 'tollkeeper'].name : 'The bell at ' + road.place);
 const seconds = () => Math.max(0, Math.ceil(road.deadline - state.time));
-const local = (r = 2200) => present() && surface(player) && distance(player, road) < r;
+// Nobody in a starting zone hears of it.
+const exposed = (a) => surface(a) && !inStartingZone(a.x, a.y);
+const local = (r = 2200) => present() && exposed(player) && distance(player, road) < r;
 const directions = (point) => {
   const i = Math.round((Math.atan2(point.y - player.y, point.x - player.x) * 4) / Math.PI);
   return ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][(i + 8) % 8] + ' · ' + Math.round(distance(point, player) / 10) + ' m';
@@ -65,7 +68,7 @@ function spot(root, angle, radius, r) {
     const a = angle + n * 2.4,
       d = radius * (1 - 0.095 * Math.floor(n / 12));
     const at = { x: Math.round(root.x + Math.cos(a) * d), y: Math.round(root.y + Math.sin(a) * d) };
-    if (!surface(at) || collides(at.x, at.y, r) || !canReach(root, at, 'area')) continue;
+    if (!surface(at) || inStartingZone(at.x, at.y, 600) || collides(at.x, at.y, r) || !canReach(root, at, 'area')) continue;
     if (waypoints.some((w) => distance(w, at) < 115)) continue;
     if (
       r >= 39 &&
@@ -86,11 +89,11 @@ function spot(root, angle, radius, r) {
 }
 function visit() {
   road.next = state.time + 8;
-  const party = alivePlayers().filter((s) => s.avatar.originLocked && surface(s.avatar) && !s.avatar.flying);
+  const party = alivePlayers().filter((s) => s.avatar.originLocked && exposed(s.avatar) && !s.avatar.flying);
   if (!party.length || encounterActive()) return;
   const a = party[road.turn % party.length].avatar;
   const settlement = waypoints
-    .filter((w) => surface(w) && distance(a, w) < 2400)
+    .filter((w) => surface(w) && !inStartingZone(w.x, w.y, 600) && distance(a, w) < 2400)
     .sort((u, v) => distance(a, u) - distance(a, v))[0];
   const centre = settlement || a;
   const angle = road.turn * 1.617 + 0.8 + (road.retries || 0) * 2.4;
@@ -253,7 +256,7 @@ export const roadFight = {
   id: 'roadwatch',
   state: road,
   busy: () => false,
-  joins: around(() => present() && road, 2400),
+  joins: (s) => exposed(s.avatar) && around(() => present() && road, 2400)(s),
   reset,
   update,
   hint,
@@ -263,21 +266,21 @@ export const roadFight = {
   kill,
   status: roadStatus,
   marks: () =>
-    !present()
+    !present() || !exposed(player)
       ? []
       : [
           ...(road.vendor ? [[road.cartX, road.cartY, '#ffda75', 5, '¤']] : []),
           ...(road.phase === 'won' ? [] : [[target().x, target().y, '#ff9e79', 6, road.mode === 'hunt' ? '☠' : '!']]),
         ],
   names: () =>
-    !present()
+    !present() || !exposed(player)
       ? []
       : [
           ...(road.vendor ? [[road.cartX, road.cartY, vendorName(), '#ffe6ad']] : []),
           ...(road.phase === 'won' ? [] : [[target().x, target().y, title(), '#ffa988']]),
         ],
   journal: () =>
-    !present()
+    !present() || !exposed(player)
       ? null
       : {
           title: title() + ' · ' + seconds() + 's',

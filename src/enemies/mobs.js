@@ -161,13 +161,17 @@ export function comeBack(en, dt) {
   en.shotCd = en.range ? (en.kind === 'skeletonArcher' ? 1.9 : 1.6) : 0;
   burst(en.x, en.y, en.rare ? '#ffd36d' : '#9d7bbd', en.rare ? 18 : 8);
 }
+// How many times the health of a first creature belongs to the place where this one lives.
+export function fieldStrength(en) {
+  const x = en.homeX ?? en.x,
+    y = en.homeY ?? en.y;
+  return depth(x, y) < 1 ? 7 : (districtAt(x, y)?.level ?? (wildScale[regionAt(x, y).id] || 1));
+}
 // How strong it is follows from where it lives. Once, when somebody first comes near. (Not for those whose strength is set where
 // they are made: bosses, rare beasts and the guards of a chest or a cache.)
 function gauge(en) {
   if (en.fieldLevel || !(en.hp > 0) || en.boss || en.dungeonBoss || en.rare || en.guardId || en.cacheGuard) return;
-  const hx = en.homeX ?? en.x,
-    hy = en.homeY ?? en.y,
-    level = depth(hx, hy) < 1 ? 7 : (districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1));
+  const level = fieldStrength(en);
   en.fieldLevel = level;
   if (level <= 1 || (en.ai.baseHp ?? en.max) >= 240) return;
   const hp = Math.round(en.max * level);

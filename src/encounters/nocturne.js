@@ -16,6 +16,7 @@ import { setSupport } from '../world/elevation.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { keepPeace, refugeAt } from '../world/refuges.js';
+import { inStartingZone } from '../world/dawnGate.js';
 import { regionAt } from '../world/regions.js';
 import { encounterActive } from './rules.js';
 
@@ -45,7 +46,13 @@ const next = new WeakMap();
 let scanAt = 0,
   serial = 0;
 const outside = (p) => onGround(p) && !pocketAt(p.x, p.y);
-const eligible = (p) => outside(p) && !p.fallT && !(p.alt > 0.3) && !(p.stealthUntil > state.time) && !refugeAt(p.x, p.y, 55);
+const eligible = (p) =>
+  outside(p) &&
+  !p.fallT &&
+  !(p.alt > 0.3) &&
+  !(p.stealthUntil > state.time) &&
+  !refugeAt(p.x, p.y, 55) &&
+  !inStartingZone(p.x, p.y, 55);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function summon(slot, visitors) {
@@ -60,6 +67,7 @@ function summon(slot, visitors) {
       !outside(spot) ||
       visitors.some((s) => distance(spot, s.avatar) < 325) ||
       refugeAt(spot.x, spot.y, 130) ||
+      inStartingZone(spot.x, spot.y, 700) ||
       collides(spot.x, spot.y, 57) ||
       !canReach(a, spot, 'shot')
     )

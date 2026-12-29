@@ -478,7 +478,7 @@ export function setupPanels() {
     if (!e.repeat) tile.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey }));
   });
   document.getElementById('kitBag').onclick = () => togglePanel('bagPanel');
-  document.getElementById('bagItems').addEventListener('click', (e) => {
+  function useItem(e) {
     // Its place and its id: before the host answers, a second click may hit a bag that has moved on.
     const named = (i) => ({ index: Number(i), id: bag[i]?.id });
     const use = e.target.closest('[data-use]');
@@ -489,6 +489,13 @@ export function setupPanels() {
     const el = e.target.closest('[data-equip]');
     if (el && !el.hasAttribute('aria-disabled') && !state.dead)
       queueAction({ type: 'equip', ...named(el.dataset.equip), other: e.shiftKey, slot: browse?.slot });
+  }
+  const bagItems = document.getElementById('bagItems');
+  bagItems.addEventListener('click', useItem);
+  // A right click does the same. A long press on a touch screen only shows the item.
+  bagItems.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (e.pointerType !== 'touch') useItem(e);
   });
   document.getElementById('closeShop').onclick = () => queueAction({ type: 'closeShop' });
   merchantPanel.addEventListener('click', (e) => {

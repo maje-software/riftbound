@@ -45,7 +45,7 @@ The four new enemy windups use [cached effects](../src/audio/foley.js). The [new
 
 ### First Flight narration
 
-[Lark’s 28 short lines](../src/ui/larkLines.js) also supply her captions. Keep changing controls in the separate instruction card. Clips load on demand from `assets/voice/lark-*.mp3` through the Voices channel. A player can replay or mute them separately. Rapid actions change the instruction immediately while Lark finishes her sentence, except for urgent warnings.
+[Lark’s 26 short lines](../src/ui/larkLines.js) also supply her captions. Keep changing controls in the separate instruction card. The one exception is the first-weapon line, which names B and the right mouse button. Clips load on demand from `assets/voice/lark-*.mp3` through the Voices channel. A player can replay or mute them separately. Rapid actions change the instruction immediately while Lark finishes her sentence, except for urgent warnings.
 
 The English performance is synthetic. Original lines were rendered offline with [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) using [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), blending 85% `bf_isabella` with 15% `bf_emma`. The game ships the recordings only. No speech service runs during play.
 

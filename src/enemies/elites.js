@@ -49,7 +49,7 @@ const COLORS = {
     twin: '#ff6f8a',
   },
   ...{ maw: '#ffd76a', stag: '#bfe9ff', spore: '#7dffb8', glass: '#ffca80', ember: '#ff7a3c', grave: '#8fffe0', bone: '#9ffbe4' },
-  ...{ bonehound: '#8fffe0', light: '#fff0b0', lion: '#ff9a3c', bear: '#a8dcff', saint: '#dffff4' },
+  ...{ bonehound: '#8fffe0', light: '#fff0b0', lion: '#ff9a3c', bear: '#a8dcff', saint: '#dffff4', corsair: '#ff8f5e' },
 };
 // What the blows of each style are made of (the look of their warnings).
 const SCHOOLS = {
@@ -57,7 +57,7 @@ const SCHOOLS = {
   chorus: 'abyss',
   cradle: 'magma',
   oracle: 'dawn',
-  ...{ ember: 'kiln', lion: 'kiln', twin: 'magma', sun: 'dawn', sunlord: 'dawn', bull: 'dawn', glass: 'rose', maw: 'lantern' },
+  ...{ ember: 'kiln', lion: 'kiln', twin: 'magma', sun: 'dawn', sunlord: 'dawn', bull: 'dawn', corsair: 'kiln', glass: 'rose', maw: 'lantern' },
   ...{ bog: 'thorn', spore: 'thorn', stag: 'winter', bear: 'winter', grave: 'abyss', bone: 'abyss' },
 };
 export const colorOf = (e) => COLORS[ROSTER[e.type].style] || '#ffd27a';

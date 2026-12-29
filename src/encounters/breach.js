@@ -25,6 +25,7 @@ import { onGround } from '../world/layers.js';
 import { enemies, respawnPoint } from '../world/map.js';
 import { refugeAt } from '../world/refuges.js';
 import { endTitan, startTitan, titan } from './titan.js';
+import { inStartingZone } from '../world/dawnGate.js';
 
 export const crises = {
   rift: { name: 'The Broken Seal', colour: '#d5a0ff', icon: '✧', seconds: 60 },
@@ -73,6 +74,8 @@ export const writeSeal = () => Math.ceil(sealRest);
 export function readSeal(left) {
   sealRest = Number.isFinite(left) && left >= 0 ? Math.min(left, SEAL_REST) : SEAL_REST;
 }
+// Nobody in a starting zone hears of a crisis or draws one towards them.
+const exposed = (a) => onFront(a) && !inStartingZone(a.x, a.y);
 const here = (r) => alivePlayers().filter((s) => onFront(s.avatar) && distance(s.avatar, b) < r);
 const clear = (x, y, r) =>
   x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
@@ -94,6 +97,7 @@ function findSite(origin, type) {
     if (
       Math.hypot(respawnPoint.x - x, respawnPoint.y - y) < 915 ||
       refugeAt(x, y, 340) ||
+      inStartingZone(x, y, 700) ||
       !clear(x, y, 65) ||
       onIsle(x, y)?.skerry ||
       !worldClear(x, y, 310) ||
@@ -130,7 +134,7 @@ function phase(mode, seconds) {
   Object.assign(b, { mode, elapsed: 0, remaining: seconds });
 }
 function prepare() {
-  const eligible = alivePlayers().filter((s) => onFront(s.avatar) && !s.avatar.fallT);
+  const eligible = alivePlayers().filter((s) => exposed(s.avatar) && !s.avatar.fallT);
   b.next = state.time + 3;
   if (!eligible.length || titan.mode === 'hunt' || titan.mode === 'roam') return;
   const type = cycle[b.serial % cycle.length];
@@ -375,7 +379,7 @@ export const breachFight = {
   id: 'breach',
   state: b,
   busy: () => false,
-  joins: (s) => b.mode !== 'idle' && onFront(s.avatar) && distance(s.avatar, b) < 2400,
+  joins: (s) => b.mode !== 'idle' && exposed(s.avatar) && distance(s.avatar, b) < 2400,
   owns,
   update,
   updateMob: advance,
@@ -393,7 +397,7 @@ export const breachFight = {
     if (open()) finish(false);
   },
   marks: () =>
-    open() && onFront(player) && !(b.type === 'storm' && b.mode === 'active')
+    open() && exposed(player) && !(b.type === 'storm' && b.mode === 'active')
       ? [[b.x, b.y, crises[b.type].colour, 8, crises[b.type].icon, crises[b.type].name]]
       : [],
 };

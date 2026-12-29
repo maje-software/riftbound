@@ -4,6 +4,7 @@ import { helix, deckOf, decks, zone, elevator, gap, nextRelay } from '../world/h
 import { progress } from '../player/progress.js';
 import { player } from '../core/state.js';
 import { hallAt, stairOpen, court, servants, bridgeEnd, throne, mirror, bridgeOut } from '../world/bloodCourt.js';
+import { berthAt, berths, CHEST, PLANK, railing } from '../world/corsairDeck.js';
 import { archive, archiveHall, archiveExit, archiveSeals } from '../world/archive.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { excursion } from '../encounters/refuges.js';
@@ -25,8 +26,15 @@ const archivePlan = {
     bottom: archiveHall.y + 1860,
   },
 };
+const deckPlans = berths.map((b) => ({
+  ...b,
+  id: 'corsair',
+  name: 'Pirate deck',
+  legend: 'Defeat the crew, then open the chest at the bow. The plank at the stern leads back to the Sunfin.',
+  bounds: { left: b.x - 900, right: b.x + 960, top: b.y - 480, bottom: b.y + 480 },
+}));
 const plans = { hemon: court, archive: archivePlan, ...wayhouses, highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
-export const statePlan = (id) => (id === 'helix' ? enginePlan() : id === 'hemon' ? hallAt(player) || court : plans[id]);
+export const statePlan = (id) => (id === 'helix' ? enginePlan() : id === 'corsair' ? deckPlans[berthAt(player).index] : id === 'hemon' ? hallAt(player) || court : plans[id]);
 export const tint = { sun: '#ffdb88', moon: '#aef2ef', free: '#fff0bc' };
 const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
 
@@ -465,6 +473,22 @@ const KINDS = {
         mark(at, (i ? 'Last Hour' : 'First Hour') + (archive.seals & (1 << i) ? ' ✓' : ''), 'free', 'lore', 18);
     },
   },
+  deck: {
+    floor(g, p) {
+      g.beginPath();
+      for (const [x, y] of railing(24)) g.lineTo(p.x + x, p.y + y);
+      g.closePath();
+      g.fillStyle = '#8a5333';
+      g.fill();
+      g.strokeStyle = '#ffcd67';
+      g.lineWidth = 14;
+      g.stroke();
+    },
+    marks({ p, mark }) {
+      mark({ x: p.x + PLANK.x, y: p.y }, 'Sunfin', 'free', 'exit', 20);
+      mark({ x: p.x + CHEST.x, y: p.y }, 'Strongbox', 'free', 'cache', -20);
+    },
+  },
   wayhouse: {
     floor(g, p) {
       g.beginPath();
@@ -539,6 +563,7 @@ function kindOf(p) {
   if (p.id === 'helix') return KINDS.helix;
   if (p.id === 'hemon') return p.stairs ? KINDS.hall : KINDS.throneRoom;
   if (p.id === 'archive') return KINDS.archive;
+  if (p.id === 'corsair') return KINDS.deck;
   if (wayhouses[p.id]) return KINDS.wayhouse;
   return p.side ? KINDS.palace : p.banks && KINDS.front;
 }

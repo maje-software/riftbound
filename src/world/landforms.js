@@ -306,9 +306,9 @@ export function prepareHeights() {
 }
 // Single-valued base terrain. The deck and slopes of Skybreak are resolved separately by elevation.js.
 export function landZ(x, y) {
-  if (x > FAR_ROOMS && y >= POCKETS.archive.top && y <= POCKETS.hemon.bottom) {
+  if (x > FAR_ROOMS && y >= POCKETS.archive.top && y <= POCKETS.corsair.bottom) {
     const room = pocketAt(x, y);
-    if (room === 'beacon' || room === 'briar' || room === 'archive' || room === 'hemon' || room === 'helix') return 0;
+    if (['beacon', 'briar', 'archive', 'hemon', 'helix', 'corsair'].includes(room)) return 0;
   }
   // These are level interior floors and hand-built water levels, outside the mainland height field.
   if (x > W && x <= FAR_ROOMS && y > POCKETS.highcourt.top && y < POCKETS.weir.bottom) return 0;
@@ -341,6 +341,7 @@ const names = {
   warren: 'Burrow',
   archive: 'The Hollow Archive',
   hemon: 'The Blood Court',
+  corsair: 'Pirate deck',
   beacon: 'Gullwatch Lantern',
   briar: 'Dewthorn Grotto',
   rift: 'Crown descent',

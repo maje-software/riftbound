@@ -1,4 +1,6 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
+import { frontierSites } from '../encounters/frontier.js';
+import { ROSTER } from '../enemies/roster.js';
 import { armament, healthStrip, quiver } from './wildSteel.js';
 import { wounds } from './gore.js';
 import { reeks, STENCH_RADIUS } from '../enemies/stench.js';
@@ -30,13 +32,18 @@ const names = {
   demon: 'Rift fiend',
   demonArcher: 'Rift weaver',
   cityPatrol: 'Patrol',
+  bellguard: 'Bell guard',
+  covenantTrash: 'Covenant beast',
+  ...Object.fromEntries(frontierSites.map((s) => ['frontier_' + s.id, s.mob])),
 };
 // A creature's name for people to read: its own name, a known kind, or the kind written out ("bellGuard" -> "Bell guard").
 export function creatureName(e) {
   if (e.name) return e.name;
+  if (e.kind === 'elite' && ROSTER[e.type]) return ROSTER[e.type].name;
   if (names[e.kind]) return names[e.kind];
   const words = String(e.kind || 'Creature')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replaceAll('_', ' ')
     .toLowerCase();
   return words[0].toUpperCase() + words.slice(1);
 }

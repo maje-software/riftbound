@@ -21,6 +21,7 @@ import { setSupport } from '../world/elevation.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { refugeAt } from '../world/refuges.js';
+import { inStartingZone } from '../world/dawnGate.js';
 import { ahead, watchPlayers } from './predict.js';
 
 const name = 'Orun, the Stormbreaker';
@@ -37,7 +38,7 @@ const colour = '#78edff';
 const tau = Math.PI * 2;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const surface = (a) => onGround(a) && !pocketAt(a.x, a.y);
-const vulnerable = (a) => surface(a) && !(a.fallT > 0 || a.alt > 0.3 || refugeAt(a.x, a.y));
+const vulnerable = (a) => surface(a) && !(a.fallT > 0 || a.alt > 0.3 || refugeAt(a.x, a.y) || inStartingZone(a.x, a.y));
 const active = () => titan.mode === 'roam' || titan.mode === 'hunt';
 const near = (s) => surface(s.avatar) && distance(titan, s.avatar) < range + 180;
 const baseHp = (level) => Math.round(820 + level * 101 + level * level * 0.66);
@@ -69,7 +70,7 @@ function mirror(e) {
 }
 
 function safe(x, y, r) {
-  return x > r && y > r && x < OVERWORLD_WIDTH - r && y < world.h - r && !refugeAt(x, y, 120) && !collides(x, y, r);
+  return x > r && y > r && x < OVERWORLD_WIDTH - r && y < world.h - r && !refugeAt(x, y, 120) && !inStartingZone(x, y, 300) && !collides(x, y, r);
 }
 function findSite(x, y) {
   for (let d = 0; d <= 400; d += 40) {
@@ -211,7 +212,13 @@ function move(e, goal, speed, dt) {
     const a = angle + turn,
       x = e.x + step * Math.cos(a),
       y = e.y + step * Math.sin(a);
-    if (x + radius >= OVERWORLD_WIDTH || Math.hypot(x - origin.x, y - origin.y) > 1400 || refugeAt(x, y, 120) || tryMove(e, x, y))
+    if (
+      x + radius >= OVERWORLD_WIDTH ||
+      Math.hypot(x - origin.x, y - origin.y) > 1400 ||
+      refugeAt(x, y, 120) ||
+      inStartingZone(x, y, 300) ||
+      tryMove(e, x, y)
+    )
       continue;
     e.face = a;
     e.stride += step / 18;

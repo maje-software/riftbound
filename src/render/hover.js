@@ -1,10 +1,11 @@
-// The plate under the mouse: name and health of whatever creature you point at (every enemy, boss, cow and beast alike).
+// The plate under the mouse: name, level and health of whatever creature you point at (every enemy, boss, cow and beast alike).
 import { TORCH_REACH, pickedSite, fuse, damp } from '../world/breakables.js';
 import { prettyKey } from '../ui/bindings.js';
 import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
 import { player, state } from '../core/state.js';
 import { clamp, count } from '../core/math.js';
 import { isHeavy } from '../player/strike.js';
+import { levelOf } from '../enemies/levels.js';
 import { frameEnemies } from './frameEnemies.js';
 import { cows } from '../world/map.js';
 import { pointer, drawnAim, drawReticle } from './pointer.js';
@@ -51,18 +52,16 @@ function drawPlate(e) {
   const boss = !e.rare && e.kind !== 'elite' && isHeavy(e),
     friend = e.friend || cows.includes(e),
     name = e.practice ? 'Practice knight' : cows.includes(e) ? e.name || 'Cow' : creatureName(e),
-    tag = e.rare ? 'Rare' : e.kind === 'elite' ? 'Elite' : boss ? 'Boss' : '',
+    rank = e.rare ? 'Rare' : e.kind === 'elite' ? 'Elite' : boss ? 'Boss' : '',
+    level = cows.includes(e) ? 0 : levelOf(e),
+    tag = [rank, level && 'Lv ' + level].filter(Boolean).join('  ·  '),
     hp = Math.max(0, Math.ceil(e.hp)),
     max = Math.max(1, Math.round(e.max || e.hp)),
     text = e.practice ? Math.round(e.received) + ' damage dealt' : count(hp) + ' / ' + count(max);
   ctx.save();
   ctx.font = '700 13px Barlow, sans-serif';
-  const dz = (heightOf(e) - heightOf(player)) / 10;
   const blocked = !canReach(player, e);
-  const difference = Math.abs(dz) < 0.25 ? 'level' : Math.abs(dz).toFixed(1) + (dz > 0 ? ' m above' : ' m below');
-  const terrain = blocked
-    ? 'Terrain blocks line of sight'
-    : (spaceDistance(player, e) / 10).toFixed(1) + ' m away  ·  ' + difference;
+  const terrain = blocked ? 'Terrain blocks line of sight' : (spaceDistance(player, e) / 10).toFixed(1) + ' m away';
   const w = Math.max(
       126,
       ctx.measureText(terrain).width + 16,

@@ -31,7 +31,7 @@ const lessons = [
   'song',
   'dance',
   'gift',
-  'bell',
+  'bell', // no longer taught: the roadside bell stays out of the starting zones
   'thief',
   'victory',
   'gate',

@@ -3,7 +3,6 @@ import './firstFlight.css';
 import { player, state, bag, gear } from '../core/state.js';
 import { progress } from '../core/record.js';
 import { queueAction } from '../core/actions.js';
-import { road } from '../encounters/roadwatch.js';
 import { nightKiteNear } from '../encounters/nightKite.js';
 import { talking } from './dialogue.js';
 import { records, tracking } from './tracker.js';
@@ -150,7 +149,7 @@ function findLesson(w, f) {
   }
   if (!near && own.done[hunt.id] && !own.done[gather.id]) {
     if (todo('weapon') && gear.mainhand?.id?.startsWith('gear_origin_') && bag.some((it) => it.name === weapon))
-      return hint('weapon', 'Your first weapon', `Open your bag ${key('b')}. Select <b>${weapon}</b> to equip it.`, giver);
+      return hint('weapon', 'Your first weapon', `Press ${key('b')} to open your bags. ${mobile() ? 'Tap' : 'Right-click'} <b>${weapon}</b> to try it on.`, giver);
     if (todo('talent') && unspent() && !spentTotal())
       return hint(
         'talent',
@@ -158,22 +157,6 @@ function findLesson(w, f) {
         `Press ${key('t')} and pick a first-row talent. You can refund it outside combat.`,
         giver,
       );
-    if (road.mode === 'defence' && insideWard(w, road) && !progress().roadWins && todo('bell')) {
-      if (road.phase === 'offer' && !isActive(gather))
-        return hint(
-          'bell',
-          'The alarm bell',
-          `Optional · Press ${key('e')} at the bell. Survive three waves to earn a <b>ring</b>. Pick up loot with ${key('e')}.`,
-          road,
-        );
-      if (road.phase === 'live')
-        return hint(
-          'defend',
-          'Hold the village',
-          `Wave <b>${road.wave} / 3</b> · Stay near the bell. Dodge the red marks and save your potion for low health.`,
-          road,
-        );
-    }
     if (!isActive(gather) && todo('errand')) return meet('errand', gather);
     if (ready(gather) && todo('home')) return back('home', gather);
     if (isActive(gather) && !ready(gather) && todo('gather'))
@@ -217,7 +200,7 @@ function silence() {
 function narrate(id, quiet) {
   silence();
   heard.add(id);
-  spoken = { id, until: performance.now() + 4800 };
+  spoken = { id, until: performance.now() + Math.max(4800, lines[id].length * 68) };
   subtitle.querySelector('span').textContent = lines[id];
   subtitle.hidden = false;
   if (!quiet) say('lark', 'voice/lark-' + id, 0.96);
@@ -234,7 +217,7 @@ function action(op) {
   if (op === 'hide' || op === 'skip') silence();
   if (op === 'show') heard.clear();
   if (op === 'skip' && guide.id === 'gate') op = 'hide';
-  queueAction({ type: 'firstFlight', op, lesson: guide?.id === 'defend' ? 'bell' : guide?.id });
+  queueAction({ type: 'firstFlight', op, lesson: guide?.id });
 }
 export function setupFirstFlight() {
   const hud = el('hud');
@@ -322,7 +305,7 @@ export function updateFirstFlight() {
   lastQuiet = f.quiet;
   // Fast learners can trigger several hints within one sentence. Only urgent warnings interrupt Lark.
   if (guide.id !== previous && spoken && spoken.id !== guide.id) {
-    if (guide.id === 'heal' || guide.id === 'fight' || spoken.id === 'fight' || spoken.id === 'defend') silence();
+    if (guide.id === 'heal' || guide.id === 'fight' || spoken.id === 'fight') silence();
   }
   // At a sprint there is only time for the farewell. The gate line is still available on replay.
   if (guide.id === 'gate' && separation(player, w.gate) < 245) return;

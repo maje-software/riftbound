@@ -310,6 +310,18 @@ function water(left, top, t, p, depth) {
     }
   }
 }
+// The sea around the chart point `at`, laid under the world point `o` of a scene that has its own view open.
+export function openSea(o, at) {
+  const sx = o.x - at.x,
+    sy = o.y - at.y,
+    left = cam.x - sx,
+    top = cam.y - sy;
+  g.save();
+  g.translate(sx, sy);
+  water(left, top, state.time, at, 0);
+  gulls(left, top, state.time);
+  g.restore();
+}
 // Gulls wheel around fixed places over the sea, so the ship sails past them. Each belongs to a cell of the chart.
 const PERCH = { w: 520, h: 400, reach: 230 };
 function gulls(left, top, t) {

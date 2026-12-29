@@ -45,7 +45,7 @@ function refit() {
 }
 function preview() {
   if (!panel.open) return;
-  if (!player.voyage || player.voyage.swim || player.voyage.board || state.dead) {
+  if (!player.voyage || player.voyage.swim || state.dead) {
     panel.close();
     return;
   }
@@ -70,7 +70,7 @@ function preview() {
   requestAnimationFrame(preview);
 }
 export function shipwright() {
-  if (!player.voyage || player.voyage.swim || player.voyage.board || panel?.open) return;
+  if (!player.voyage || player.voyage.swim || panel?.open) return;
   if (!panel) {
     panel = document.createElement('dialog');
     panel.id = 'shipwright';
@@ -148,12 +148,6 @@ const landKeys = [
   ['shift', 'Full sail'],
   ['3', 'Shipwright'],
 ];
-const boardKeys = [
-  ['j', 'Slash'],
-  ['shift', 'Dodge'],
-  ['e', 'Loot'],
-  ['2', 'Retreat'],
-];
 const swimKeys = [
   ['j', 'Lance'],
   ['1', 'Pulse'],
@@ -191,13 +185,13 @@ export function deckHud() {
       else queueAction({ type: 'cast', slot: +k - 1 });
     };
   }
-  const next = v && !state.dead ? (v.board ? 'board' : v.swim ? 'swim' : 'sail') : '';
+  const next = v && !state.dead ? (v.swim ? 'swim' : 'sail') : '';
   if (next !== mode) {
     mode = next;
     tools.parentElement.classList.toggle('atSea', !!mode);
     tools.hidden = !mode;
     if (mode)
-      tools.innerHTML = (v.board ? boardKeys : v.swim ? swimKeys : landKeys)
+      tools.innerHTML = (v.swim ? swimKeys : landKeys)
         .map(([k, n]) => '<button data-command="' + k + '"><kbd>' + keyHtml(k) + '</kbd><span>' + n + '</span></button>')
         .join('');
   }
@@ -207,13 +201,9 @@ export function deckHud() {
     b.querySelector('span').textContent = time > 0 ? time.toFixed(1) + ' s' : name;
     b.classList.toggle('charging', time > 0);
   };
-  if (v.board) {
-    show('shift', 'Dodge', v.board.cool - state.time);
-    return;
-  }
   if (!v.swim) {
     show('j', 'Cannon', v.reloadGun - state.time);
-    show('e', boardable(player) ? 'Board' : boardable(player, true) ? 'Occupied' : v.land ? 'Land' : 'Swim / dock');
+    show('e', boardable(player) ? 'Board' : v.land ? 'Land' : 'Swim / dock');
   } else show('2', 'Ship', v.repairAt - state.time);
   show(' ', v.swim ? (v.auto > 0 || (!v.auto && v.metres > 0.5) ? 'Surface' : 'Dive') : v.helm ? 'Manual' : 'Pilot');
   show('shift', v.swim ? 'Surge' : 'Full sail', v.cool);

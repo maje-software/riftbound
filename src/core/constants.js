@@ -42,12 +42,13 @@ export const POCKETS = {
   briar: room(5400, 9600, 37000, 41000),
   helix: room(10800, 24300, 25800, 47200),
   hemon: room(5400, 9600, 41600, 47200),
+  corsair: room(5400, 24300, 47260, world.h), // the decks of pirate ships (world/corsairDeck.js)
 };
 export const DUNGEON_BOUNDS = POCKETS.verdant,
   RAID_BOUNDS = POCKETS.maw;
 export const MAW_GATE = { x: far(16800), y: far(2260) }; // the door of the raid, outside
 const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-const { mine, verdant, maw, belfry, warren, aerie, highcourt, mooncourt, isle, weir, archive, beacon, briar, hemon } = POCKETS;
+const { mine, verdant, maw, belfry, warren, aerie, highcourt, mooncourt, isle, weir, archive, beacon, briar, hemon, corsair } = POCKETS;
 // Which instance is this? '' is the open world, or the rock between two rooms. A plain function rather than a walk through the
 // table: it runs thousands of times per tick.
 export function pocketAt(x, y) {
@@ -59,6 +60,7 @@ export function pocketAt(x, y) {
     if (inside(archive, x, y)) return 'archive';
     if (inside(beacon, x, y)) return 'beacon';
     if (inside(briar, x, y)) return 'briar';
+    if (inside(corsair, x, y)) return 'corsair';
     return y < 20000 ? 'tide' : 'rift';
   }
   if (y > highcourt.top && y < weir.bottom)

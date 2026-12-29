@@ -20,12 +20,15 @@ const plans = {
 };
 export const dawnWard = (home) => wards.find((w) => w.home === home);
 export const separation = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-export function insideWard(w, p) {
+export function insideWard(w, p, pad = 0) {
   const dx = Math.abs(p.x - w.x),
     dy = p.y - w.y;
   const end = dy < 0 ? w.north : w.south;
-  return dx <= w.width && Math.abs(dy) <= end && dx + Math.abs(dy) <= w.width + end - w.cut;
+  return dx <= w.width + pad && Math.abs(dy) <= end + pad && dx + Math.abs(dy) <= w.width + end - w.cut + pad * 1.4;
 }
+// Starting zones are quiet: no crisis, road event or night hunter begins in one, and none of them follows a hero inside.
+// pad: how far outside the walls still counts.
+export const inStartingZone = (x, y, pad = 0) => wards.some((w) => insideWard(w, { x, y }, pad));
 function street(x, y) {
   // Test the length of the road, not just the centre of the arch.
   let score = 0;

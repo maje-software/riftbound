@@ -727,6 +727,7 @@ export function themeAt(x, y, intense) {
   if (pocket === 'briar') return intense ? 'battle' : 'verdant';
   if (pocket === 'isle') return 'bellwake';
   if (pocket === 'tide') return 'salt';
+  if (pocket === 'corsair') return intense ? 'battle' : 'salt';
   if (pocket === 'rift') return 'maw';
   if (pocket === 'archive') return archive.mode === 'fight' || archive.mode === 'turn' ? 'witness' : 'archive';
   if (pocket === 'aerie') {

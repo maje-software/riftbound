@@ -38,15 +38,16 @@ const AVATAR = [
 // The id of the place where this hero resumes. (Where they would wake after a death can be the Blood Court: no place for that.)
 function checkpoint() {
   // Resume voyages at the departure shore. Saving mid-crossing must not unlock the far harbour.
-  const shore = player.voyage?.shore;
+  const voyage = player.voyage || player.boarding?.voyage, // on a pirate's deck their own ship waits alongside
+    shore = voyage?.shore;
   if (shore)
     return range(shore, cay) < 860
       ? 'cutlass-cay'
       : pocketAt(shore.x, shore.y) === 'tide'
         ? 'bellhaven-dock'
         : nearestStone(shore)?.id || 'home';
-  if (player.voyage?.fromCay) return 'cutlass-cay';
-  if (player.voyage) return player.voyage.westbound ? 'saltwind-dock' : 'bellhaven-dock';
+  if (voyage?.fromCay) return 'cutlass-cay';
+  if (voyage) return voyage.westbound ? 'saltwind-dock' : 'bellhaven-dock';
   if (range(player, cay) < 860) return 'cutlass-cay';
   const pocket = pocketAt(player.x, player.y);
   if (pocket === 'tide' || pocket === 'rift') return 'bellhaven-dock';
@@ -55,6 +56,7 @@ function checkpoint() {
 // Never accept raw coordinates from a file or resume inside a live encounter.
 export function restoreCheckpoint(key) {
   if (player.voyage) player.voyage = null;
+  if (player.boarding) player.boarding = null;
   if (player.moored) player.moored = null;
   const w =
     key === 'saltwind-dock'

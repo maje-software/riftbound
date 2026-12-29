@@ -1,7 +1,7 @@
 // Saltwind Passage on the joined atlas. Boat and swimming motion are integrated on the host.
 import { port, dock, cay } from './tide.js';
 import { address, chartPoint, range, lagoon, hulk, wet, swimDepth } from './soundings.js';
-import { boardable, ready, lootable } from './privateers.js';
+import { boardable } from './privateers.js';
 import { clearPilot, guide } from './pilot.js';
 export { address, chartPoint, range, lagoon, inReef } from './soundings.js';
 export const shrine = { x: lagoon.x, y: lagoon.y, name: 'The Sunken City of Nacre' };
@@ -215,9 +215,7 @@ export function oceanUse(a, p) {
   }
   const q = chartPoint(a);
   if (!v.swim) {
-    if (v.board) return 'deck';
     if (boardable(a)) return 'grapple';
-    if (boardable(a, true)) return 'occupied';
     if (mooring(a)) return 'dock';
     if (v.land) return 'ashore';
     return 'swim';
@@ -238,14 +236,6 @@ export function oceanHint(a, p) {
   const action = oceanUse(a, p),
     v = a.voyage;
   switch (action) {
-    case 'deck':
-      return lootable(v.board)
-        ? 'E · PLUNDER THE STRONGBOX'
-        : ready(v.board)
-          ? 'REACH THE CHEST AT THE BOW'
-          : 'WASD · MOVE    /    J · SLASH    /    SHIFT · DODGE';
-    case 'occupied':
-      return 'ALLY BOARDING    /    2 · SWIM';
     case 'grapple':
       return 'E · BOARD ' + boardable(a).name.toUpperCase();
     case 'returnShip':

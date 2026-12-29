@@ -122,6 +122,14 @@ const PLACES = [
       zone: ['THE BLOOD COURT', 'Blackwake Hold'],
     },
   (realm) =>
+    realm === 'corsair' && {
+      goal: [
+        'Take the prize',
+        'Defeat the crew with your usual abilities, then open the chest at the bow. The plank at the stern leads back to the Sunfin.',
+      ],
+      zone: ['PIRATE DECK', statusOf('boarding'), true],
+    },
+  (realm) =>
     realm === 'archive' && {
       goal: ['The Hollow Archive', statusOf('archive') || 'Find the two volumes'],
       zone: ['THE HOLLOW ARCHIVE', 'Mythic · The Last Witness'],
@@ -253,14 +261,6 @@ export function placeHere() {
   if (player.voyage) {
     const v = player.voyage,
       q = chartPoint(player);
-    if (v.board)
-      return {
-        zone: [v.board.name.toUpperCase(), 'Enemy deck · Boarding party'],
-        goal: [
-          'Take the prize',
-          'Fight with J and dodge red circles with Shift. Press E at the chest once the crew falls. Press 2 to retreat.',
-        ],
-      };
     const reef = inReef(q.x, q.y) <= 1,
       lights = progress().nacreLights || 0;
     const label = waterName(q, v.metres).toUpperCase();

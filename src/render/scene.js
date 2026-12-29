@@ -12,6 +12,7 @@ import { provinceGround, provinceObjects } from './provinces.js';
 import { drawHelix } from './helixScene.js';
 import { drawBloodCourt } from '../encounters/hemon.draw.js';
 import { drawArchiveScene } from '../encounters/archive.draw.js';
+import { drawCorsairDeck } from './corsairDeck.js';
 import { civicScene, drawCivicScene } from './civicScene.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { drawRefuge, outsideWayhouses } from '../encounters/refuges.draw.js';
@@ -107,6 +108,7 @@ const PLACES = {
   helix: { paint: () => drawHelix(), flat: true },
   hemon: { paint: () => drawBloodCourt(), flat: true },
   archive: { paint: () => drawArchiveScene(), flat: true },
+  corsair: { paint: () => drawCorsairDeck(), flat: true },
   tide: { paint: () => tideScene(), flat: true },
   rift: { paint: () => tideScene() },
   aerie: { paint: () => drawAerie() },
@@ -134,7 +136,7 @@ function drawFrame() {
     if (v.metres >= 8) drawVignette();
   }
   if (v && !v.swim) encounterArt().privateers.sailing(v);
-  if (v && !v.board) compass();
+  if (v) compass();
   if (v?.swim) gauge(v);
 }
 function surface() {

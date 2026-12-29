@@ -65,7 +65,6 @@ const ACTIONS = {
           p = curSlot.progress;
         if (
           v.swim ||
-          v.board ||
           !Number.isInteger(i) ||
           i < 0 ||
           i >= upgrades.length ||
@@ -77,16 +76,6 @@ const ACTIONS = {
         p.shipRanks = upgrades.map((_, j) => rank(p, j) + Number(i === j));
         fitShip(v, p);
         gameSfx('sea-rig');
-        return;
-      }
-      if (v.board) {
-        if (a.fire) v.fire = true;
-        if (a.skill === 1) v.returning = true;
-        if (a.boost && !(v.board.cool > state.time)) {
-          v.board.dodge = state.time + 0.34;
-          v.board.cool = state.time + 1.38;
-          gameSfx('sea-surge');
-        }
         return;
       }
       if (a.style !== undefined) {

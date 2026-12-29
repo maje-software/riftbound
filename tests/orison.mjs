@@ -107,6 +107,16 @@ try {
       check(run.playing.get('boss6@64.6').when === run.playing.get('calculation@64.6').when, 'Call broke the silence');
       stopOrison(mix);
     }
+    // Even on a slow opening frame the first attack of each recording must survive intact.
+    for (const [phase, entry, first] of [
+      [0, 0, 'awakening'],
+      [0, 64.6, 'calculation'],
+      [3, 0, 'warning'],
+    ]) {
+      const { nodes, downbeat } = await render(phase, entry + 5 / 60, 0.1, 'music');
+      const node = nodes.find((n) => n.source.buffer === lib.get(first));
+      check(node && Math.round(node.when * 48000) === 384 && downbeat === 4384, 'First frame clipped ' + first);
+    }
     // Check every output sample around the cuts and both natural loop wraps against the actual masters.
     for (const [intro, loop, phase] of [
       ['awakening', 'calculation', 0],
@@ -133,12 +143,14 @@ try {
       }
     }
     const { out, downbeat, nodes } = await render(0, 0, 65, 'fx');
-    const events = nodes.filter((n) => n.source.buffer === lib.get('knock'));
+    const blows = ['knock', 'knock2', 'knock3'].map((key) => lib.get(key));
+    const events = nodes.filter((n) => blows.includes(n.source.buffer));
     check(events.length === 3, 'Duplicate or missing knock');
-    const knocks = lib.get('knock').getChannelData(0);
     const signal = out.getChannelData(0);
     for (const [i, time] of [48.94, 49.92, 51.13].entries()) {
+      const knocks = blows[i].getChannelData(0);
       const start = downbeat + Math.round(time * 48000);
+      check(knocks.some((v) => Math.abs(v) > 0.2) && knocks.every((v) => Math.abs(v) < 0.91), 'Silent or clipped knock');
       check(knocking[i] === time && Math.round(events[i].when * 48000) === start, 'Knock shifted');
       for (let j = 0; j < knocks.length; j++) check(signal[start + j] === knocks[j], 'Changed or doubled knock ' + i);
     }

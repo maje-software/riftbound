@@ -105,7 +105,7 @@ The Helix [background](../src/render/helixSky.js) changes every three rooms. Mov
 
 Mounts use front, rear and side poses. Keep the saddle, hands, legs, reins and weapon grip aligned through turns. The selector uses the same renderer as the world.
 
-The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. Seven [mechanical locks](../src/render/orisonLight.js) light in sequence behind him. At “Listen, mortals” their power falters. Each knock moves the floor, shakes dust loose and briefly dims the circuit. Nothing beneath the floor is visible. The blades extend as the last restraints retract. The captions continue when voices are muted.
+The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. Seven [mechanical locks](../src/render/orisonLight.js) light in sequence behind him. At “Listen, mortals” their power falters. The three [knocks](../src/audio/underSeal.js) descend in pitch. The hammer blow excites the stone and a ragged breath grows behind it. Each knock moves the floor, shakes dust loose and briefly dims the circuit. Nothing beneath the floor is visible. The blades extend as the last restraints retract. The captions continue when voices are muted.
 
 ORISON's [voice credits and processing notes](../public/assets/voice/ORISON-credits.txt) cover the synthetic narration, radio calls and phase changes. The final announcement is “Annihilation mode engaged. Total destruction imminent.”
 

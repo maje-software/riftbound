@@ -1,5 +1,6 @@
 // One Web Audio origin per movement. The host determines when combat starts and when it changes forms.
 import { address, addressEnd, annihilationLead, knocking } from '../world/helix.js';
+import { blows } from './underSeal.js';
 import { rate } from './orisonLibrary.js';
 
 const normal = [
@@ -8,7 +9,7 @@ const normal = [
   ['lift', 0, 'fx', 0.72],
   ['shift', addressEnd, 'fx', 0.72],
   ...address.map((at, i) => ['throne' + i, at, 'voice', 0.9]),
-  ...knocking.map((at) => ['knock', at, 'fx', 1]),
+  ...knocking.map((at, i) => [blows[i], at, 'fx', 1]),
 ];
 const emergency = [
   ['warning', 0, 'music', 0.4],
@@ -135,7 +136,8 @@ export function followOrison(audio, h, time) {
       offset = Math.max(0, held.elapsed);
     } else if (changed) {
       const entry = final || h.mode === 'throne' ? 0 : addressEnd;
-      if (Math.abs(offset - entry) < 0.05) offset = entry;
+      // A fresh activation can be up to six simulation ticks old by the first rendered frame.
+      if (Math.abs(offset - entry) <= 0.1 + 1e-8) offset = entry;
     }
     run = audio.orison = take(audio, final, h.scoreAt, start, offset);
     run.fill(h, start, time);

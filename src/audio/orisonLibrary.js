@@ -1,24 +1,27 @@
 // The last tower alone needs these buffers. Decode the authored sample rate, even on 44.1 kHz hardware.
+import { blows, underSeal } from './underSeal.js';
 import { address } from '../world/helix.js';
 import { helixSound } from './helix.js';
 import { synthNoise, synthTone } from './synthesis.js';
 
 export const rate = 48000;
 export const frames = { awakening: 3100800, calculation: 17280000, warning: 208800, annihilation: 8320000 };
-const spells = { knock: 0.9, lift: 1.9, shift: 1.3, thunder: 2.4 };
+const spells = { knock: 0.9, knock2: 1.1, knock3: 0.94, lift: 1.9, shift: 1.3, thunder: 2.4 };
 const recording = (key) => 'voice/helix-' + key;
 const calls = [...address.map((_, i) => 'throne' + i), 'boss6', 'phase1', 'phase2', 'phase3', 'critical'];
 
 // Render the exact same synth patches as playSfx. This makes even the tail of a knock seekable on resume.
 async function effect(key, buffer) {
-  const ac = new OfflineAudioContext(1, Math.ceil(spells[key] * rate), rate);
+  const ac = new OfflineAudioContext(1, Math.round(spells[key] * rate), rate);
+  const blow = blows.indexOf(key);
   const mix = { ac, buffer, fx: ac.destination };
   helixSound(
-    'helix-' + key,
+    blow < 0 ? 'helix-' + key : 'helix-knock',
     (...args) => synthTone(mix, null, ...args),
     (...args) => synthNoise(mix, null, ...args),
   );
-  return ac.startRendering();
+  const rendered = await ac.startRendering();
+  return blow < 0 ? rendered : underSeal(rendered, blow);
 }
 
 async function master(key, signal) {

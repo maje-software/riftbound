@@ -15,6 +15,7 @@ import { writeDay } from '../world/day.js';
 import { sendSnowstorm } from '../world/snowstorm.js';
 import { hostHall } from './seat.js';
 import { enterVisitor, flushVisitors, guestRoster, saveVisitor } from '../save/visitors.js';
+import { sendChest } from '../world/coffers.js';
 import { blockAt, sendWorks } from '../world/earthworks.js';
 import { sceneryRevision, sceneryData } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
@@ -87,6 +88,7 @@ function welcomeBack(slot, from, key) {
     emit({ type: 'toast', text: `${slot.name.toUpperCase()} IS BACK`, pid: 0 });
   }
   slot.actions.length = 0;
+  slot.boxKey = slot.townKey = null;
   Object.assign(slot.sim, { talentsPaused: false, shopOpen: false, shopSide: null }); // windows of a page that may have been reloaded
   slot.avatar.tp = (slot.avatar.tp || 0) + 1; // go to where the host has you
   seat(slot, from, key);
@@ -499,6 +501,8 @@ function buildSnapshot(g, events, shared) {
   packHazards(g, msg);
   const works = sendWorks(g);
   if (works) msg.works = works;
+  const chest = sendChest(g);
+  if (chest !== undefined) msg.coffer = chest;
   if (g.full || g.sceneryRev !== sceneryRevision) {
     msg.sites = g.siteList.pack((shared.sites ??= sceneryData()));
     g.sceneryRev = sceneryRevision;

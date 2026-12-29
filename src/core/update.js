@@ -5,6 +5,7 @@ import { tickStench } from '../enemies/stench.js';
 import { auraStep, tickPulses } from '../enemies/auras.js';
 import { tendDrops } from '../items/field.js';
 import { tickTalentPause } from '../player/talents.js';
+import { tickTowns } from '../world/towns.js';
 import { tickDay } from '../world/day.js';
 import { tickSnowstorm } from '../world/snowstorm.js';
 import { tickScenery } from '../world/breakables.js';
@@ -76,6 +77,7 @@ function tick(dt) {
   tickCows(dt);
   if (!state.started) return;
   tickDay(dt);
+  tickTowns(dt);
   tickSnowstorm(dt);
   tickScenery();
   for (const s of alivePlayers()) asPlayer(s, () => tickPlayerTimers(dt));

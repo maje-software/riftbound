@@ -236,6 +236,8 @@
 
 /* A working camp replaces the quest card only while building on the surface. */
 #hud.builder:has(#campPlan:not([hidden])) #quest,
+#hud.builder #firstFlight,
+#hud.builder #larkVoice,
 #hud.builder #callLark {
   display: none;
 }
@@ -344,8 +346,41 @@
   color: #ffe6a3;
   font-size: 13px;
 }
-#campPlan.folded :is(p, h3, section, .supply) {
+#campPlan.town section,
+#campPlan:not(.town) .houseLog,
+#campPlan.folded :is(p, h3, section, .supply, .houseLog) {
   display: none;
+}
+#campPlan .houseLog b {
+  font: 600 13px var(--label);
+  color: #9be9d4;
+}
+#campPlan .houseLog div {
+  display: flex;
+  gap: 3px;
+  margin-top: 5px;
+}
+#campPlan .houseLog button {
+  position: static;
+  flex: 1 0 auto;
+  font-size: 11px;
+  color: #abaec1;
+  background: #0c111c;
+  padding: 3px;
+  text-align: center;
+  border: 1px solid #424d5f;
+  border-radius: 3px;
+}
+#campPlan .houseLog button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px gold;
+}
+#campPlan .houseLog .lit {
+  background: #124737;
+  color: #b4ffe2;
+  border-color: #4ba899;
+}
+#construction [data-book='4']:not([aria-pressed='true']) {
+  color: #a4f5da;
 }
 @media (max-height: 660px), (max-width: 970px) {
   #hud #campPlan {

@@ -2,6 +2,33 @@
 import { bossCues } from './encounterCues.js';
 import { kilnCues } from './kiln.js';
 import { stepKey } from './steps.js';
+export const volume = {
+  starDive: 0.46,
+  cursePulse: 0.56,
+  stormBurst: 0.59,
+  thornBurst: 0.62,
+  flowerBurst: 0.63,
+  draw: 0.181,
+  quarry: 0.49,
+  hew: 0.48,
+  townBell: 0.53,
+  latch: 0.52,
+  shovel: 0.53,
+  rivet: 0.56,
+  chop: 0.64,
+  shatter: 0.71,
+  crackle: 0.34,
+  ignite: 0.64,
+  windup: 0.59,
+  enemyAttack: 0.59,
+  enemyHit: 0.49,
+  kill: 0.47,
+  hit: 0.55,
+  impact: 0.69,
+  loot: 0.44,
+  ultimate: 1.11,
+  legendary: 1,
+};
 const types = ['sword', 'axe', 'bow', 'gun', 'crossbow', 'knives', 'hammer', 'staff', 'skull', 'chalice'];
 export const spells = {
   warrior: ['sword', 'quake', 'banner', 'wind', 'rush', 'iron'],
@@ -82,6 +109,7 @@ export function cue(name, e) {
     case 'hew':
     case 'shovel':
     case 'rivet':
+    case 'townBell':
     case 'latch':
     case 'ignite':
     case 'crackle':

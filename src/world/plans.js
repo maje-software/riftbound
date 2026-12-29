@@ -1,6 +1,6 @@
 // Construction palette, costs and resource yields. The same descriptions drive tooltips and host checks.
 import { worldSeed } from '../core/seed.js';
-import { stores, MAT } from './earthworks.js';
+import { stores, MAT, ROW } from './earthworks.js';
 
 export const plans = {
   axe: ['Gather', 'Hold on a tree or supply crate for timber. Break urns for stone.'],
@@ -21,16 +21,71 @@ export const plans = {
   post: ['Column', 'Carved timber pillar for porches and piers.', { wood: 1 }, 'prop'],
   torch: ['Lantern', 'A warm pool of light. Especially useful underground.', { wood: 1, stone: 1 }, 'prop'],
   fire: ['Hearth', 'Rest by the fire to heal between encounters.', { wood: 4, stone: 3 }, 'prop'],
-  flag: ['Banner', 'Add a hearth and workbench within three squares to unlock a home on the surface.', { wood: 2, iron: 1 }, 'prop'],
+  flag: [
+    'Banner',
+    'Add a hearth and workbench within three squares to unlock a home on the surface.',
+    { wood: 2, iron: 1 },
+    'prop',
+  ],
   bench: ['Workbench', 'Stand close to craft better tools for everyone in this world.', { wood: 5, stone: 2 }, 'prop'],
   anvil: ['Forge', 'Use the equipment forge here when safe on the mainland.', { stone: 8, iron: 4 }, 'prop'],
+  bed: [
+    'Bed',
+    'One bed per home. Enclose 4–64 floor squares with walls and a door. Add a roof and an indoor light.',
+    { wood: 4 },
+    'prop',
+  ],
+  coffer: [
+    'Chest',
+    '20 shared slots for equipment and supplies. Press E beside the chest. Empty it before salvaging.',
+    { wood: 5, iron: 1 },
+    'prop',
+  ],
+  bell: [
+    'Town bell',
+    'Attract workers from homes within 18 squares. Press E to trade and view town benefits.',
+    { wood: 6, stone: 4, iron: 2 },
+    'prop',
+  ],
+  cottage: ['Cottage', 'A furnished four-by-four home. Stand south of the plot. The door opens toward you.', {}, 'kit'],
+  lodge: ['Stone lodge', 'A furnished house with slate roofing. Stand south of a clear four-by-four plot.', {}, 'kit'],
   upgrade: ['Tools', 'Craft at a workbench. Iron speeds up work. Crystal tools also increase ore yields.'],
 };
+// A cottage is ordinary work on sixteen plots. Charge precisely what its pieces return on salvage.
+export const blueprints = { cottage: [], lodge: [] };
+for (const [kind, plots] of Object.entries(blueprints)) {
+  const stone = kind === 'lodge';
+  for (let j = -2; j <= 1; j++)
+    for (let i = -1; i <= 2; i++) {
+      const edge = j === -2 || j === 1 || i === -1 || i === 2;
+      const prop = edge
+        ? j === 1 && i === 0
+          ? 'gate'
+          : (j === 1 && i === 1) || (j === -2 && i === 0)
+            ? 'window'
+            : 'wall'
+        : j === -1
+          ? i === 1
+            ? 'bed'
+            : 'torch'
+          : '';
+      const parts = {
+        base: edge ? '' : stone ? 'pave' : 'deck',
+        prop: stone && prop === 'wall' ? 'stonewall' : prop,
+        roof: j === 1 ? '' : stone ? 'slate' : 'roof',
+      };
+      plots.push({ offset: i + j * ROW, parts });
+      const cost = plans[kind][2];
+      for (const op of Object.values(parts))
+        if (op) for (const [mat, n] of Object.entries(plans[op][2])) cost[mat] = (cost[mat] || 0) + n;
+    }
+}
 export const pages = [
   ['Terrain', ['axe', 'pick', 'fill', 'rake', 'remove', 'ladder']],
   ['Building', ['deck', 'pave', 'stair', 'wall', 'stonewall', 'window', 'gate']],
   ['Shelter', ['roof', 'slate', 'post', 'torch', 'fire', 'flag']],
   ['Workshop', ['bench', 'anvil', 'upgrade']],
+  ['Town', ['cottage', 'bed', 'coffer', 'bell', 'lodge', 'torch']],
 ];
 export const kit = ['Field', 'Iron', 'Crystal'];
 export const price = (op, c) => {

@@ -75,7 +75,21 @@ function drawOrb(color, r, big) {
   ctx.restore();
 }
 
-export function drawCombat(inView, { stains = true } = {}) {
+// Grazing animals can walk behind a house. An animal that fights back must remain visible with other enemies.
+export function grazingAnimals(add) {
+  for (const cow of cows)
+    if (
+      cow.hp > 0 &&
+      cow.ai?.state === 'neutral' &&
+      cow.x + 220 >= cam.x &&
+      cow.x - 220 <= cam.x + W &&
+      cow.y + 220 >= cam.y &&
+      cow.y - 440 <= cam.y + H
+    )
+      add(cow.y, drawCow, cow, heightOf(cow));
+}
+
+export function drawCombat(inView, { stains = true, grazersDrawn = false } = {}) {
   for (const o of inCamera(nearbySupplies, 290)) {
     if (!inView(o.x, o.y, 290)) continue;
     ctx.save();
@@ -88,7 +102,7 @@ export function drawCombat(inView, { stains = true } = {}) {
   for (const q of auraPulses) if (q.at > state.time && inView(q.x, q.y, 320)) curseSeal(q);
   // peaceful cattle grazing across the Sunlit Plains
   for (const cow of cows)
-    if (cow.hp > 0 && inView(cow.x, cow.y, 220)) {
+    if (cow.hp > 0 && !(grazersDrawn && cow.ai?.state === 'neutral') && inView(cow.x, cow.y, 220)) {
       ctx.save();
       ctx.translate(0, -heightOf(cow));
       drawCow(cow);

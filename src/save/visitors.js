@@ -1,7 +1,7 @@
 // Each host browser owns guest records. No inventory, stats or checkpoint is ever imported from a network peer.
 import { returnSceptre } from '../items/field.js';
 import { NET } from '../core/session.js';
-import { asPlayer, newPlayerTemplate, player, slots, state } from '../core/state.js';
+import { asPlayer, localSlot, newPlayerTemplate, player, slots, state } from '../core/state.js';
 import { toast, uiChanged } from '../core/events.js';
 import { newKey } from '../net/seat.js';
 import { equippedLook, validBody, chooseOrigin } from '../player/origins.js';
@@ -45,7 +45,15 @@ function warn(s) {
   if (s.visitorState !== 'error') asPlayer(s, () => toast('GUEST SAVE UNAVAILABLE · EXPORT A SOLO COPY IN OPTIONS'));
   s.visitorState = 'error';
 }
+// Commit the visitor first, then the host world. A stale campaign or failed write restores the visitor immediately.
+export function saveTransfer(s, saveCampaign) {
+  const saveWorld = () => asPlayer(localSlot, saveCampaign);
+  return s === localSlot || !s.visitor ? saveWorld() : writeVisitor(s, saveWorld);
+}
 export function saveVisitor(s) {
+  writeVisitor(s);
+}
+function writeVisitor(s, saveWorld) {
   if (!s.visitor || !s.heroId || !s.avatar.originLocked || NET.role !== 'host') return;
   try {
     const key = prefix(s) + s.heroId;
@@ -56,8 +64,14 @@ export function saveVisitor(s) {
     const raw = asPlayer(s, () => JSON.stringify({ ...heroData(), revision, at: Date.now() }));
     if (!decodeCampaign(raw)) return warn(s);
     localStorage.setItem(key, raw);
+    if (saveWorld && !saveWorld()) {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+      return false;
+    }
     s.heroRevision = revision;
     s.visitorState = 'saved';
+    return true;
   } catch (e) {
     console.error('A guest’s hero could not be saved', e);
     warn(s);

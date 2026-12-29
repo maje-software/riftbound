@@ -1,4 +1,5 @@
 // Waypoints and safe fast travel rules.
+import { nearbyTown } from './towns.js';
 import { nearPiece, sheltered, tile } from './earthworks.js';
 import { worldSeed } from '../core/seed.js';
 import { port } from './tide.js';
@@ -27,7 +28,7 @@ export function homePoint() {
 }
 export function atForge() {
   if (!safeTravel()) return false;
-  if (nearPiece(player, 'anvil', 136)) return true;
+  if (nearPiece(player, 'anvil', 136) || nearbyTown(player, 160, 2)) return true;
   const known = progress().waypoints;
   return waypoints.some((w) => Math.hypot(w.x - player.x, w.y - player.y) < 140 && known.includes(w.id));
 }

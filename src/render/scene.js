@@ -60,7 +60,7 @@ import { drawGate } from '../encounters/gate.draw.js';
 import { drawMawScene } from '../encounters/maw.draw.js';
 import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
-import { drawCombat, drawCrossing, drawMember, drawParty, drawTradersAndChests } from './actors.js';
+import { drawCombat, drawCrossing, drawMember, drawParty, drawTradersAndChests, grazingAnimals } from './actors.js';
 import { drawGore } from './gore.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { solidSection } from '../world/shafts.js';
@@ -257,7 +257,6 @@ function scene(realm, place) {
       a.ground?.();
       a.above?.();
     }
-  drawWorks();
   drawDepth();
   drawVortex();
   outsideWayhouses();
@@ -282,7 +281,7 @@ function scene(realm, place) {
     }
   lap('draw.people');
   drawCrossing();
-  drawCombat(inView, { stains: false });
+  drawCombat(inView, { stains: false, grazersDrawn: true });
   lap('draw.combat');
   rememberRim();
   drawMouthNames();
@@ -312,6 +311,8 @@ function scene(realm, place) {
 
 // Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
 export function setupScene() {
+  depthSource((add) => drawWorks(null, true, add));
+  depthSource(grazingAnimals);
   depthSource(drawQueuedGates);
   depthSource(dawnWalls);
   depthSource(hearthStandards);

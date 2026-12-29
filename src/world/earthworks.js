@@ -1,5 +1,6 @@
 // Sparse host-world terrain. A square is 60 units wide, so both layer offsets preserve the grid exactly.
 import { DEEP, OVERWORLD_WIDTH, world, pocketAt } from '../core/constants.js';
+import { emptyChests, ensureChest, forgetChest, saveChests, validChests } from './coffers.js';
 import { groundY } from './layers.js';
 
 export const TILE = 60,
@@ -16,12 +17,33 @@ export const stores = fresh();
 export const MAT = { wood: 'Timber', soil: 'Earth', stone: 'Stone', iron: 'Iron', crystal: 'Crystal' };
 // Stable on-disk indexes. Layer 1 is the walking surface, 2 a prop, 3 an overhead roof.
 const bases = ['', 'deck', 'pave', 'stair'];
-const props = ['', 'wall', 'stonewall', 'gate', 'open', 'torch', 'fire', 'bench', 'flag', 'window', 'ladder', 'anvil', 'post'];
+const props = [
+  '',
+  'wall',
+  'stonewall',
+  'gate',
+  'open',
+  'torch',
+  'fire',
+  'bench',
+  'flag',
+  'window',
+  'ladder',
+  'anvil',
+  'post',
+  'bed',
+  'coffer',
+  'bell',
+];
 const roofs = ['', 'roof', 'slate'];
 
 const grid = new Map(),
   chunks = new Map();
-export const landmarks = new Map();
+export const landmarks = new Map(),
+  beds = new Map(),
+  bells = new Map();
+export let layoutVersion = 0;
+export const workday = { elapsed: 0 };
 const chunk = (x, y) => Math.floor(x / 720) + 512 * Math.floor(y / 720);
 export const tile = (key) => grid.get(key);
 export const tileAt = (x, y) => (grid.size ? grid.get(keyAt(x, y)) : undefined);
@@ -86,6 +108,11 @@ export function validKey(k) {
   );
 }
 function put(k, c) {
+  layoutVersion++;
+  const old = grid.get(k);
+  if (old?.prop === 'coffer' && c?.prop !== 'coffer') forgetChest(k);
+  if (old?.prop === 'bed' && c?.prop !== 'bed') beds.delete(k);
+  if (old?.prop === 'bell' && c?.prop !== 'bell') bells.delete(k);
   landmarks.delete(k);
   const x = midX(k),
     y = midY(k),
@@ -101,7 +128,9 @@ function put(k, c) {
   chunks.get(b).add(k);
   const entry = { ...c, k, x, y };
   grid.set(k, entry);
-  if (c.prop === 'flag' || c.prop === 'ladder') landmarks.set(k, entry);
+  if (c.prop === 'bed') beds.set(k, entry);
+  if (c.prop === 'bell') bells.set(k, entry);
+  if (c.prop === 'flag' || c.prop === 'ladder' || c.prop === 'bell') landmarks.set(k, entry);
 }
 // Three bits record the deepest natural layer already quarried. Backfilling cannot mint a second seam.
 function pack(c) {
@@ -112,7 +141,8 @@ function pack(c) {
     (c.tunnel ? 128 : 0) +
     (bases.indexOf(c.base) << 8) +
     (props.indexOf(c.prop) << 10) +
-    (roofs.indexOf(c.roof) << 14)
+    (roofs.indexOf(c.roof) << 14) +
+    (c.prop === 'bed' ? (c.trade || 0) << 16 : 0)
   );
 }
 function unpack(v) {
@@ -122,7 +152,8 @@ function unpack(v) {
     tunnel: !!(v & 128),
     base: bases[(v >> 8) & 3],
     prop: props[(v >> 10) & 15],
-    roof: roofs[v >> 14],
+    roof: roofs[(v >> 14) & 3],
+    trade: v >> 16,
   };
 }
 export const stamp = (k) => (grid.has(k) ? pack(grid.get(k)) : 4);
@@ -152,16 +183,24 @@ export function deposit(cost) {
 export function shortfall(cost) {
   return materials.find((name) => stores[name] < (cost[name] || 0));
 }
-export function saveWorks() {
+export function saveWorks(withContents = true) {
   const cells = [];
   for (const [k, c] of grid) cells.push(k, pack(c));
   for (const id of quarried) cells.push(-1 - id, 1);
-  return { cells, stock: { ...stores } };
+  const works = { cells, stock: { ...stores } };
+  if (withContents) {
+    const chests = saveChests();
+    if (chests.length) works.chests = chests;
+    if (workday.elapsed) works.workday = workday.elapsed;
+  }
+  return works;
 }
 export function validWorks(d) {
   if (!d || !Array.isArray(d.cells) || d.cells.length % 2 || !d.stock) return false;
   for (const k of Object.keys(fresh()))
     if (!Number.isSafeInteger(d.stock[k]) || d.stock[k] < 0 || d.stock[k] > (k === 'rank' ? 2 : 1e9)) return false;
+  if (d.workday != null && (!Number.isFinite(d.workday) || d.workday < 0 || d.workday >= 90)) return false;
+  const boxes = new Set();
   const seen = new Set(),
     ladders = new Set();
   for (let i = 0; i < d.cells.length; i += 2) {
@@ -170,9 +209,11 @@ export function validWorks(d) {
     if (seen.has(k)) return false;
     seen.add(k);
     if (Number.isInteger(k) && k < 0 && k > -1000000 && v === 1) continue;
-    if (!validKey(k) || !Number.isInteger(v) || v < 0 || v > 65535) return false;
+    if (!validKey(k) || !Number.isInteger(v) || v < 0 || v > 262143) return false;
     const c = unpack(v);
     if (c.level > 4 || c.depth > 4 || c.depth < -c.level || c.prop === undefined || c.roof === undefined) return false;
+    if (c.trade && c.prop !== 'bed') return false;
+    if (c.prop === 'coffer') boxes.add(k);
     const deep = midY(k) >= DEEP;
     if (c.tunnel && !deep) return false;
     if (c.prop === 'ladder') {
@@ -180,6 +221,7 @@ export function validWorks(d) {
       ladders.add(k);
     }
   }
+  if (d.chests != null && !validChests(d.chests, boxes)) return false;
   for (const k of ladders) if (!ladders.has(midY(k) < DEEP ? k + BELOW : k - BELOW)) return false;
   return true;
 }
@@ -188,7 +230,7 @@ export function sendWorks(g) {
   const from = g.worksRev;
   if (!g.full && from === revision) return;
   g.worksRev = revision;
-  if (g.full || from == null || from > revision || from < revision - history.length) return { ...saveWorks(), reset: true };
+  if (g.full || from == null || from > revision || from < revision - history.length) return { ...saveWorks(false), reset: true };
   const keys = new Set(),
     cells = [];
   for (let i = from + 1; i <= revision; i++) keys.add(history[i % history.length]);
@@ -197,7 +239,14 @@ export function sendWorks(g) {
 }
 export function restoreWorks(d, reset = true) {
   if (reset || d?.reset) {
+    layoutVersion++;
     grid.clear();
+    beds.clear();
+    bells.clear();
+    if (reset) {
+      emptyChests();
+      workday.elapsed = d?.workday || 0;
+    }
     landmarks.clear();
     chunks.clear();
     quarried.clear();
@@ -205,6 +254,7 @@ export function restoreWorks(d, reset = true) {
     revision = 0;
   }
   if (!d) return;
+  if (reset && d.chests) for (const [k, items] of d.chests) ensureChest(k).items = structuredClone(items);
   for (const key of Object.keys(stores)) stores[key] = d.stock[key];
   for (let i = 0; i < d.cells.length; i += 2) {
     const k = d.cells[i],

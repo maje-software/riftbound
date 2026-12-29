@@ -10,6 +10,7 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Simulation | Find the feature in [tests/run-all.mjs](tests/run-all.mjs). For broad changes, use `npm test -- replay`. |
 | Helix Engine | With the dev server running, use [`node tests/helix.mjs`](tests/helix.mjs) to check trial objectives, phase locks, cut geometry and raid wipes. |
 | Multiplayer rewards | `npm test -- "reward ownership"` covers guest disconnects, pickup expiry, reconnects, instance boundaries and the Ancient One retry. |
+| Towns and storage | `npm test -- Towns` covers room repairs, residents, market prices, travel, stack splitting, save failures and two players sharing a chest through the local relay. |
 | Building and mining | `npm test -- Earthworks` covers the palette, resource yields, support, mining, river crossings, home camp travel, campaign restore and two clients sharing a world through the local relay. |
 | Title, journal and tutorial | `npm test -- "local characters and hosting"` exercises Continue, Restyle, damaged saves and hosting. `npm test -- Wayfinder` checks recovery, map pins and quest selection. |
 | Persistence | `npm test -- "dungeon, saving"` or `npm test -- "returning guest"`. Include older records for migrations. |

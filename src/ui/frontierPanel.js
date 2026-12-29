@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { refreshHall, orderFor, selectStation, stationTitle } from './townHall.js';
 import { homePoint } from '../world/waypoints.js';
 import { playSfx } from '../audio/audio.js';
 import { cycleLength, cycleLengths, phase, setCycle, setHour } from '../world/day.js';
@@ -123,6 +124,10 @@ function optionsHtml() {
   );
 }
 const formatValue = (k, v) => (k === 'mapSize' ? v + ' px' : k === 'panSpeed' ? v + ' px/s' : Math.round(v * 100) + '%');
+export function openTown(e) {
+  selectStation(e);
+  openFrontPanel('town');
+}
 export function openFrontPanel(tab) {
   if (
     !state.started ||
@@ -183,6 +188,7 @@ export function renderFrontPanel() {
     quests: 'Quest Log',
     forge: 'The Ashen Forge',
     settings: 'Options',
+    town: stationTitle(),
     debug: 'Debug menu',
     guide: 'Traveller’s Guide',
     spells: 'Spellbook',
@@ -217,6 +223,7 @@ export function renderFrontPanel() {
       '</div>';
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   }
+  if (frontTab === 'town') refreshHall(el, hideTooltip, true);
   if (frontTab === 'mounts') showStable(el);
   if (frontTab === 'spells') el.innerHTML = spellbook();
   if (frontTab === 'guide') el.innerHTML = guideHtml();
@@ -265,6 +272,7 @@ export function renderFrontPanel() {
       `<button data-resetbind="1">RESET KEYS</button></div><h3 id="saveChoices">Campaign saves</h3><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Resume at a nearby attuned waystone, home camp or safe shore. Export to move your hero and explored map to another file. Import here to replace this character. Import on the title screen to add a separate character.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
+  if (frontTab === 'town') refreshHall(document.getElementById('frontContent'), hideTooltip);
   if (frontTab === 'debug') refreshDebug();
   if (frontTab === 'mounts') stableFrame();
   if (!frontSettings.shake) setShakeValue(0);
@@ -312,6 +320,13 @@ export function setupFrontierPanel() {
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (frontTab === 'town' && b.dataset.town !== undefined) {
+      const order = orderFor(b, e.shiftKey);
+      if (order) queueAction(order);
+      else renderFrontPanel();
+      b.blur();
+      return;
+    }
     if (b.hasAttribute('data-debug-open')) {
       openFrontPanel('debug');
       frontPanel.querySelector('section').scrollTop = 0;

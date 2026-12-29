@@ -15,7 +15,7 @@ import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
 import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
 import { refreshDebug } from './debugMenu.js';
-import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
+import { closeFrontPanel, frontTab, openTown, renderFrontPanel } from './frontierPanel.js';
 import { fillBar, setHudNextAt, showToast, updateSkillHud } from './hud.js';
 import { showCard } from './pauseMenu.js';
 import {
@@ -114,7 +114,8 @@ function applyEvent(e) {
       setShakeValue(e.mode === 'atLeast' ? Math.max(shake, e.v) : e.v);
       break;
     case 'ui':
-      if (e.what === 'debugResult') refreshDebug(e.message);
+      if (e.what === 'town') openTown(e);
+      else if (e.what === 'debugResult') refreshDebug(e.message);
       else applyUiChange(e.what);
       break;
     case 'deathCry':

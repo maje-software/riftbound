@@ -114,6 +114,8 @@ function face(it, slot, mode) {
     worn: 'Equipped',
     enchant: 'Equipped',
     bag: 'In bag',
+    store: 'In bag',
+    take: 'Shared chest',
     drop: 'Personal loot',
     shop: 'Merchant',
     forge: 'Forge',
@@ -171,6 +173,8 @@ function bonuses(it, slot) {
   return html;
 }
 function useHint(it, mode, slot, pick) {
+  if (mode === 'store') return 'Click to store in the shared chest';
+  if (mode === 'take') return 'Click to take from the shared chest';
   if (mode === 'worn') {
     const remove = paired(family(slot)) || slot === 'offhand' || slot === 'cloak';
     return 'Click to browse' + (remove ? '   ·   Right-click to remove' : '');

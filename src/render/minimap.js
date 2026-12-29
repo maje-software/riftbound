@@ -56,6 +56,7 @@ import { enemies, traders } from '../world/map.js';
 import { rivers } from '../world/rivers.js';
 import { strongholds } from '../world/strongholds.js';
 import { banditCamps } from '../world/emberwatch.js';
+import { townAt, ranks } from '../world/towns.js';
 import { homePoint, waypoints } from '../world/waypoints.js';
 import { H, W, cam, ctx, zoom, stillCanvas } from './canvas.js';
 import { mainland } from './ground.js';
@@ -322,6 +323,10 @@ function markWorks({ g, scale, offset, view, w, h, put, small }) {
     const dx = w / scale, dy = h / scale, side = Math.max(2, TILE * scale);
     eachTile(view.x - dx / 2, view.y + offset - dy / 2, dx, dy, (c) => {
       if (!c.base && !c.tunnel && !c.prop && !c.level) return;
+      if (c.prop === 'coffer') {
+        put(c.x, c.y, 'Shared chest', (x, y) => sign(g, x, y, '▣', '#72ffe9', small ? 13 : 16));
+        return;
+      }
       put(c.x, c.y, '', (x, y) => {
         g.fillStyle = c.prop ? '#fac67c' : c.base ? '#d7965d' : c.tunnel ? '#9588b2' : '#926857';
         g.fillRect(x - side / 2, y - side / 2, side, side);
@@ -341,6 +346,12 @@ function markWorks({ g, scale, offset, view, w, h, put, small }) {
         },
         { waypoint: home.id },
       );
+      continue;
+    }
+    if (c.prop === 'bell') {
+      const town = townAt(c.k), count = town.tenants.length;
+      const label = town.name + ' · ' + ranks[town.rank] + ' · ' + count + (count === 1 ? ' resident' : ' residents');
+      put(c.x, c.y, label, (x, y) => sign(g, x, y, '♜', town.rank ? '#ffc964' : '#a0b0be', small ? 15 : 21));
       continue;
     }
     const flag = c.prop === 'flag';

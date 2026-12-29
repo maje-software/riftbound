@@ -67,6 +67,14 @@ const PAGES = {
         `On the surface, place a Banner and build a Hearth and Workbench within three squares of it. Use ${key('e')} by the banner when safe. Each hero chooses their own home, even in a shared camp. Open the atlas with ${key('m')} to return. On the surface, your camp also counts as a nearby checkpoint. Dismantling any of the three pieces suspends it until repaired.`,
       ) +
       article(
+        'Grow a town',
+        `Choose Town under ${key('7')}. Build a cottage or stone lodge on a clear four-by-four plot, or enclose 4–64 floored squares with walls and a door. Roof the interior and add one bed and a lantern or hearth. Click a trade to invite that specialist, or leave it on Auto. Press ${key('e')} by their bed or on the doorstep to trade.`,
+      ) +
+      article(
+        'Town bells and shared chests',
+        `Place a bell within 18 squares of the beds. Residents deliver supplies every 90 seconds. Two homes unlock a forge near the bell, three open travel to other towns, and four distinct trades double deliveries and halve local prices. Use ${key('e')} by a chest to share gear and supplies. Shift-click to move one from a stack. Only empty chests can be salvaged.`,
+      ) +
+      article(
         'Dig a mine',
         `Dig the same square four times. Place a shaft with 6 Timber and 2 Iron, then use ${key('e')} to descend or return outside combat. Carve sideways through the dark rock of the Underroads. Try a lantern and bring some planks for pits. Backfill with Raise or restore the old height with Level. Mined seams stay depleted.`,
       ) +

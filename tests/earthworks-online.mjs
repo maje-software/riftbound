@@ -154,6 +154,22 @@ try {
   }
   await returned.waitForFunction(() => B.fitting()?.prop === 'flag', { timeout: 5000 });
   await host.waitForFunction(() => S.asPlayer(S.slots[1], () => B.canWork() && B.fitting()?.prop === 'flag'), { timeout: 5000 });
+  // The host keeps simulating while the guest reloads. Verify the combat lock, then restore the clear campsite.
+  const protectedCamp = await host.evaluate(async () => {
+    const { enemies } = await import('/src/world/map.js');
+    const nearby = enemies.filter((e) => Math.hypot(e.x - 5850, e.y - 7470) < 900);
+    const foe = nearby.find((e) => !e.friend && e.ai && Math.hypot(e.x - 5850, e.y - 7470) < 350);
+    return S.asPlayer(S.slots[1], () => {
+      const flag = B.fitting();
+      foe.hp = 1;
+      foe.ai.state = 'combat';
+      B.useFitting(flag);
+      const blocked = !T.homePoint() && B.fittingHint(flag).includes('LEAVE COMBAT');
+      for (const e of nearby) e.hp = 0;
+      return blocked && B.fittingHint(flag).includes('MAKE THIS YOUR HOME');
+    });
+  });
+  assert.equal(protectedCamp, true);
   await returned.keyboard.press('e');
   await host.waitForFunction(() => S.slots[1].progress.hearth?.k === k + W.ROW * 2, { timeout: 5000 });
   await returned.waitForFunction(() => T.homePoint()?.k === k + W.ROW * 2, { timeout: 5000 });

@@ -7,6 +7,7 @@ import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
 import { survey } from '../core/scout.js';
 import { offerCamp, offerVisitors } from '../ui/visitors.js';
+import { readChest } from '../world/coffers.js';
 import { restoreWorks } from '../world/earthworks.js';
 import { restoreScenery } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
@@ -282,6 +283,7 @@ function netGuestApply(m) {
   readDay(m.sun);
   hearSnowstorm(m.sw);
   // Far off (the first packet, or after a pause): take the host's clock. Otherwise the next ticks make up for it (runClock).
+  if ('coffer' in m) readChest(m.coffer);
   lag = m.t - state.time;
   if (Math.abs(lag) > 1) {
     state.time = m.t;

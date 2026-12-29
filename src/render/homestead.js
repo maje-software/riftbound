@@ -4,7 +4,10 @@ import { player, state, slotById } from '../core/state.js';
 import { homePoint } from '../world/waypoints.js';
 import { DEEP } from '../core/constants.js';
 import { naturalZ, terrainZ } from '../world/elevation.js';
-import { ROW, RISE, TILE, eachTile, tile, midX, midY, raisedWall } from '../world/earthworks.js';
+import { drawResident } from './townsfolk.js';
+import { houseAt, townAt, residentPose } from '../world/towns.js';
+import { collides } from '../world/collision.js';
+import { ROW, RISE, TILE, keyAt, eachTile, tile, midX, midY, raisedWall } from '../world/earthworks.js';
 import { inWater } from '../world/rivers.js';
 import { atSea } from '../world/relief.js';
 import { nearChasm } from '../world/chasms.js';
@@ -201,12 +204,92 @@ function dormer(slate) {
   beam(-34, -20, 68, 5, wood, sand);
   gem(0, -79, 6, gold);
 }
+function bed() {
+  beam(-21, -35, 42, 37, wood, sand);
+  beam(-22, -39, 44, 7);
+  for (const x of [-20, 20]) {
+    column(x, -23, 21);
+    gem(x, -47, 4, gold);
+  }
+  slope([-17, -31, 17, -31, 21, 5, -21, 5], '#efe1c2');
+  slope([-14, -29, -8, -32, 11, -31, 15, -26, 11, -21, -12, -21], '#ffefcc', '#a57358', 1.4);
+  slope([-18, -20, 18, -20, 21, 5, -21, 5], '#943343');
+  for (const x of [-13, 0, 13]) {
+    ray(x, -18, x * 1.12, 3, '#c95b5c', 2);
+    gem(x, -10, 4, '#ce8052', shine);
+  }
+  ray(-17, -18, 17, -18, shine, 3);
+  beam(-23, -1, 46, 9);
+  for (const x of [-20, 20]) gem(x, 3, 3, gold);
+}
+function coffer() {
+  beam(-25, -22, 50, 25, '#743a29', sand);
+  beam(-24, -11, 48, 10, '#9d5533', sand);
+  slope([-26, -17, -26, -27, -21, -33, 20, -33, 26, -27, 26, -17], '#a95632');
+  slope([-24, -26, -19, -31, 19, -31, 24, -26], '#e6974d', ink, 1);
+  for (const x of [-22, 14]) {
+    beam(x, -32, 8, 34, brass, shine);
+    for (const y of [-25, -5]) oval(x + 4, y, 1.6, 1.6, shine);
+  }
+  beam(-26, -19, 52, 6, brass, shine);
+  ray(-23, -14, 23, -14, '#ffe180', 1.6);
+  gem(0, -15, 11, iron, gold);
+  light(0, -15, 15, '#6bffdf');
+  gem(0, -15, 6, '#2b998b', '#a3fff3');
+}
+function townBell(c) {
+  const town = c && townAt(c.k),
+    t = state.time;
+  const active = !c || town?.rank;
+  beam(-31, -9, 62, 15, iron, silver);
+  for (const x of [-24, 24]) {
+    column(x, -5, 78);
+    for (const y of [-24, -63]) beam(x - 6, y, 12, 6, brass, shine);
+    slope([x - 6, -56, x + 6, -56, x + 6, -30, x, -21, x - 6, -30], town?.rank === 4 ? '#af476a' : '#24696e');
+    gem(x, -42, 4, gold);
+  }
+  g.save();
+  g.translate(0, -67);
+  g.rotate(0.09 * Math.sin(t * 1.9));
+  ray(0, 0, 0, 44, ink, 4);
+  oval(0, 43, 5, 6, gold);
+  slope([-17, 36, -12, 29, -10, 12, -6, 7, 6, 7, 10, 12, 12, 29, 17, 36], brass);
+  slope([-11, 29, -8, 12, -5, 9, 1, 9, -2, 29], gold, ink, 0);
+  ray(-8, 20, 8, 20, shine, 2);
+  beam(-18, 32, 36, 6, gold, shine);
+  gem(0, 20, 6, '#26627c', active ? '#a2ffef' : silver);
+  g.restore();
+  beam(-31, -72, 62, 8);
+  slope([-37, -67, -27, -78, 0, -97, 27, -78, 37, -67, 0, -76], '#29656e');
+  for (const s of [-1, 1]) ray(0, -96, 35 * s, -68, gold, 3);
+  if (active) {
+    light(0, -84, 33, '#78ffeb');
+    for (let j = 0; j < 5; j++) {
+      const f = (t * 0.35 + j * 0.2) % 1;
+      oval(Math.sin(j * 13 + f * 4) * 19, -76 - 35 * f, 1.5, 2, '#b1ffeb');
+    }
+  }
+  gem(0, -85, 9, gold, shine);
+  gem(0, -85, 5, '#237488', active ? '#b4fffd' : silver);
+}
+function cottageIcon(stone) {
+  beam(-26, -30, 52, 36, stone ? iron : wood, stone ? silver : sand);
+  beam(-7, -18, 14, 24, '#3d2631', sand);
+  for (const x of [-18, 11]) beam(x, -23, 8, 12, gold, shine);
+  beam(12, -49, 10, 29, iron, silver);
+  slope([-35, -27, -23, -47, 0, -57, 23, -47, 35, -27], stone ? '#5376ae' : '#b6424b');
+  ray(-32, -28, 32, -28, sand, 3);
+  gem(0, -34, 7, gold);
+}
 function prop(kind, c) {
   const k = c?.k;
   if (kind !== 'ladder') {
     oval(3, 1, 25, 8, '#19101c75');
     oval(5, 3, 24, 5, '#10091b67');
   }
+  if (kind === 'bed') return bed();
+  if (kind === 'coffer') return coffer();
+  if (kind === 'bell') return townBell(c);
   const joins = (d) => raisedWall(tile(k + d)?.prop) || tile(k + d)?.prop === 'open';
   if (raisedWall(kind)) {
     const vertical = k && !joins(-1) && !joins(1) && (joins(-ROW) || joins(ROW));
@@ -427,6 +510,7 @@ function geology(c) {
 }
 function upright(c, kind = c.prop) {
   g.save();
+  g.lineJoin = g.lineCap = 'round';
   g.translate(c.x, c.y - terrainZ(c.x, c.y));
   if (kind === 'roof' || kind === 'slate') {
     const range = Math.hypot(player.x - c.x, player.y - c.y);
@@ -437,8 +521,93 @@ function upright(c, kind = c.prop) {
   } else prop(kind, c);
   g.restore();
 }
+// A working chimney, coloured valance and matching pennant make occupied homes legible at a glance.
+function chimney(c, trade) {
+  const fade = Math.min(1, Math.max(0, (Math.hypot(c.x - player.x, c.y - player.y) - 86) / 64));
+  if (!fade) return;
+  g.save();
+  g.globalAlpha *= fade;
+  g.translate(c.x + 4, c.y - terrainZ(c.x, c.y) - 48);
+  slope([-22, 5, 13, 5, 40, 22, -4, 19], '#23162f66', ink, 0);
+  beam(-20, -6, 40, 12, iron, silver);
+  for (let j = 0; j < 4; j++) {
+    const y = -17 - j * 12;
+    beam(-15, y, 30, 13, j % 2 ? '#745061' : '#844e52', '#dfa482');
+    ray(j % 2 ? -5 : 5, y + 1, j % 2 ? -5 : 5, y + 11, ink, 1.8);
+    rect(-12, y + 4, 4, 4, '#c98166');
+  }
+  beam(-19, -62, 38, 11, iron, silver);
+  slope([-18, -62, -13, -69, 14, -69, 19, -62], silver);
+  rect(-11, -67, 22, 5, ink);
+  gem(0, -27, 9, trade.coat, gold);
+  gem(0, -27, 4, trade.color);
+  const opacity = g.globalAlpha;
+  for (let i = 0; i < 8; i++) {
+    const f = (state.time * 0.28 + i / 8 + c.k * 0.014) % 1;
+    const x = f * f * 36 + 5 * Math.sin(f * 9 + state.time * 0.8);
+    g.globalAlpha = opacity * 0.32 * (1 - f);
+    oval(x, -68 - f * 85, 6 + 13 * f, 9 + 10 * f, '#ecdcce');
+  }
+  g.restore();
+}
+function canopy(trade) {
+  g.save();
+  g.translate(23, 20);
+  beam(-35, -73, 70, 9, wood, gold);
+  for (let i = 0; i < 7; i++) {
+    const x = i * 10 - 35;
+    const color = i % 2 ? '#f4dbab' : trade.coat;
+    slope([x * 0.9, -70, (x + 10) * 0.9, -70, x + 10, -54, x + 10, -49, x + 5, -46, x, -49, x, -54], color, ink, 1.5);
+    ray(x + 1, -54, x + 9, -54, i % 2 ? gold : trade.color, 2);
+  }
+  for (const s of [-33, 33]) gem(s, -70, 5, gold, shine);
+  g.restore();
+}
+// Residents and their door pennants identify occupied houses without drawing through the roof.
+function villager(c) {
+  const h = houseAt(c.k);
+  if (!h || h.problem) return;
+  const pose = residentPose(h, state.time, collides);
+  const dy = terrainZ(pose.x, pose.y);
+  const at = tile(h.door);
+  const d = Math.hypot(pose.x - player.x, pose.y - player.y);
+  g.save();
+  g.translate(at.x - 23, at.y - terrainZ(at.x, at.y) - 20);
+  const color = h.trade.color;
+  if (!at.roof && tile(at.k - ROW)?.roof && !tile(at.k + ROW)?.roof) canopy(h.trade);
+  const wave = Math.sin(state.time * 2.7 + c.x) * 2;
+  slope([-7, -20, 7, -20, 7, 4 + wave, 0, 11 + wave, -7, 4 + wave], h.trade.coat);
+  ray(-8, -20, 8, -20, gold, 3);
+  gem(0, -7, 4, color, shine);
+  g.restore();
+  // The house is opaque from a distance. The existing roof cutaway reveals the person inside.
+  if (d > 134 && tile(keyAt(pose.x, pose.y))?.roof) return;
+  g.save();
+  g.translate(0, -dy);
+  drawResident(pose);
+  if (d < 235) {
+    g.font = 'bold 13px sans-serif';
+    g.textAlign = 'center';
+    const caption = h.name + ' · ' + h.trade.job;
+    const width = g.measureText(caption).width + 16;
+    const top = pose.y - 80;
+    rect(pose.x - width / 2, top, width, 21, '#101325eb', 1);
+    ray(pose.x - width / 2 + 1, top, pose.x + width / 2 - 1, top, color, 1.7);
+    g.fillStyle = color;
+    g.fillText(caption, pose.x, top + 15);
+  }
+  g.restore();
+}
 const visible = [];
-export function drawWorks(lights, lamps = true) {
+function roofPiece(c) {
+  upright(c, c.roof);
+  if (c.prop === 'bed') {
+    const h = houseAt(c.k);
+    if (h && !h.problem) chimney(c, h.trade);
+  }
+}
+// On the mainland, sort fixtures among the surrounding trees and buildings. Other layers have their own passes.
+export function drawWorks(lights, lamps = true, add) {
   visible.length = 0;
   eachTile(cam.x - 80, cam.y - 110, W + 160, H + 520, (c) => visible.push(c));
   if (!visible.length) return;
@@ -448,13 +617,25 @@ export function drawWorks(lights, lamps = true) {
   for (const c of visible) geology(c);
   for (const c of visible) {
     if (!c.prop) continue;
-    upright(c);
-    if (['torch', 'fire', 'anvil', 'ladder', 'window'].includes(c.prop)) {
+    if (add) add(c.y, upright, c);
+    else upright(c);
+    if (['torch', 'fire', 'anvil', 'ladder', 'window', 'bell'].includes(c.prop)) {
       if (lights) lights.push([c.x, c.y - terrainZ(c.x, c.y) - 24, c.prop === 'torch' ? 236 : 172]);
       else if (lamps) addLamp(c.x, c.y - terrainZ(c.x, c.y) - 20);
     }
   }
-  for (const c of visible) if (c.roof) upright(c, c.roof);
+  for (const c of visible)
+    if (c.roof) {
+      if (add) add(c.y + 1, roofPiece, c);
+      else roofPiece(c);
+    }
+  for (const c of visible)
+    if (c.prop === 'bed') {
+      const h = houseAt(c.k);
+      if (!h || h.problem) continue;
+      if (add) add(Math.max(c.y, midY(h.door)) + 2, villager, c);
+      else villager(c);
+    }
   g.restore();
 }
 // Tool silhouettes double as the animated strike seen by nearby party members.
@@ -491,9 +672,13 @@ export function planIcon(canvas, op, slot) {
     g.translate(24, 24);
     const s = slot ? 0.59 : 0.95;
     g.scale(s, s);
-    if (slot === 'base') floor(op);
+    if (slot === 'kit') {
+      g.translate(0, 22);
+      cottageIcon(op === 'lodge');
+    } else if (slot === 'base') floor(op);
     else if (slot === 'prop') {
-      g.translate(0, op === 'ladder' ? 3 : 22);
+      if (op === 'bell') g.scale(0.76, 0.76);
+      g.translate(0, op === 'ladder' ? 3 : op === 'bell' ? 44 : op === 'coffer' ? 16 : 22);
       prop(op);
     } else if (slot === 'roof') {
       g.translate(0, 55);

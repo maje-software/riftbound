@@ -1,4 +1,5 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { chestAt } from '../world/coffers.js';
 import { equipmentSlot, handLabel, twoHanded, fitsPicker, weaponLock, family, paired } from '../items/loadout.js';
 import { labels, title, unit, tierNote, itemCard, itemHoverTip, previewPattern } from './itemCards.js';
 import { watchDrop } from '../render/fieldDrops.js';
@@ -54,6 +55,10 @@ export function togglePanel(which) {
 let tooltipTarget, tooltipOther, tooltipAt, tooltipDrop;
 function inspection(el) {
   const d = el.dataset;
+  if (d.bin) {
+    const store = d.bin === 'bag';
+    return { item: (store ? bag : chestAt(Number(d.key))?.items)?.[Number(d.index)], mode: store ? 'store' : 'take' };
+  }
   if (d.inspect !== undefined) return { item: bag[Number(d.inspect)], mode: 'bag', slot: browse?.slot };
   if (d.slot && gear[d.slot]) return { item: { ...gear[d.slot], equipSlot: d.slot }, mode: 'worn', slot: d.slot };
   if (d.shopItem !== undefined) {

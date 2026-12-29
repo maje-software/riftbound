@@ -1,5 +1,6 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
 // What older records need to be brought up to date is in migrateHero(), save/hero.js.
+import { nonnegative, numbers, record, validItem as item } from '../core/validation.js';
 import { validKey, validWorks } from '../world/earthworks.js';
 import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
 import { newKey } from '../net/seat.js';
@@ -41,15 +42,6 @@ export function setupSlot() {
   observeSlot(id || titleHeroes[0]?.id || 'first');
 }
 
-const record = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
-const nonnegative = (n) => Number.isFinite(n) && n >= 0;
-const numbers = (o) => record(o) && Object.values(o).every(Number.isFinite);
-const item = (o) =>
-  record(o) &&
-  typeof o.id === 'string' &&
-  typeof o.name === 'string' &&
-  (o.stats == null || numbers(o.stats)) &&
-  (o.qty == null || nonnegative(o.qty));
 const list = (l, test) => Array.isArray(l) && l.every(test);
 const ids = (l) => list(l, (v) => typeof v === 'string' || Number.isSafeInteger(v));
 const skill = (s) => record(s) && nonnegative(s.cd) && nonnegative(s.cost) && (s.talents == null || list(s.talents, nonnegative));

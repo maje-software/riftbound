@@ -52,7 +52,7 @@ export function campaignData() {
     seal: writeSeal(),
     supplies: saveRoutes(),
     atlas: atlasData(),
-    works: saveWorks(),
+    works: saveWorks(NET.role !== 'guest'),
     scenery: sceneryData(state.time),
     ...heroData(),
     blood: blood.state === 'defeated',

@@ -1,12 +1,13 @@
 // Entry point: builds the world in order, then starts the loop.
 import { setupBuildAction, setupDebugGrant } from './core/actions.js';
+import { townAction } from './player/settle.js';
 import { build, fitting, fittingHint, useFitting } from './player/build.js';
 import { setupFittings } from './player/interact.js';
 import { lineup } from './encounters/lineup.js';
 import { setupFights } from './encounters/fights.js';
 import { debugHelix } from './encounters/helix.js';
 import { debugGrant } from './items/debug.js';
-import { setupVisitors } from './save/visitors.js';
+import { saveTransfer, setupVisitors } from './save/visitors.js';
 import { setupBreakables } from './world/breakables.js';
 import { setupReach, setupElites } from './enemies/rares.js';
 import { clearGateways, setupPasses } from './world/passes.js';
@@ -45,7 +46,7 @@ import { setupHomelands } from './world/homelands.js';
 import { prepareHeights } from './world/landforms.js';
 import { setupSouthlands } from './world/southlands.js';
 import { setupHomelandLooks } from './render/homelands.js';
-import { resumeSeed, restoreSavedCampaign, setupCampaign, beginning } from './save/campaign.js';
+import { resumeSeed, saveCampaign, restoreSavedCampaign, setupCampaign, beginning } from './save/campaign.js';
 import { setupControls, start } from './ui/controls.js';
 import { quickPlayRequested } from './ui/campaigns.js';
 import { setupDialogue } from './ui/dialogue.js';
@@ -145,7 +146,7 @@ setupCampaign();
 // Players: player 1 adopts everything built above.
 setupState(respawnPoint);
 setupDebugGrant(debugGrant, debugHelix);
-setupBuildAction(build);
+setupBuildAction(build, (order) => townAction(order, (slot) => saveTransfer(slot, saveCampaign)));
 setupFittings(fitting, fittingHint, useFitting);
 setupProfile();
 setupBots();

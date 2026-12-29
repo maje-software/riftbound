@@ -23,7 +23,10 @@ import { progress } from '../core/record.js';
 import { worldSeed } from '../core/seed.js';
 import { chests } from '../world/chests.js';
 import { people } from '../quests/people.js';
-import { price, plans, kit, reach, pace, listSupplies, yieldAt } from '../world/plans.js';
+import { chestAt } from '../world/coffers.js';
+import { houseAt, nextTrade, residents, trades } from '../world/towns.js';
+import { nearbyResident, openStation } from './settle.js';
+import { price, plans, kit, reach, pace, listSupplies, yieldAt, blueprints } from '../world/plans.js';
 import {
   TILE,
   ROW,
@@ -177,6 +180,7 @@ function dismantle(c) {
   const slot = c.roof ? 'roof' : c.prop ? 'prop' : 'base';
   const part = c[slot] === 'open' ? 'gate' : c[slot];
   if (!part) return bad('Point at a structure');
+  if (part === 'coffer' && chestAt(c.k)?.items.length) return bad('Empty the chest before salvaging');
   if (part === 'ladder') {
     if (c.y >= DEEP) return bad('Recover the ladder from above');
     if (slots.some((s) => s.avatar.y >= DEEP)) return bad('Bring everyone back to the surface first');
@@ -214,8 +218,24 @@ function earth(op, c, k, x, y, solid) {
     label: (next < 0 ? 'Layer ' + -next + '/4' : 'Lower to ' + next) + ' · ' + listSupplies(gain),
   };
 }
+function planCottage(k, plots) {
+  for (const { offset, parts } of plots) {
+    const key = k + offset,
+      x = midX(key),
+      y = midY(key),
+      c = tile(key);
+    if (!validKey(key) || limits(x, y)) return bad('Move closer to the entire plot');
+    if (c?.base || c?.prop || c?.roof || c?.level) return bad('Find a clear, level 4 × 4 site');
+    const test = propose(parts.prop || 'deck', key, c, x, y);
+    if (test.error) return test;
+    if (collides(x, y, 15)) return bad('Clear the cottage site first');
+  }
+  if (collides(midX(k), midY(k + 2 * ROW), 15)) return bad('Keep the doorstep clear');
+  return { plots, label: 'Build a furnished home' };
+}
 function propose(op, k, c, x, y) {
   if (op === 'remove') return dismantle(c);
+  if (plans[op][3] === 'kit') return planCottage(k, blueprints[op]);
   if (op === 'upgrade') {
     if (stores.rank >= 2) return bad('Tools fully upgraded');
     if (!nearPiece(player, 'bench', 145)) return bad('Stand near a workbench');
@@ -262,6 +282,14 @@ export function preview(a) {
   const c = tile(k),
     draft = propose(op, k, c, midX(k), midY(k));
   if (draft.error) return draft;
+  if (op === 'bed' || draft.plots) {
+    const cell = draft.plots ? k + 1 - ROW : k;
+    const trade = a.trade ?? nextTrade({ x: midX(cell), y: midY(cell) });
+    if (!Number.isInteger(trade) || !trades[trade]) return bad('Choose a valid trade');
+    if (draft.plots) draft.trade = trade;
+    else draft.delta.trade = trade;
+    draft.label = plans[op][0] + ' · ' + trades[trade].job;
+  }
   draft.cost = price(op, c);
   const miss = shortfall(draft.cost);
   if (miss) return bad('Need ' + (draft.cost[miss] - stores[miss]) + ' more ' + MAT[miss]);
@@ -292,9 +320,27 @@ export function build(a) {
       toast(kit[stores.rank].toUpperCase() + ' TOOLS · SHARED BY THE PARTY');
     } else if (work.rock != null) quarry(work.rock);
     else {
-      change(k, work.delta);
-      if (work.pair) change(k + BELOW, work.pair);
-      realign(k);
+      const previous = new Set();
+      for (const h of residents()) if (!h.problem) previous.add(h.bed.k);
+      if (work.plots) {
+        for (const { offset, parts } of work.plots) {
+          const cell = k + offset;
+          const trade = parts.prop === 'bed' ? work.trade : 0;
+          change(cell, { ...parts, trade });
+          realign(cell);
+        }
+      } else {
+        change(k, work.delta);
+        if (work.pair) change(k + BELOW, work.pair);
+        realign(k);
+      }
+      for (const h of residents())
+        if (!h.problem && !previous.has(h.bed.k)) {
+          const { x, y } = h.route[0];
+          burst(x, y - 18, h.trade.color, 34);
+          emit({ type: 'sfx', name: 'spiritRise', x, y });
+          emit({ type: 'toast', near: true, text: h.name + ' the ' + h.trade.job + ' moved in!' });
+        }
     }
     let name = 'hew';
     if (op === 'remove') name = 'shatter';
@@ -316,27 +362,42 @@ export function fitting() {
       const c = tile(k + dx + dy);
       if (c?.prop === 'flag') {
         if (!campAt(c.k) || homePoint()?.k === c.k) continue;
-      } else if (!['gate', 'open', 'ladder'].includes(c?.prop)) continue;
+      } else if (!['gate', 'open', 'ladder', 'coffer', 'bed', 'bell'].includes(c?.prop)) continue;
       const d = Math.hypot(c.x - player.x, c.y - player.y);
       if (d < range) {
         range = d;
         best = c;
       }
     }
+  // At the threshold E still operates the door, even with the resident on the doorstep.
+  if (!best || (range > 54 && (best.prop === 'gate' || best.prop === 'open'))) return nearbyResident(range) || best;
   return best;
 }
+function bedHint(c) {
+  const h = houseAt(c.k);
+  return !h || h.problem ? 'E · CHECK THE ROOM' : 'E · ' + h.name + ' · ' + h.trade.job;
+}
 export const fittingHint = (c) =>
-  c.prop === 'flag'
-    ? 'E · MAKE THIS YOUR HOME CAMP'
-    : c.prop === 'ladder'
-      ? c.y >= DEEP
-        ? 'E · CLIMB TO SURFACE'
-        : 'E · DESCEND MINE SHAFT'
-      : c.prop === 'open'
-        ? 'E · CLOSE DOOR'
-        : 'E · OPEN DOOR';
+  c.prop === 'coffer'
+    ? 'E · OPEN SHARED CHEST'
+    : c.prop === 'bell'
+      ? 'E · RING THE TOWN BELL'
+      : c.prop === 'bed'
+        ? bedHint(c)
+        : c.prop === 'flag'
+          ? engaged()
+            ? 'LEAVE COMBAT TO MAKE CAMP'
+            : 'E · MAKE THIS YOUR HOME CAMP'
+          : c.prop === 'ladder'
+            ? c.y >= DEEP
+              ? 'E · CLIMB TO SURFACE'
+              : 'E · DESCEND MINE SHAFT'
+            : c.prop === 'open'
+              ? 'E · CLOSE DOOR'
+              : 'E · OPEN DOOR';
 export function useFitting(c) {
   if (NET.role === 'guest' || !mayCast()) return;
+  if (['bed', 'bell', 'coffer'].includes(c.prop)) return openStation(c);
   if (c.prop === 'flag') {
     if (!canWork() || engaged()) return toast('Leave combat and land before making camp');
     if (!inRange(c.x, c.y, 86) || !campAt(c.k)) return toast('Keep a hearth and workbench within three squares');

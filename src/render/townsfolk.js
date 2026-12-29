@@ -218,8 +218,8 @@ function splitLog(u, lift, body) {
   arm([-7, -21], [-5, -14], low, '#a35b31');
 }
 
-export function drawResident({ x, y, role: routine, coat, face: heading, walkBlend: walk = 0 }) {
-  if (!seen(x, y)) return;
+export function drawResident({ x, y, role: routine, coat, face: heading, walkBlend: walk = 0 }, portrait = false) {
+  if (!portrait && !seen(x, y)) return;
   const face = Math.cos(heading) < 0 ? -1 : 1,
     guard = routine === 'guard',
     bard = routine === 'lute',
@@ -307,6 +307,12 @@ export function drawResident({ x, y, role: routine, coat, face: heading, walkBle
     arm([-9, -22], [-12, -13], [0, -11 + step], '#764734');
     oval(20, -12 + step, 3.5, 4, ink);
     oval(20, -12 + step, 2.7, 3, '#b8795a');
+  } else if (walk || portrait) {
+    arm([-7, -20], [-9, -12], [-5, -9], '#915735');
+    arm([7, -20], [11, -16], [14, -13], '#915735');
+    line(ink, 5, [9, -7], [19, -32]);
+    line('#b47845', 2.5, [9, -7], [19, -32]);
+    piece('M15 -32L21 -35 30 -31 27 -23 18 -28Z', '#98b4c4', 1.6);
   } else splitLog(u, swing, body);
   g.restore();
 }

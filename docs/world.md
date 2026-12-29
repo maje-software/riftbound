@@ -28,6 +28,27 @@ Press **7** or click **Build**. The world keeps moving. Choose a tab and click a
 
 The [plans](../src/world/plans.js) list recipes and yields. The [building rules](../src/player/build.js) govern placement and shared use.
 
+## Towns and shared chests
+
+Press **7 → Town**. A **Cottage** costs 56 Timber and 3 Stone. A **Stone lodge** costs 10 Timber and 58 Stone. Stand just south of a clear four-by-four plot and check the outline. Both plans place ordinary building pieces you can change or salvage separately.
+
+For a custom home, enclose 4–64 connected floor squares with walls, windows and a door. Leave the doorstep clear. Roof every indoor square, then put a single bed and a lantern or hearth inside. The Town card explains missing pieces near a bed. Doors count whether open or closed. A broken room loses its resident and benefits until repaired.
+
+Choose a trade on the settlement card before placing a bed or a furnished house. Click it again to let the game choose an underrepresented trade. A [resident](../src/world/towns.js) moves in as soon as their room qualifies. They visit their doorstep in daylight and return to bed at night. Press **E** near the person or bed to trade.
+
+Build a **Town bell** for 6 Timber, 4 Stone and 2 Iron. Each household joins the nearest bell within 18 squares of the bed. Press **E** by the bell to see the market, income and routes. Each buyer pays from their own gold.
+
+| Settlement | Requirement | Benefit |
+| --- | --- | --- |
+| Hamlet | 1 occupied home | Supplies arrive in the shared world stores every 90 seconds of play. No offline income. |
+| Village | 2 occupied homes | Press **F** near the bell to use the forge when safe. |
+| Town | 3 occupied homes | Travel to other staffed towns from the bell outside encounters. |
+| Freehold | All 4 trades | Double deliveries and half-price offers in that settlement. |
+
+Foresters deliver 5 Timber and sell timber. Prospectors deliver 3 Stone and 1 Iron and sell both materials. Lamplighters deliver 2 Iron and sell Stoneskin Tonic. Minstrels deliver 1 Crystal and sell Quicksilver. Forge and bell routes use the open world’s travel restrictions.
+
+**Shared chests** cost 5 Timber and 1 Iron each. No house or bell is required. Press **E** beside a chest and click gear or consumables to move them between your bag and its 20 slots. Shift-click moves one from a tonic stack. Story items stay with the hero. Any party member can deposit or withdraw. Only empty chests can be salvaged. Contents live in the host campaign and stay there when a guest exports a solo copy.
+
 ## Narrative continuity
 
 **Implemented campaign.** Start at the racial home and its elder, or Warden Hale in Emberwatch. Sorrel in Hearthmere introduces the sides. Meet the rulers in the northern palace interiors. The Dawnward Legion of Queen Edda Voss in **Highcrown** (Stagheart Palace) wants the Rift closed. Princess Ysolde's Veilborn Court in **Lumenfall** (Palace of Tides) depends on letters from the dead. The party shares a pledge. The war for five banners, repeatable orders and eight chapters per side give the same country different meanings.

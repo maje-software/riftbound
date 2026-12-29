@@ -144,6 +144,8 @@ const suites = [
   ['network: Crossroads returning guest', 'tests/visitors.mjs', relayArgs],
   ['Earthworks solo and campaign restoration', 'tests/earthworks.mjs'],
   ['network: Earthworks party and reconnect', 'tests/earthworks-online.mjs', relayArgs],
+  ['Towns housing, commerce and storage', 'tests/towns.mjs'],
+  ['network: Towns residents and shared chests', 'tests/towns-online.mjs', relayArgs],
   ['network: Shared camp and party experience', 'tests/party-camp.mjs', relayArgs],
   ['network: four players, bad lines, coming back', 'tests/reconnect.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', [...relayArgs, '--only', 'play']],

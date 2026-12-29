@@ -123,6 +123,7 @@ const ACTIONS = {
   menuPause: {
     run(a) {
       state.talentsPaused = !!a.open;
+      if (!a.open) curSlot.boxKey = curSlot.townKey = null;
       clearControls();
     },
   },
@@ -130,8 +131,9 @@ const ACTIONS = {
   godMode: { run: () => toggleGodMode(), testing: true },
 };
 // The building rules consult the world and player motion. Wire them here after both have loaded.
-export function setupBuildAction(run) {
+export function setupBuildAction(run, town) {
   ACTIONS.build = { run, steady: true };
+  ACTIONS.town = { run: town, steady: true, travels: (a) => a.op === 'ring' };
 }
 // Register after module loading so the action table needn't import the entire reward catalogue.
 export function setupDebugGrant(run, helix) {

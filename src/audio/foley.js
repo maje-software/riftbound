@@ -1,5 +1,5 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
-import { cue, spells } from './foleyKeys.js';
+import { cue, spells, volume } from './foleyKeys.js';
 import { bossCues, bossSound } from './encounterCues.js';
 import { kilnSound } from './kiln.js';
 import { bowDraw, bowRelease, bowImpact } from './bow.js';
@@ -414,6 +414,15 @@ function sample(ac, key) {
       thud(0.016, 0.82, 0.61);
       wood(0.074, 1.83, 0.27);
       break;
+    case 'townBell':
+      // A wooden clapper and the uneven overtones of a cast bronze bell.
+      wood(0, 1.35, 0.32);
+      mode(0.012, 1.9, 242, 241, 0.35, 0.005, 4);
+      mode(0.01, 1.85, 480, 479, 0.53, 0.003, 4);
+      mode(0.01, 1.72, 483, 482, 0.27, 0.004, 4);
+      ring(0.008, 573, 1.12, 0.32);
+      ring(0.005, 1266, 0.64, 0.2);
+      break;
     case 'latch':
       wood(0, 0.64);
       air(0.018, 0.14, 1700, 355, 0.28);
@@ -753,32 +762,6 @@ function rack(ac, fx) {
   return { input, clips: new Map(), last: new Map(), active: 0 };
 }
 
-const volume = {
-  starDive: 0.46,
-  cursePulse: 0.56,
-  stormBurst: 0.59,
-  thornBurst: 0.62,
-  flowerBurst: 0.63,
-  draw: 0.181,
-  quarry: 0.49,
-  hew: 0.48,
-  latch: 0.52,
-  shovel: 0.53,
-  rivet: 0.56,
-  chop: 0.64,
-  shatter: 0.71,
-  crackle: 0.34,
-  ignite: 0.64,
-  windup: 0.59,
-  enemyAttack: 0.59,
-  enemyHit: 0.49,
-  kill: 0.47,
-  hit: 0.55,
-  impact: 0.69,
-  loot: 0.44,
-  ultimate: 1.11,
-  legendary: 1,
-};
 const interval = {
   ...Object.fromEntries(Object.keys(bossCues).map((name) => [name, 0.15])),
   footstep: 0.074,

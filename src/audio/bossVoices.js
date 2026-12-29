@@ -24,7 +24,11 @@ export function clip(file) {
 export function prepareLines(file, n, first = 0) {
   for (let i = first; i < first + n; i++) clip(file + i);
 }
+export const lineBuffer = (file) => ready.get(file);
 export const lineReady = (file) => ready.has(file);
+export function hushHelix() {
+  if (asked.get('boss')?.file?.startsWith('voice/helix-')) hushVoice('boss');
+}
 // Lower the score only during a playing call. The Annihilation introduction leaves space in the recording itself.
 export function helixRadio() {
   const file = asked.get('boss')?.file;

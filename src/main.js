@@ -24,6 +24,7 @@ import { setupPositionDebug } from './debug/position.js';
 import { setupWallsDebug } from './debug/walls.js';
 import { setupFpsDebug } from './debug/fps.js';
 import { setupPacketDebug } from './debug/packets.js';
+import { setupOrisonPreview } from './debug/orisonPreview.js';
 import { setupTestHook } from './debug/testHook.js';
 import { setupArenaDraw } from './encounters/arena.draw.js';
 import { setupDungeonDraw } from './encounters/dungeon.draw.js';
@@ -191,6 +192,7 @@ netStart();
 
 // Go.
 setupLoop();
+if (import.meta.env.DEV || import.meta.env.MODE === 'orison') setupOrisonPreview();
 const quickPlay = quickPlayRequested();
 const restored = restoreSavedCampaign();
 if (beginning || (quickPlay && restored && player.originLocked)) start();

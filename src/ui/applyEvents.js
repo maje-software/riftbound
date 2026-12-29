@@ -79,9 +79,8 @@ function applyEvent(e) {
       openDialogue(e);
       break;
     case 'speech':
-      // The throne scene draws synchronized subtitles from its shared clock.
-      if (!e.clip?.startsWith('helix-throne') && !e.cinematic) showSpeech(e);
-      if (e.clip) playBossVoice(e.clip);
+      if (!e.cinematic) showSpeech(e);
+      if (e.clip && !e.scored) playBossVoice(e.clip);
       break;
     case 'voiceStop':
       hushVoice('blood');

@@ -49,7 +49,7 @@ export const lastWords = [
 ];
 export const lastCaption = (key) => lines[key][1];
 
-export function helixLine(key, to, cinematic = false) {
+export function helixLine(key, to, cinematic = false, scored = false) {
   const [who, text] = lines[key];
-  emit({ type: 'speech', who, text, clip: 'helix-' + key, to, cinematic });
+  emit({ type: 'speech', who, text, clip: 'helix-' + key, to, cinematic, scored });
 }

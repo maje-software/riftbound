@@ -1,4 +1,10 @@
 // The aerial dock, deep machinery shafts and seven enclosed rotor halls of the Helix Engine.
+import { NET } from '../core/session.js';
+import { prettyKey } from '../ui/bindings.js';
+import { frontSettings } from '../save/settings.js';
+import { orisonTime } from '../audio/orisonScore.js';
+import { suspension, dischargeLight } from './orisonLight.js';
+import { frameEnemies } from './frameEnemies.js';
 import { state, player, slots } from '../core/state.js';
 import {
   helix as h,
@@ -616,7 +622,7 @@ function overlays(c) {
     });
   }
   const t = state.time;
-  if (h.morph > 0) {
+  if (h.morph > 0 && frontSettings.shake) {
     for (let i = 0; i < 20; i++) {
       const x = cam.x + W * (0.5 + 0.49 * sin(34 * i + t * 12)),
         y = cam.y + H * (0.5 + 0.49 * cos(i * 36 + t * 12));
@@ -692,7 +698,7 @@ function consoleBar(c) {
 }
 // Only a projection occupies the dais until the speech finishes. Its feet settle at the boss spawn.
 function descent(c) {
-  const t = h.timer,
+  const t = Math.min(addressEnd, orisonTime(h, state.time)),
     height = throneHeight(t),
     y = c.y - height;
   const release = Math.min(1, Math.max(0, (t - addressEnd + 4) / 4));
@@ -717,6 +723,7 @@ function descent(c) {
       }
     }
   });
+  const { charge, unfold } = suspension(c.x, y);
   drawThrone(c.x, y, t, release);
   drawMech({
     x: c.x,
@@ -730,6 +737,8 @@ function descent(c) {
     anim: t,
     face: PI / 2 + sin(t * 0.93) * 0.3,
     seated,
+    charge,
+    unfold,
     flash: 0,
   });
   drawArms(c.x, y, t, release);
@@ -745,6 +754,12 @@ function descent(c) {
     box(0, height - band, (width * t) / addressEnd, 2, gold);
     g.globalAlpha *= a;
     label('O R I S O N    /    THE HELIX ENGINE', mid, band * 0.35, Math.min(16, width / 32), gold);
+    if (NET.role !== 'guest' && t >= 1 && width >= 410) {
+      g.font = '600 11px system-ui';
+      g.textAlign = 'right';
+      g.fillStyle = '#cfcae1';
+      g.fillText(prettyKey('e') + '  ·  SKIP', width - 18, band * 0.34, width * 0.19);
+    }
     const i = address.findLastIndex((start) => start <= t);
     if (i < 0) return;
     const text = throneCaption(i);
@@ -789,10 +804,14 @@ export function drawHelix() {
     g.restore();
     return;
   }
+  const orison = h.mode === 'battle' && h.step === 20;
+  if (orison) {
+    const boss = frameEnemies().find((e) => e.kind === 'helixMech' && e.model === 6 && e.hp > 0);
+    if (boss) at(boss.x, boss.y - 184, 1, 0, () => dischargeLight(h.phase));
+  }
   drawShapes(inView);
   stations(c);
   collapse(c);
-  const orison = h.mode === 'battle' && h.step === 20;
   if (orison) beginArsenal();
   drawCombat(inView);
   if (orison) discharge();

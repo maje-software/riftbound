@@ -1,5 +1,8 @@
 // Sound channels, synthesized cues, mute and music scheduling.
-import { helix, aboard, inAudience, address } from '../world/helix.js';
+import { helix, aboard } from '../world/helix.js';
+import { synthNoise, synthTone } from './synthesis.js';
+import { orisonLibrary } from './orisonLibrary.js';
+import { followOrison, stopOrison } from './orisonScore.js';
 import { oceanField, seaSound } from './ocean.js';
 import { breakers } from './surf.js';
 import { nightScore, evening } from './evening.js';
@@ -7,7 +10,7 @@ import { prettyKey } from '../ui/bindings.js';
 import { accent } from './accents.js';
 import { helixSound } from './helix.js';
 import { playFoley, prepareFoley } from './foley.js';
-import { player, state, localSlot, slotById } from '../core/state.js';
+import { player, state, localSlot, slotById, worldPaused } from '../core/state.js';
 import { descentCue } from './descent.js';
 import { nearBloodAltar } from '../encounters/blood.js';
 import { dungeonInside } from '../encounters/dungeon.js';
@@ -18,7 +21,7 @@ import { firstCoin } from './firstCoin.js';
 import { forgetTheme, musicTheme, playMusicStep } from './music.js';
 import { playRaid, stopRaid, updateRaid } from './raid.js';
 import { holdSongs, prepareHelixSongs, updateSongs } from './tracks.js';
-import { clip, helixRadio, lineReady, prepareLines, say } from './bossVoices.js';
+import { clip, helixRadio, hushHelix, lineBuffer, lineReady, prepareLines, say } from './bossVoices.js';
 import { frontSettings } from '../save/settings.js';
 
 // Can anything be heard at all? In a hidden window the clock of the sound stands still (setupAudio()): whatever started there
@@ -53,9 +56,7 @@ function fetchAhead(now) {
     if (helix.step === 20 && frontSettings.voices) {
       for (const key of ['victory', 'below', 'free']) clip('voice/helix-' + key);
     }
-    if (!localSlot.progress.orisonHeard || helix.mode === 'throne') prepareLines('voice/helix-throne', address.length);
-    prepareLines('voice/helix-phase', 3, 1);
-    if (frontSettings.music && frontSettings.master) prepareHelixSongs(audio, localSlot.progress.orisonHeard);
+    if (frontSettings.music && frontSettings.master) prepareHelixSongs(audio);
   }
   if (dungeonInside(player.x, player.y)) prepareLines(AURALON, 4);
   else if (nearBloodAltar(player)) prepareLines(AMATHIS, 8);
@@ -123,55 +124,16 @@ export function toggleGameAudio() {
   if (!audioMuted) initAudio();
   audioButton.textContent = (audioMuted ? '♪ AUDIO OFF · ' : '♪ AUDIO ON · ') + prettyKey('n');
 }
-function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack = 0.025) {
+const voiceEnded = () => voices--;
+function tone(...args) {
   if (!audible() || voices + (audio.foley?.active || 0) >= 40) return;
-  const { ac } = audio,
-    t = ac.currentTime + when,
-    o = ac.createOscillator(),
-    g = ac.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(Math.max(20, freq), t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, end), t + dur);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(attack, dur * 0.35));
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g);
-  g.connect(audio[bus]);
+  synthTone(audio, voiceEnded, ...args);
   voices++;
-  o.onended = () => {
-    o.disconnect();
-    g.disconnect();
-    voices--;
-  };
-  o.start(t);
-  o.stop(t + dur + 0.02);
 }
-function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
+function noise(...args) {
   if (!audible() || voices + (audio.foley?.active || 0) >= 40) return;
-  const { ac } = audio,
-    t = ac.currentTime + when,
-    b = ac.createBufferSource(),
-    f = ac.createBiquadFilter(),
-    g = ac.createGain();
-  b.buffer = audio.buffer;
-  b.loop = true;
-  f.type = 'lowpass';
-  f.frequency.value = cutoff;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.025);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  b.connect(f);
-  f.connect(g);
-  g.connect(audio[bus]);
+  synthNoise(audio, voiceEnded, ...args);
   voices++;
-  b.onended = () => {
-    b.disconnect();
-    f.disconnect();
-    g.disconnect();
-    voices--;
-  };
-  b.start(t);
-  b.stop(t + dur + 0.01);
 }
 // Sounds of one actor. All the others belong to a moment, and in a party one moment can be reported once per member: equal
 // copies on top of each other would only be louder.
@@ -179,6 +141,12 @@ const PER_ACTOR = new Set(['springOff', 'touchdown', 'abyssFloor', 'abyssCatch',
 const heardAt = new Map(); // cue -> when it last started
 export function playSfx(k, e = {}) {
   if (!audible()) return;
+  if (
+    (k === 'ui' || k === 'folio' || k === 'clasp') &&
+    aboard(player) &&
+    (helix.mode === 'throne' || (helix.phase === 3 && helix.morph > 0))
+  )
+    return;
   if (k.startsWith('kiln:')) return playRaid(audio, k.slice(5));
   const remote = e.pid != null && e.pid !== localSlot?.id;
   if (k === 'hurt' && player.voyage?.metres > 3) k = 'sea-hit';
@@ -305,6 +273,23 @@ export function playSfx(k, e = {}) {
       break;
   }
 }
+// Preload during the last two trials. No other region retains the large lossless masters.
+function lastTower(playing) {
+  if (helix.step < 18 || !aboard(player) || ['idle', 'cleared', 'fall'].includes(helix.mode)) {
+    audio.orisonLibrary?.release();
+    audio.orisonLibrary = null;
+  } else if (audible()) {
+    audio.orisonLibrary ??= orisonLibrary(audio, clip, lineBuffer);
+    audio.orisonLibrary.prepare(!!(frontSettings.music && frontSettings.master));
+  }
+  if (playing && audio.orisonLibrary && !worldPaused()) {
+    if (!audio.orison) hushHelix(); // Retire any outstanding boarding or wipe announcement.
+    return followOrison(audio, helix, state.time);
+  }
+  if (audio.orison) stopOrison(audio, playing && worldPaused());
+  if (!playing) audio.heldOrison = null;
+  return false;
+}
 export function updateAudio() {
   if (!audio) return;
   const { ac } = audio,
@@ -323,11 +308,13 @@ export function updateAudio() {
   const intense = inBattle(localSlot),
     theme = musicTheme(player.x, player.y, intense, ac.currentTime),
     helixScore = theme.startsWith('helix'),
-    radio = helixScore && frontSettings.voices && helixRadio(),
-    scoreLevel = helix.mode === 'throne' && inAudience(player) ? 0.42 : radio ? 0.63 : 1;
+    orison = theme === 'helixSeal' || theme === 'helixOrison' || theme === 'helixAnnihilation',
+    speaking = lastTower(orison && alive && audible()),
+    radio = helixScore && frontSettings.voices && (orison ? speaking : helixRadio()),
+    scoreLevel = orison ? (radio && !(helix.phase === 3 && helix.morph > 0) ? 0.72 : 1) : radio ? 0.63 : 1;
   set(audio.music, alive ? frontSettings.music * scoreLevel : 0);
   set(audio.fx, alive ? frontSettings.fx : 0);
-  set(audio.ambience, alive ? frontSettings.ambience : 0);
+  set(audio.ambience, alive && !orison ? frontSettings.ambience : 0);
   updateRaid(player, alive && audible());
   if (!alive || !audible()) {
     updateSongs(audio, theme, true);
@@ -345,7 +332,7 @@ export function updateAudio() {
   if (!below) evening(audio, player, tone, noise, intense);
   if (!player.voyage) breakers(audio, player, tone, noise);
   const unheard = !frontSettings.music || (helixScore && !frontSettings.master);
-  if (updateSongs(audio, theme, unheard) || unheard) return restMusic();
+  if (updateSongs(audio, theme, unheard) || orison || unheard) return restMusic();
   // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
   while (nextMusic < ac.currentTime + 0.12)
@@ -364,6 +351,7 @@ function followWindow() {
   clearTimeout(winding);
   if (!document.hidden) return void ac.resume().catch(() => {});
   stopRaid();
+  stopOrison(audio);
   master.level = 0;
   master.gain.setTargetAtTime(0, ac.currentTime, 0.04);
   winding = setTimeout(() => {

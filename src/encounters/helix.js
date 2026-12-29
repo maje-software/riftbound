@@ -18,7 +18,6 @@ import {
   node,
   taskText,
   quotas,
-  address,
   knocking,
   addressEnd,
   annihilationLead,
@@ -32,7 +31,7 @@ import { driveOrison } from './orison.js';
 import { weaponReadout, systems } from '../world/orison.js';
 import { salvo } from './helixArsenal.js';
 import { slots, asPlayer, player, curSlot, state } from '../core/state.js';
-import { freeFlight } from '../core/session.js';
+import { freeFlight, previewOrison, NET } from '../core/session.js';
 import { eidOf } from '../core/ids.js';
 import { simRng } from '../core/seed.js';
 import { emit, burst, toast, announce, quake, uiChanged } from '../core/events.js';
@@ -108,7 +107,9 @@ function spawn(model, pos, twin = 0) {
 const resetClock = () =>
   Object.assign(h, {
     timer: 0,
-    speech: 0,
+    scoreAt: 0,
+    radio: '',
+    radioAt: 0,
     knocks: 0,
     wave: 0,
     strength: 0,
@@ -209,6 +210,7 @@ function site() {
 function hint() {
   if (!aboard(player))
     return gap(player, uplink) < 145 ? (h.shields ? 'E · INSPECT THE SHIELD' : 'E · BOARD THE HELIX ENGINE') : '';
+  if (h.mode === 'throne' && !curSlot.remote && h.timer >= 1) return 'E · SKIP ADDRESS';
   if (inAudience(player)) return '';
   if (gap(player, checkpoint()) < 88) return 'E · EVACUATE TO SKYREACH';
   if (h.mode === 'district') {
@@ -224,6 +226,7 @@ function hint() {
 function interact() {
   if (!hint()) return;
   if (!aboard(player)) return board();
+  if (h.mode === 'throne') return finishAddress(roomAt(), living(), true);
   if (gap(player, checkpoint()) < 88 || h.mode === 'cleared') return leave();
   if (h.mode === 'lift') return ascend();
   if (h.mode === 'trial') {
@@ -310,8 +313,8 @@ function reinforce(c, guards, group) {
 function audience(c, group) {
   resetClock();
   h.mode = 'throne';
+  h.scoreAt = state.time;
   takePlaces(c, group);
-  sound('helix-lift');
 }
 function takePlaces(c, group) {
   for (const [i, s] of group.entries())
@@ -329,12 +332,12 @@ function faceThrone() {
 function speak(c, dt, party) {
   for (const s of party) asPlayer(s, faceThrone);
   h.timer += dt;
-  if (h.timer >= address[h.speech]) say('throne' + h.speech++);
-  if (h.timer >= knocking[h.knocks]) {
-    quake(4 + h.knocks++ * 1.5);
-    sound('helix-knock');
-  }
-  if (h.timer < addressEnd) return;
+  // Each client schedules the original knocks and dialogue once on its audio clock.
+  if (h.timer >= knocking[h.knocks]) quake(4 + h.knocks++ * 1.5);
+  if (h.timer + 1e-8 >= addressEnd) finishAddress(c, party, false);
+}
+function finishAddress(c, party, skipped) {
+  if (skipped) h.scoreAt = state.time - addressEnd;
   for (const s of party) s.progress.orisonHeard = true;
   h.timer = 0;
   awaken(c);
@@ -342,17 +345,21 @@ function speak(c, dt, party) {
 function awaken(c) {
   if (c.deck === 6 && c.task === 'boss' && living().some((s) => !s.progress.orisonHeard)) return audience(c, living());
   if (c.task === 'boss') {
+    if (c.deck === 6 && h.mode !== 'throne') h.scoreAt = state.time - addressEnd;
     h.mode = 'battle';
     spawn(c.deck, c.deck === 6 ? c : orbit(c, c.deck === 2 ? -0.92 : 0, 196));
     if (c.deck === 2) spawn(2, orbit(c, 0.92, 196), 1);
-    say('boss' + c.deck);
+    if (c.deck === 6) {
+      quake(10);
+      orisonCall('boss6');
+    } else say('boss' + c.deck);
   } else {
     h.mode = 'trial';
     trialWave(c);
     if (c.index === 4) say('puzzle');
   }
   h.alert = 0;
-  sound('helix-shift');
+  if (c.index !== 20) sound('helix-shift');
 }
 function pressure(c) {
   const a = simRng() * 6.283;
@@ -478,6 +485,12 @@ function walk(e, p, dt, speed) {
   if (!helixWall(x, e.y, e.r)) e.x = x;
   if (!helixWall(e.x, y, e.r)) e.y = y;
 }
+// The host sends captions as usual. A shared timestamp lets listeners resume the recording mid-line.
+function orisonCall(key) {
+  h.radio = key;
+  h.radioAt = state.time;
+  helixLine(key, recipients(), false, true);
+}
 function transform(e) {
   const phase = e.phase + 1;
   if (phase > 3 || e.hp > Math.round((e.max * (4 - phase)) / 4) + 0.001) return;
@@ -487,8 +500,10 @@ function transform(e) {
   e.purgeIn = 4;
   e.casts = 0;
   quake(11);
-  sound('helix-thunder');
-  say('phase' + phase);
+  if (phase === 3) h.scoreAt = state.time;
+  else sound('helix-thunder');
+  orisonCall('phase' + phase);
+  return phase;
 }
 function fireMech(e, o) {
   shape({ helix: true, owner: eidOf(e), warns: true, damage: 8, ...o });
@@ -512,13 +527,15 @@ function act(e, dt) {
   }
   e.ai.state = 'combat';
   if (e.model === 6) {
-    transform(e);
+    if (transform(e) === 3) return; // The trigger itself is frame zero of the 261-tick warning.
     if (e.morph > 0) {
-      h.morph = e.morph = Math.max(0, e.morph - dt);
+      const left = e.morph - dt;
+      h.morph = e.morph = e.phase === 3 && left < 1e-8 ? 0 : Math.max(0, left);
+      if (!e.morph && e.phase === 3) quake(15);
       return;
     }
     if (!e.critical && e.hp <= e.max * 0.1) {
-      say('critical');
+      orisonCall('critical');
       e.critical = true;
       quake(13);
     }
@@ -656,10 +673,39 @@ function finishGuardian(deck, district, pos) {
   }
 }
 
-export function debugHelix({ id }) {
+// Solo development session with its own campaign key. Seek the real encounter, including its normal phase gate.
+function audition(at, final) {
+  erase();
+  Object.assign(h, { step: 20, mode: 'ready', shields: 0, locks: 0, caches: 0, route: 0 });
+  player.godMode = true;
+  const c = roomAt();
+  if (!final && at < addressEnd) {
+    audience(c, [curSlot]);
+    h.timer = at;
+    h.knocks = knocking.filter((t) => t < at).length;
+  } else {
+    takePlaces(c, [curSlot]);
+    h.mode = 'battle';
+    const e = spawn(6, c);
+    if (final) {
+      e.phase = 2;
+      e.hp = e.max / 4;
+      transform(e);
+      h.morph = e.morph = Math.max(0, annihilationLead - at);
+      h.radioAt -= at;
+    } else if (at === addressEnd) orisonCall('boss6');
+  }
+  h.scoreAt = state.time - at;
+}
+
+export function debugHelix({ id, at, final }) {
   if (!state.started || state.dead || state.downed) return;
   const report = (message) => emit({ type: 'ui', what: 'debugResult', message });
   if (player.fallT || player.voyage || player.shaftUntil) return report('Finish travelling first.');
+  if (previewOrison && NET.role === 'solo' && id === 'audition') {
+    if (Number.isFinite(at) && at >= 0 && at <= 425) audition(at, final);
+    return;
+  }
   if (id === 'cycle') {
     if (curSlot.remote) return report('Only the host can advance the raid.');
     if (!aboard(player) || h.mode !== 'trial') return report('Enter an active Helix trial first.');

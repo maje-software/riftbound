@@ -105,25 +105,24 @@ The Helix [background](../src/render/helixSky.js) changes every three rooms. Mov
 
 Mounts use front, rear and side poses. Keep the saddle, hands, legs, reins and weapon grip aligned through turns. The selector uses the same renderer as the world.
 
-The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. The same chassis unfolds as the supports retract. The three knocks below the dais have matching floor rings, camera movement and bass impacts. During the speech, music drops to 42% of the player's setting. The captions use the shared clock even when voices are muted.
+The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. Seven [mechanical locks](../src/render/orisonLight.js) light in sequence behind him. At “Listen, mortals” their power falters. Each knock moves the floor, shakes dust loose and briefly dims the circuit. Nothing beneath the floor is visible. The blades extend as the last restraints retract. The captions continue when voices are muted.
 
 ORISON's [voice credits and processing notes](../public/assets/voice/ORISON-credits.txt) cover the synthetic narration, radio calls and phase changes. The final announcement is “Annihilation mode engaged. Total destruction imminent.”
 
 ### Score for the Helix Engine
 
-The seven original pieces combine synthesized brass, choir, strings, distorted bass and percussion. The [music selector](../src/audio/music.js) follows each player's location and the shared raid state. The [player](../src/audio/tracks.js) resumes the first three pieces between rooms and restarts the final chamber cues on each pull. Radio dialogue lowers the music to 63% when voices are enabled. The last command has a dedicated musical lead-in.
+The [music selector](../src/audio/music.js) follows each player's location and the shared raid state. The [recorded song player](../src/audio/tracks.js) resumes the early pieces between rooms and plays the original ending. The [ORISON score](../src/audio/orisonScore.js) schedules the two original stereo recordings, dialogue and existing mechanical sounds on a single Web Audio clock. During ORISON’s calls the score dips to 72% of its usual level. The Annihilation warning leaves its own space for the voice.
 
 | Track | Where it plays |
 | --- | --- |
 | Citadel Above the Storm | Shield approach, exploration, lifts and recovery |
 | Pressure Circuit | Trials |
 | Seven Iron Saints | The first six guardian fights |
-| The Tenth Turn | The throne descent, falling silent for the knocks |
-| ORISON, Keeper of the Seal | Assault, Siege and Seraph |
-| Annihilation Mode | The three frames combining, with twelve beats before the drop |
+| The Last Calculation | The 64.600 s descent, then 216 bars across Assault, Siege and Seraph |
+| Annihilation Mode | The 4.350 s transformation, then 104 bars of all three frames together |
 | The Wheel Stops | ORISON’s 26-second death cinematic |
 
-The speech and the Annihilation entrance follow the same clock as their animations. Keep `address`, `knocking`, `addressEnd` and `annihilationLead` in [world/helix.js](../src/world/helix.js) aligned with those recordings.
+The knocks land at 48.940, 49.920 and 51.130 seconds. The final warning starts at 58.300 and ends near 63.766. Leave the space from 64.280 to the first kick intact. At the last health gate the existing 4.177-second recording begins with the warning. The backing recedes at 4.090. Leave the final fraction of a second quiet. Keep [these timings](../src/world/helix.js) aligned with the recordings. Only the lighting follows the 144 BPM pulse. The attack clocks remain independent.
 
 The [death cinematic](../src/render/lastTurn.js) follows the shared raid clock. Nine seals fracture in accelerating sequence. The view pulls out to the darkening continent and then descends into the vortex. The final three lines use the same voice and captions as the throne address.
 

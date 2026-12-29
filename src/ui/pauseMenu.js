@@ -19,7 +19,10 @@ export function showCard(on) {
 }
 export function openPauseMenu() {
   if (!state.started) return;
-  if (NET.role === 'solo' && slots.length === 1) state.started = false;
+  if (NET.role === 'solo' && slots.length === 1) {
+    state.menuPaused = true; // The simulation clock must also stop while the card is up.
+    state.started = false;
+  }
   const overlay = document.getElementById('overlay'),
     runs = state.started;
   overlay.classList.add('paused');
@@ -35,6 +38,7 @@ export function openPauseMenu() {
       : '<button id="switchHero" type="button" class="secondary">SAVE &amp; SWITCH CHARACTER</button><p id="switchStatus" role="status"></p>');
   const on = (id, run) => document.getElementById(id)?.addEventListener('click', run);
   on('resume', () => {
+    state.menuPaused = false;
     state.started = true;
     overlay.classList.remove('paused');
     showCard(false);

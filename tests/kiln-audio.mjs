@@ -38,6 +38,8 @@ const setup = (page) =>
     setInterval(updateAudio, 30); // The manually driven clock omits presentation.
     window.K = {
       w,
+      joined: () => slots.length === 2 && slots.every((s) => s.avatar.originLocked),
+      hintFor: (i) => asPlayer(slots[i], interactHint),
       den,
       player,
       state,
@@ -79,6 +81,13 @@ const wipe = async () => {
 const pull = async (mode = 'hunt') => {
   await host.evaluate(() => K.warp(K.den.gate));
   await both(() => Math.hypot(K.player.x - K.den.gate.x, K.player.y - K.den.gate.y) < 20);
+  // A wipe can return personal Wyrmheart loot to the door. Pick it up before using the gate.
+  for (const [i, page] of [host, guest].entries()) {
+    if (await host.evaluate((n) => K.hintFor(n).startsWith('E · TAKE '), i)) {
+      await page.keyboard.press('e');
+      await host.waitForFunction((n) => K.hintFor(n).includes('KILN'), {}, i);
+    }
+  }
   await host.keyboard.press('e');
   await host.waitForFunction(() => K.inside());
   await guest.waitForFunction(
@@ -93,6 +102,8 @@ const pull = async (mode = 'hunt') => {
   for (const page of [host, guest]) await page.evaluate(() => (K.player.godMode = true));
 };
 try {
+  // An origin choice still in flight would move the guest back to their home after this warp.
+  await host.waitForFunction(() => K.joined());
   await host.evaluate(() => K.warp(K.ferrix));
   await both(() => Math.hypot(K.player.x - K.ferrix.x, K.player.y - K.ferrix.y) < 35);
   await guest.keyboard.press('e');

@@ -6,7 +6,7 @@ export const state = {};
 // Everybody who plays, see "Players" below.
 export const slots = [];
 // An open window stops the world only in a game for one. In co-op it goes on, and with it whatever can hit the reader.
-export const worldPaused = () => slots.length === 1 && state.talentsPaused;
+export const worldPaused = () => slots.length === 1 && (state.talentsPaused || state.menuPaused);
 export let curSlot = null,
   localSlot = null;
 // Player input. The client keeps the live input; each tick the simulation works on a copy (state.input).

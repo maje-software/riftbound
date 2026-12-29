@@ -472,7 +472,7 @@
   #soundToggle{bottom:216px;right:10px}
   #hud #bottom #soundToggle{font-size:11px}
 }
-@media(max-width:1240px){
+@media(max-width:1010px){
   #bottom #systemMenu #soundToggle{order:1}
 }
 

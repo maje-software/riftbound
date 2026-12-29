@@ -1,4 +1,5 @@
 // ORISON keeps one face and reactor as its legs, batteries and halo unfold between modes.
+import { coreLight } from './orisonLight.js';
 import { muzzle } from './orisonWeapons.js';
 import { motion, chamber, reactorVent, shiftFrame, swordWake } from './orisonMotion.js';
 import { crown, current, sentry, singularity, dragon } from './orisonStorm.js';
@@ -282,7 +283,7 @@ function fists({ k, t, e }, power, split, fly, c, s) {
   ray(elbow, ey, x, y, ink, 32);
   ray(elbow, ey, x, y, metal, 21);
   at(x, y, -0.22 + 0.08 * sin(t * 2 + s) - 0.55 * pull + 0.38 * thrust - 0.5 * feather.wind, 1, 1, () => {
-    if (power > 0.04 && !e.seated)
+    if (power > 0.04 && (!e.seated || e.unfold))
       at(
         4,
         29,
@@ -340,7 +341,7 @@ export function orison(pose) {
     gun = motion(e, 1),
     wing = motion(e, 2),
     core = motion(e, 3);
-  const k = Math.max(pose.k, blade.power, gun.power, wing.power, core.power);
+  const k = Math.max(pose.k, blade.power, gun.power, wing.power, core.power, (e.charge || 0) * 0.57);
   const live = e.motorAt != null;
   pose = { ...pose, k };
   const phase = e.phase || 0,
@@ -361,7 +362,8 @@ export function orison(pose) {
   const arms = { ...pose, k: live ? blade.power : k },
     rails = { ...pose, k: live ? gun.power : k },
     quills = { ...pose, k: live ? wing.power : k };
-  const boost = e.critical ? 1 : k;
+  const glow = live ? Math.max(k, coreLight) : k;
+  const boost = e.critical ? 1 : glow;
   // Once the last restraints break the chassis sheds its weight in separate pieces.
   const rupture = e.rupture || 0;
   at(swivel, y, tilt, 1, 1, () => {
@@ -390,13 +392,13 @@ export function orison(pose) {
       limb(pose, fly, siege, c, s);
       if (trinity > 0.05) sentry(t, live ? wing.power : k, trinity, s, e.critical);
       dragon(t, live ? gun.power : k, trinity, s, e.critical);
-      fists(arms, assault, split, fly, c, s);
+      fists(arms, assault * (e.unfold ?? 1), split, fly, c, s);
       if (siege > 0.25 || split > 0.1 || k > 0.4) {
         current(t, 29, 7, 101 + split * 21, -56, s < 0 ? ice : c, s * 7, 0.9 + split * 0.5);
       }
     });
     at(0, -5, 0, 1.24 + 0.14 * siege, 1.33, () => piece('thorax' + c, () => breast(c)));
-    singularity(t, k, c, trinity, split, e.critical);
+    singularity(t, glow, c, trinity, split, e.critical);
     muzzle(3, -1, 0, 13);
     muzzle(3, 1, 0, 13);
     reactorVent(core, t);

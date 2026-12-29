@@ -15,9 +15,10 @@ const types = {
   '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
   '.txt': 'text/plain; charset=utf-8',
 };
-const STREAMED = new Set(['video/webm', 'audio/mpeg', 'audio/wav']); // may be asked for in parts: Safari insists on it for sound
+const STREAMED = new Set(['video/webm', 'audio/mpeg', 'audio/wav', 'audio/flac']); // may be asked for in parts: Safari insists on it for sound
 // The build names its scripts and styles after what is in them: a changed one has another name, so the old may be kept for ever.
 const NAMED_BY_CONTENT = /-[\w-]{8}\.(js|css)$/;
 // Everything the build has put into dist, however deep: address -> what to answer.

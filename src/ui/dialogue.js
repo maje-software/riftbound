@@ -7,7 +7,8 @@ import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js.
 import { ALLY_REP, questById, rewardText } from '../quests/journey.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { player, state } from '../core/state.js';
+import { helix } from '../world/helix.js';
+import { player, state, worldPaused } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
 
 const LETTERS = 46; // per second: the pace of the voice
@@ -129,8 +130,10 @@ export function closeDialogue() {
 }
 
 // A line for everybody: { text, who, voice }.
-let lineLeft = 0;
+let lineLeft = 0,
+  scored = false;
 export function showSpeech(e) {
+  scored = e.scored && e.clip;
   line.innerHTML = '<b></b><span></span>';
   const radio = e.clip?.startsWith('helix-');
   line.classList.toggle('sami', e.who === 'SAMI');
@@ -166,7 +169,12 @@ function paintTablet(g,side,t){
 export function dialogueFrame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (lineLeft > 0 && (lineLeft -= dt) <= 0) line.classList.remove('show');
+  if (scored && (state.dead || scored !== 'helix-' + helix.radio)) {
+    lineLeft = 0;
+    scored = false;
+    line.classList.remove('show');
+  }
+  if (lineLeft > 0 && (!scored || !worldPaused()) && (lineLeft -= dt) <= 0) line.classList.remove('show');
   if (waiting > 0 && (waiting -= dt) <= 0 && !talk) box.style.display = 'none';
   if (!talk) return;
   if (state.dead || state.shopOpen) return closeDialogue();

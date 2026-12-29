@@ -1,6 +1,7 @@
 // What flies off and fades: particles, damage numbers, arcs of blood, footprints, and the shake of the view.
 import { stepFX } from './contact.js';
 import { bloodArcFx, damageNumbers, particles, state, worldPaused } from '../core/state.js';
+import { frontSettings } from '../save/settings.js';
 import { cam } from './canvas.js';
 import { updateWeather } from './weather.js';
 
@@ -70,6 +71,7 @@ export function updateEffects(dt) {
   for (let i = particles.length - 1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
 }
 export function setShakeValue(v) {
+  if (!frontSettings.shake) v = 0;
   if (v > shake || !v) impactAge = 0;
   return (shake = v);
 }

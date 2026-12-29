@@ -1,7 +1,7 @@
 // Recorded songs (public/assets/music) that loop in some places instead of the generated theme. They go through the
 // music channel, so the Music volume and the mute (N) apply. Songs load on arrival or just before a timed scene. While a song
 // loads, and if it cannot load, the generated theme plays.
-import { helix, annihilationLead } from '../world/helix.js';
+import { helix } from '../world/helix.js';
 
 // Where: a theme id from themeAt() in audio/music.js (an instance's name, a region, a district) -> a file.
 const SONGS = {
@@ -32,13 +32,9 @@ const SONGS = {
   helixAscent: 'helix-ascent.mp3',
   helixPulse: 'helix-pulse.mp3',
   helixGuardians: 'helix-guardians.mp3',
-  helixSeal: 'helix-seal.mp3',
   helixFall: 'helix-fall.mp3',
-  helixOrison: 'helix-orison.mp3',
-  helixAnnihilation: 'helix-annihilation.mp3',
 };
 // Carry these movements forward between decks. The final chamber always opens on its first beat.
-const timed = new Set([SONGS.helixSeal, SONGS.helixFall]);
 const continuous = new Set([SONGS.helixAscent, SONGS.helixPulse, SONGS.helixGuardians]);
 const LEVEL = 0.4, // default song volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
@@ -52,7 +48,7 @@ function load(audio, file) {
   let s = songs.get(file);
   if (s) return s;
   const el = new Audio(globalThis.__riftArt?.['music-' + file] || (import.meta.env?.BASE_URL || './') + 'assets/music/' + file);
-  el.loop = !timed.has(file);
+  el.loop = file !== SONGS.helixFall;
   el.preload = 'auto';
   s = {
     el,
@@ -63,7 +59,6 @@ function load(audio, file) {
     leaving: 0,
     holding: 0,
     restart: false,
-    intro: file === SONGS.helixAnnihilation,
     retryAt: 0,
   };
   s.gain.gain.value = 0;
@@ -79,29 +74,15 @@ function load(audio, file) {
   songs.set(file, s);
   return s;
 }
-// Prime the final chamber on the approach. Stream through the same media elements used during playback.
-export function prepareHelixSongs(audio, heard) {
-  if (helix.step < 19 || helix.mode === 'cleared') return;
-  if (helix.mode === 'battle') {
-    if (helix.phase < 3) load(audio, SONGS.helixAnnihilation);
-    else load(audio, SONGS.helixFall);
-  } else if (helix.mode !== 'fall') {
-    if (!heard && helix.mode !== 'throne') load(audio, SONGS.helixSeal);
-    load(audio, SONGS.helixOrison);
-  }
+// The Wheel Stops is the original timed film score. The four ORISON movements use orisonScore.js.
+export function prepareHelixSongs(audio) {
+  if (helix.step === 20 && helix.mode === 'battle' && helix.phase === 3) load(audio, SONGS.helixFall);
 }
-// Both cinematics and the transformation have timed music. Correct a late download, a muted interval
-// or a guest joining mid-scene against the shared clock. Leave the rest of the song free to loop.
-function syncCue(s, file) {
-  if (s.restart) s.intro = file === SONGS.helixAnnihilation;
-  const at = timed.has(file) ? helix.timer : s.intro ? Math.max(0, annihilationLead - helix.morph) : null;
-  if (s.restart) s.el.currentTime = at ?? 0;
-  // A paused campaign can keep playing music. Don't seek back to the same instant every frame.
-  else if (at !== null && at !== s.lastMark && !s.el.seeking && Math.abs(at - s.el.currentTime) > 0.23) s.el.currentTime = at;
-  if (s.ready && !s.el.seeking) {
-    s.lastMark = at;
-    if (!helix.morph) s.intro = false;
-  }
+function syncCue(s) {
+  const at = helix.timer;
+  if (s.restart) s.el.currentTime = at;
+  else if (at !== s.lastMark && !s.el.seeking && Math.abs(at - s.el.currentTime) > 0.23) s.el.currentTime = at;
+  if (s.ready && !s.el.seeking) s.lastMark = at;
 }
 // The window is hidden: no frame will come to pause them later (HOLD_AFTER). They keep their place.
 export function holdSongs() {
@@ -126,7 +107,7 @@ export function updateSongs(audio, theme, silent) {
     if (!raid || !continuous.has(file)) s.restart = true;
     if (s.el.paused) continue;
     // Cut away from the previous score on the pull, and stop the dragon loop on death or a wipe.
-    if (file === SONGS.vaelrath || want === SONGS.vaelrath) {
+    if ((finale && !want) || file === SONGS.vaelrath || want === SONGS.vaelrath) {
       s.el.pause();
       s.gain.gain.setValueAtTime(0, t);
       s.leaving = s.holding = 0;
@@ -156,7 +137,7 @@ export function updateSongs(audio, theme, silent) {
   const level = theme === 'vaelrath' ? 0.26 : LEVEL, // The supplied WAV is 3.6 dB louder than the battle track.
     fade = finale ? 0.05 : raid ? 0.24 : FADE_IN;
   if (finale) {
-    syncCue(s, want);
+    syncCue(s);
     if (s.el.ended) return true;
   }
   if (s.el.paused) {

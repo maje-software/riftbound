@@ -2,7 +2,7 @@
 import './prologue.css';
 import { captions, chapters } from './riftFilm.js';
 import { audioMuted } from '../audio/audio.js';
-import { NET, NET_PARAMS } from '../core/session.js';
+import { NET, NET_PARAMS, previewOrison } from '../core/session.js';
 import { frontSettings } from '../save/settings.js';
 
 const key = 'riftbound.prologue.seen.v3';
@@ -11,7 +11,7 @@ let open = false,
 
 export function beforeAdventure(enter) {
   if (open) return true;
-  if (seen || NET.role !== 'solo' || NET_PARAMS.has('mp') || NET_PARAMS.has('resume')) return false;
+  if (previewOrison || seen || NET.role !== 'solo' || NET_PARAMS.has('mp') || NET_PARAMS.has('resume')) return false;
   try {
     if (localStorage.getItem(key) === '1') return false;
   } catch {}
@@ -19,7 +19,9 @@ export function beforeAdventure(enter) {
   return true;
 }
 export function setupPrologue() {
-  document.querySelector('#watchPrologue')?.addEventListener('click', () => play());
+  const watch = document.querySelector('#watchPrologue');
+  if (previewOrison) watch?.remove();
+  else watch?.addEventListener('click', () => play());
 }
 
 // The portable HTML carries base64. Decode only when requested and give the decoder a seekable Blob.

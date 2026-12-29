@@ -1,11 +1,11 @@
 // Frame loop: fixed ticks, interpolation between ticks, background ticking.
 import { supportHeight } from './projection.js';
-import { updateAudio } from '../audio/audio.js';
+import { audio, updateAudio } from '../audio/audio.js';
 import { followPlayer } from './camera.js';
 import { MAX_TICKS_PER_FRAME, TICK } from './constants.js';
 import { report } from './failures.js';
 import { NET, NET_PARAMS, manualMode } from './session.js';
-import { enemyShots, minions, pickups, projectiles, slots, state } from './state.js';
+import { enemyShots, minions, pickups, projectiles, slots, state, worldPaused } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
 import { debugOn } from '../debug/console.js';
@@ -24,13 +24,15 @@ import { frontierFrame, frontTab } from '../ui/frontierPanel.js';
 import { renderHud, toastFrame, updateSkillHud } from '../ui/hud.js';
 import { horizonFrame } from '../ui/armillary.js';
 import { mapFrame } from '../ui/mapFrame.js';
+import { helix } from '../world/helix.js';
 import { cows, enemies } from '../world/map.js';
 import { frontSettings } from '../save/settings.js';
 import { autosave } from '../save/campaign.js';
 
 let last = 0,
   lastSkillPaint = -100;
-let tickAcc = 0;
+let tickAcc = 0,
+  cinematicLag = 0;
 const prevPos = new WeakMap();
 // Everything that moves and is near the view (only that is drawn). Walks the lists without building a new one.
 const MARGIN = 700;
@@ -172,7 +174,21 @@ function frame(ts, background) {
   // A negative step swung the camera's zoom through zero (render/flight.js) and froze slow players' pages.
   const elapsed = last ? Math.max(0, ts - last) : 16.67;
   last = Math.max(last, ts);
-  const dt = Math.min(elapsed / 1000, 0.1);
+  // A dropped frame during either ORISON buildup must not leave the reveal behind the sound.
+  // Recover short stalls using spare ticks on subsequent frames. Keep the normal tick cap and
+  // discard any remainder on pause, skip or combat. Guests already follow the host's clock.
+  const buildup = helix.mode === 'throne' || (helix.phase === 3 && helix.morph > 0);
+  const recover = buildup && NET.role !== 'guest' && !background && !document.hidden && !worldPaused();
+  const pending = elapsed / 1000 + (recover ? cinematicLag : 0);
+  let dt = Math.min(pending, 0.1);
+  cinematicLag = recover ? Math.min(0.25, pending - dt) : 0;
+  // While the solo player is locked in the address, pace the film to the device without
+  // rescheduling any audio. Never wait on a stopped clock or pace a fight or party this way.
+  if (recover && NET.role === 'solo' && helix.mode === 'throne' && audio?.orison?.stamp === helix.scoreAt) {
+    const drift = audio.ac.currentTime - audio.orison.origin - (helix.timer + tickAcc + dt);
+    if (audio.ac.state === 'running' && Math.abs(drift) < 0.5)
+      dt = Math.min(0.1, dt + Math.max(-dt * 0.08, Math.min(dt * 0.08, drift)));
+  }
   tickAcc += dt;
   let ticks = 0;
   frameStart();

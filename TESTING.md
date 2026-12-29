@@ -8,7 +8,7 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Startup and imports | `npm run test:structure` and `npm test -- smoke` |
 | Rendering | Inspect affected views, zoom and orientation. Check owner and observer for replicated actions. |
 | Simulation | Find the feature in [tests/run-all.mjs](tests/run-all.mjs). For broad changes, use `npm test -- replay`. |
-| Helix Engine | With the dev server running, use [`node tests/helix.mjs`](tests/helix.mjs) to check trial objectives, phase locks, cut geometry and raid wipes. |
+| Helix Engine | `npm test -- ORISON` checks [the raid](tests/helix.mjs), [audio samples and lifecycle](tests/orison.mjs) and [two listeners on the relay](tests/orison-online.mjs). |
 | Multiplayer rewards | `npm test -- "reward ownership"` covers guest disconnects, pickup expiry, reconnects, instance boundaries and the Ancient One retry. |
 | Towns and storage | `npm test -- Towns` covers room repairs, residents, market prices, travel, stack splitting, save failures and two players sharing a chest through the local relay. |
 | Building and mining | `npm test -- Earthworks` covers the palette, resource yields, support, mining, river crossings, home camp travel, campaign restore and two clients sharing a world through the local relay. |
@@ -17,6 +17,14 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Protocol | `node tests/delta.mjs` and `npm test -- "host + guest via relay"`. For session changes use `npm test -- "network: four players"`. |
 | Server | `npm test -- "network: four players"` starts its own relay. |
 | Packaging | Build the affected output. Test portable play with just `dist/` and `play.cjs`. Open Solo independently with the server stopped. |
+
+## ORISON listening room
+
+Run `npm run dev` and add `?orison` to the local URL. For the portable rehearsal build use `npm run release:orison` and open `Riftbound-ORISON-Studio.html` in a desktop browser. The [panel](src/debug/orisonPreview.js) is solo only, uses its own save key and is excluded from the regular production build. The portable rehearsal includes the final tower’s music and skips the opening film.
+
+Choose a hero, enter the game and wait for **Ready**. Play the awakening, knocks, final warning, either drop, main combat, Annihilation or either loop seam. Reopen **ORISON · STUDIO** to change cues. Seam previews start four seconds before the wrap. The preview hero starts immune to damage. Use K to toggle immunity. Use Interact to skip the speech and Escape to pause.
+
+Check speech clarity, silence and transient levels on headphones and speakers. Try a cold connection and repeat with voices, music and screen shake disabled independently. Inspect the two drops with attack warnings visible.
 
 ## Running suites
 

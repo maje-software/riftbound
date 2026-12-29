@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-lab/
+dist-orison/
 .DS_Store
 *.log
 tests/golden/replay.full*.json

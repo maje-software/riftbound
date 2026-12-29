@@ -1,6 +1,7 @@
 // Recorded songs (public/assets/music) that loop in some places instead of the generated theme. They go through the
-// music channel, so the Music volume and the mute (N) apply. A song is downloaded only when you first get there; while it
+// music channel, so the Music volume and the mute (N) apply. Songs load on arrival or just before a timed scene. While a song
 // loads, and if it cannot load, the generated theme plays.
+import { helix, annihilationLead } from '../world/helix.js';
 
 // Where: a theme id from themeAt() in audio/music.js (an instance's name, a region, a district) -> a file.
 const SONGS = {
@@ -28,7 +29,15 @@ const SONGS = {
   mine: 'passacaglia_clockwork_heart.mp3',
   battle: 'last_man_standing_v2.mp3',
   vaelrath: 'the-black-procession.wav',
+  helixAscent: 'helix-ascent.mp3',
+  helixPulse: 'helix-pulse.mp3',
+  helixGuardians: 'helix-guardians.mp3',
+  helixSeal: 'helix-seal.mp3',
+  helixOrison: 'helix-orison.mp3',
+  helixAnnihilation: 'helix-annihilation.mp3',
 };
+// Carry these movements forward between decks. The final chamber always opens on its first beat.
+const continuous = new Set([SONGS.helixAscent, SONGS.helixPulse, SONGS.helixGuardians]);
 const LEVEL = 0.4, // default song volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
   FADE_OUT = 0.5,
@@ -36,12 +45,12 @@ const LEVEL = 0.4, // default song volume on the music channel
   HOLD_AFTER = 1, // seconds of silence (dead, muted) until a song is paused where it is
   WAIT = 2; // seconds the generated theme rests while a song loads
 
-const songs = new Map(); // file -> { el, gain, ready, failed, from, leaving, holding, restart, retryAt }
+const songs = new Map(); // file -> playback state
 function load(audio, file) {
   let s = songs.get(file);
   if (s) return s;
   const el = new Audio(globalThis.__riftArt?.['music-' + file] || (import.meta.env?.BASE_URL || './') + 'assets/music/' + file);
-  el.loop = true;
+  el.loop = file !== SONGS.helixSeal;
   el.preload = 'auto';
   s = {
     el,
@@ -52,6 +61,7 @@ function load(audio, file) {
     leaving: 0,
     holding: 0,
     restart: false,
+    intro: file === SONGS.helixAnnihilation,
     retryAt: 0,
   };
   s.gain.gain.value = 0;
@@ -67,6 +77,29 @@ function load(audio, file) {
   songs.set(file, s);
   return s;
 }
+// Prime the final chamber on the approach. Stream through the same media elements used during playback.
+export function prepareHelixSongs(audio, heard) {
+  if (helix.step < 19 || helix.mode === 'cleared') return;
+  if (helix.mode === 'battle') {
+    if (helix.phase < 3) load(audio, SONGS.helixAnnihilation);
+  } else {
+    if (!heard && helix.mode !== 'throne') load(audio, SONGS.helixSeal);
+    load(audio, SONGS.helixOrison);
+  }
+}
+// Only the speech and the transformation have timed music. Correct a late download, a muted interval
+// or a guest joining mid-scene against the shared clock. Leave the rest of the song free to loop.
+function syncCue(s, file) {
+  if (s.restart) s.intro = file === SONGS.helixAnnihilation;
+  const at = file === SONGS.helixSeal ? helix.timer : s.intro ? Math.max(0, annihilationLead - helix.morph) : null;
+  if (s.restart) s.el.currentTime = at ?? 0;
+  // A paused campaign can keep playing music. Don't seek back to the same instant every frame.
+  else if (at !== null && at !== s.lastMark && !s.el.seeking && Math.abs(at - s.el.currentTime) > 0.23) s.el.currentTime = at;
+  if (s.ready && !s.el.seeking) {
+    s.lastMark = at;
+    if (!helix.morph) s.intro = false;
+  }
+}
 // The window is hidden: no frame will come to pause them later (HOLD_AFTER). They keep their place.
 export function holdSongs() {
   for (const s of songs.values()) {
@@ -78,6 +111,8 @@ export function holdSongs() {
 // Returns true while a song is heard (or about to be), so the generated music rests.
 export function updateSongs(audio, theme, silent) {
   const want = SONGS[theme] || null,
+    raid = theme.startsWith('helix'),
+    finale = raid && !continuous.has(want),
     t = audio.ac.currentTime;
   for (const [file, s] of songs) {
     if (file === want) continue;
@@ -85,7 +120,7 @@ export function updateSongs(audio, theme, silent) {
       songs.delete(file); // perhaps only the network: the next visit asks again
       continue;
     }
-    s.restart = true; // left (also while paused, e.g. respawned elsewhere): the next visit starts from the beginning
+    if (!raid || !continuous.has(file)) s.restart = true;
     if (s.el.paused) continue;
     // Cut away from the previous score on the pull, and stop the dragon loop on death or a wipe.
     if (file === SONGS.vaelrath || want === SONGS.vaelrath) {
@@ -95,7 +130,7 @@ export function updateSongs(audio, theme, silent) {
       continue;
     }
     if (!s.leaving) {
-      s.gain.gain.setTargetAtTime(0, t, FADE_OUT);
+      s.gain.gain.setTargetAtTime(0, t, finale ? 0.07 : raid ? 0.22 : FADE_OUT);
       s.leaving = t + STOP_AFTER;
     } else if (t > s.leaving) {
       s.el.pause();
@@ -115,17 +150,22 @@ export function updateSongs(audio, theme, silent) {
     return true;
   }
   s.holding = 0;
-  const level = theme === 'vaelrath' ? 0.26 : LEVEL; // The supplied WAV is 3.6 dB louder than the battle track.
+  const level = theme === 'vaelrath' ? 0.26 : LEVEL, // The supplied WAV is 3.6 dB louder than the battle track.
+    fade = finale ? 0.05 : raid ? 0.24 : FADE_IN;
+  if (finale) {
+    syncCue(s, want);
+    if (s.el.ended) return true;
+  }
   if (s.el.paused) {
     if (performance.now() < s.retryAt) return false;
-    if (s.restart) s.el.currentTime = 0;
+    if (s.restart && !finale) s.el.currentTime = 0;
     s.from = t;
     s.el.play().catch(() => (s.retryAt = performance.now() + 5000)); // the browser may want a click first
-    s.gain.gain.setTargetAtTime(level, t, FADE_IN);
+    s.gain.gain.setTargetAtTime(level, t, fade);
   } else if (s.leaving) {
     // Back before it stopped: it carries on where it was.
     s.leaving = 0;
-    s.gain.gain.setTargetAtTime(level, t, FADE_IN);
+    s.gain.gain.setTargetAtTime(level, t, fade);
   }
   s.restart = false;
   return s.ready || t < s.from + WAIT;

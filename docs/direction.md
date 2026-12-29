@@ -89,6 +89,21 @@ The dock floats above Skyreach. Enclosed halls revolve around a three-pronged ir
 
 Mounts use front, rear and side poses. Keep the saddle, hands, legs, reins and weapon grip aligned through turns. The selector uses the same renderer as the world.
 
-The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. The same chassis unfolds as the supports retract. The three knocks below the dais have matching floor rings, camera movement and bass impacts. During the speech, music drops to 23% of the player's setting. The captions use the shared clock even when voices are muted.
+The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. The same chassis unfolds as the supports retract. The three knocks below the dais have matching floor rings, camera movement and bass impacts. During the speech, music drops to 42% of the player's setting. The captions use the shared clock even when voices are muted.
 
 ORISON's [voice credits and processing notes](../public/assets/voice/ORISON-credits.txt) cover the synthetic narration, radio calls and phase changes. The final announcement is “Annihilation mode engaged. Total destruction imminent.”
+
+### Score for the Helix Engine
+
+The six original pieces combine synthesized brass, choir, strings, distorted bass and percussion. The [music selector](../src/audio/music.js) follows each player's location and the shared raid state. The [player](../src/audio/tracks.js) resumes the first three pieces between rooms and restarts the final chamber cues on each pull. Radio dialogue lowers the music to 63% when voices are enabled. The last command has a dedicated musical lead-in.
+
+| Track | Where it plays |
+| --- | --- |
+| Citadel Above the Storm | Shield approach, exploration, lifts and recovery |
+| Pressure Circuit | Trials |
+| Seven Iron Saints | The first six guardian fights |
+| The Tenth Turn | The throne descent, falling silent for the knocks |
+| ORISON, Keeper of the Seal | Assault, Siege and Seraph |
+| Annihilation Mode | The three frames combining, with twelve beats before the drop |
+
+The speech and the Annihilation entrance follow the same clock as their animations. Keep `address`, `knocking`, `addressEnd` and `annihilationLead` in [world/helix.js](../src/world/helix.js) aligned with those recordings.

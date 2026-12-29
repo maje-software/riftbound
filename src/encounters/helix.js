@@ -21,6 +21,7 @@ import {
   address,
   knocking,
   addressEnd,
+  annihilationLead,
   inAudience,
 } from '../world/helix.js';
 import { helixLoot, salvage } from '../items/helixLoot.js';
@@ -450,7 +451,7 @@ function transform(e) {
   const phase = e.phase + 1;
   if (phase > 3 || e.hp > Math.round((e.max * (4 - phase)) / 4) + 0.001) return;
   h.phase = e.phase = phase;
-  h.morph = e.morph = e.morphDuration = phase === 3 ? 4.35 : 3;
+  h.morph = e.morph = e.morphDuration = phase === 3 ? annihilationLead : 3;
   e.cool = 0.44;
   e.purgeIn = 4;
   e.casts = 0;

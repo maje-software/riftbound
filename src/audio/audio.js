@@ -17,8 +17,8 @@ import { gale } from './gale.js';
 import { firstCoin } from './firstCoin.js';
 import { forgetTheme, musicTheme, playMusicStep } from './music.js';
 import { playRaid, stopRaid, updateRaid } from './raid.js';
-import { holdSongs, updateSongs } from './tracks.js';
-import { lineReady, prepareLines, say } from './bossVoices.js';
+import { holdSongs, prepareHelixSongs, updateSongs } from './tracks.js';
+import { helixRadio, lineReady, prepareLines, say } from './bossVoices.js';
 import { frontSettings } from '../save/settings.js';
 
 // Can anything be heard at all? In a hidden window the clock of the sound stands still (setupAudio()): whatever started there
@@ -51,6 +51,7 @@ function fetchAhead(now) {
   if (helix.step >= 18 && aboard(player)) {
     if (!localSlot.progress.orisonHeard || inAudience(player)) prepareLines('voice/helix-throne', address.length);
     prepareLines('voice/helix-phase', 3, 1);
+    if (frontSettings.music && frontSettings.master) prepareHelixSongs(audio, localSlot.progress.orisonHeard);
   }
   if (dungeonInside(player.x, player.y)) prepareLines(AURALON, 4);
   else if (nearBloodAltar(player)) prepareLines(AMATHIS, 8);
@@ -314,12 +315,15 @@ export function updateAudio() {
     };
   set(audio.master, audible() ? MASTER * frontSettings.master : 0);
   set(audio.voice, frontSettings.voices);
-  set(audio.music, alive ? frontSettings.music * (inAudience(player) ? 0.23 : 1) : 0);
-  set(audio.fx, alive ? frontSettings.fx : 0);
-  set(audio.ambience, alive ? frontSettings.ambience : 0);
   // Known before the silence below: a fight's song keeps its place while nothing is heard.
   const intense = inBattle(localSlot),
-    theme = musicTheme(player.x, player.y, intense, ac.currentTime);
+    theme = musicTheme(player.x, player.y, intense, ac.currentTime),
+    helixScore = theme.startsWith('helix'),
+    radio = helixScore && frontSettings.voices && helixRadio(),
+    scoreLevel = inAudience(player) ? 0.42 : radio ? 0.63 : 1;
+  set(audio.music, alive ? frontSettings.music * scoreLevel : 0);
+  set(audio.fx, alive ? frontSettings.fx : 0);
+  set(audio.ambience, alive ? frontSettings.ambience : 0);
   updateRaid(player, alive && audible());
   if (!alive || !audible()) {
     updateSongs(audio, theme, true);
@@ -336,7 +340,7 @@ export function updateAudio() {
   // (audio/tracks.js) replaces the generated theme while it plays.
   if (!below) evening(audio, player, tone, noise, intense);
   if (!player.voyage) breakers(audio, player, tone, noise);
-  const unheard = !frontSettings.music;
+  const unheard = !frontSettings.music || (helixScore && !frontSettings.master);
   if (updateSongs(audio, theme, unheard) || unheard) return restMusic();
   // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;

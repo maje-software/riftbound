@@ -12,3 +12,5 @@ https://creativecommons.org/licenses/by/4.0/
 
 The synthetic performance was edited for pacing, equalized, layered with
 a vocoder and low harmonics, and processed with reflections and glitch tails.
+WORLD pitch processing, synthetic breaths and mechanical throat sounds give
+ORISON an uneven, strained delivery.

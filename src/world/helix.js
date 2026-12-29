@@ -208,5 +208,7 @@ export function taskText() {
 export const address = [1.6, 5.65, 11.25, 16.7, 23, 28.8, 35.4, 42, 46.8, 52.7, 58.3];
 export const knocking = [48.94, 49.92, 51.13];
 export const addressEnd = 64.6;
+// The downbeat follows the last word of the phase change. Used by the animation and the score.
+export const annihilationLead = 4.35;
 export const inAudience = (p) => helix.mode === 'throne' && aboard(p);
 export const throneHeight = (t) => 276 * (1 + Math.cos(Math.PI * Math.min(1, t / (addressEnd - 4))));

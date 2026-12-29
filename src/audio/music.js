@@ -3,6 +3,7 @@
 // over at the end of a musical phrase.
 import { aerie, denAt } from '../world/bellCaves.js';
 import { archive } from '../world/archive.js';
+import { helix, uplink } from '../world/helix.js';
 import { pocketAt } from '../core/constants.js';
 import { inCity } from '../world/city.js';
 import { layerOf, groundY } from '../world/layers.js';
@@ -714,6 +715,13 @@ function ensureEcho(audio) {
 // ---- Where you are: which theme ---------------------------------------------------------------------------------------------
 export function themeAt(x, y, intense) {
   const pocket = pocketAt(x, y);
+  if (pocket === 'helix') {
+    if (helix.mode === 'trial') return 'helixPulse';
+    if (helix.mode === 'throne') return 'helixSeal';
+    if (helix.mode !== 'battle') return 'helixAscent';
+    if (helix.step !== 20) return 'helixGuardians';
+    return helix.phase === 3 ? 'helixAnnihilation' : 'helixOrison';
+  }
   if (pocket === 'beacon') return intense ? 'battle' : 'bellwake';
   if (pocket === 'briar') return intense ? 'battle' : 'verdant';
   if (pocket === 'isle') return 'bellwake';
@@ -729,6 +737,8 @@ export function themeAt(x, y, intense) {
     if (!(pocket in THEMES) && import.meta.env?.DEV) console.warn('No music for ' + pocket);
     return pocket in THEMES ? pocket : 'verdant';
   }
+  // A flyer approaching the shields hears the approach even if the party inside is already fighting.
+  if (Math.abs(y - uplink.y) < 1350 && Math.hypot(x - uplink.x, y - uplink.y) < 1350) return 'helixAscent';
   if (intense) return 'battle';
   const layer = layerOf(y);
   if (layer === 'sky') return 'sky';
@@ -756,7 +766,8 @@ export function musicTheme(x, y, intense, now) {
     jumped = Math.hypot(x - follow.x, y - follow.y) > JUMP;
   follow.x = x;
   follow.y = y;
-  const raidChange = (here === 'vaelrath') !== (follow.theme === 'vaelrath');
+  const raidChange =
+    (here === 'vaelrath') !== (follow.theme === 'vaelrath') || (here !== follow.theme && here.startsWith('helix'));
   if (!follow.theme || jumped || intense !== follow.intense || raidChange || here === 'archive' || here === 'witness')
     Object.assign(follow, { theme: here, intense, next: null });
   else if (here === follow.theme) follow.next = null;
@@ -797,6 +808,7 @@ function makeMotif(theme) {
 const immediateThemes = new Set(['highcourt', 'mooncourt', 'bellwake', 'weir', 'archive', 'witness']);
 export function playMusicStep(audio, when, want, intense) {
   if (want === 'vaelrath') want = 'battle'; // Synthesised fallback if the recording is unavailable.
+  if (want.startsWith('helix')) want = intense ? 'battle' : 'archive';
   ensureEcho(audio);
   // A new place (or a fight starting) changes the theme at the next bar: fights may cut in, places wait for the phrase.
   // Crossing a palace threshold or disembarking is an abrupt change of acoustic space.

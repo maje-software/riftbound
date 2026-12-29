@@ -25,6 +25,11 @@ export function prepareLines(file, n, first = 0) {
   for (let i = first; i < first + n; i++) clip(file + i);
 }
 export const lineReady = (file) => ready.has(file);
+// Lower the score only during a playing call. The Annihilation introduction leaves space in the recording itself.
+export function helixRadio() {
+  const file = asked.get('boss')?.file;
+  return speaking.has('boss') && file?.startsWith('voice/helix-') && file !== 'voice/helix-phase3';
+}
 function stopLine(who) {
   try {
     speaking.get(who)?.stop();

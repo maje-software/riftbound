@@ -1,4 +1,5 @@
 // Painted landscape atlases, ground detail and animated lights. All variation is anchored in world space.
+import { taken } from '../world/earthworks.js';
 import { weather } from './weather.js';
 import { boulder } from './heath.js';
 import { paintCrown } from './pines.js';
@@ -246,7 +247,7 @@ export function drawOutcrops(x,y,w,h){
   for(let j=Math.floor((y-110)/512);j<=Math.floor((y+h+400)/512);j++)
     for(let i=Math.floor((x-110)/512);i<=Math.floor((x+w+110)/512);i++){
       for(const o of outcrops.get(cell(i,j))||[]){
-        if(o.x<x-100||o.x>x+w+100||o.y<y-100||o.y>y+h+400)continue;
+        if(taken(o.rockId)||o.x<x-100||o.x>x+w+100||o.y<y-100||o.y>y+h+400)continue;
         const r = o.r,
           { py, n, region } = settled.get(o) || settle(o);
         shade(o.x,py+3,r*1.12,r*.5);

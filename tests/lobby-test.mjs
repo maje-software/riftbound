@@ -64,7 +64,10 @@ try {
     'guest lost race on navigation',
   );
   await startCampaign(guest);
+  check(await guest.$eval('#start', (b) => b.textContent.includes('WAITING FOR HOST')), 'guest should wait for a shared camp');
   await startCampaign(host);
+  await guest.waitForFunction(() => document.getElementById('overlay').style.display === 'none');
+  await host.waitForFunction(() => __riftboundDebug.peek().slots[1]?.progress.firstFlight?.camp === 'ember');
   for (const p of [host, guest])
     await p.waitForFunction(() => window.__riftboundDebug.net().players.length === 2, { timeout: 20000 });
   for (const p of [host, guest]) check(!(await p.$('#prologue[open]')), 'a cinematic blocked multiplayer');

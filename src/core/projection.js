@@ -1,7 +1,7 @@
 // Canvas world projection. The game already applies zoom and camera translation to the world drawing context.
 import {spanAt,upper,riseAt} from '../world/spans.js';
 import { nearbyRims } from '../world/scarps.js';
-import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds, terrainZ, ledgeAt } from '../world/elevation.js';
+import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds, terrainZ, naturalZ, ledgeAt } from '../world/elevation.js';
 export const project = (x, y, z = 0) => ({ x, y: y - z });
 export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
   const p = project(x, y, z);
@@ -14,7 +14,7 @@ export function supportHeight(a) {
 }
 // The input here has already been converted from CSS pixels to the camera's world plane.
 // In overlapping regions the lower path remains selectable from below, even through the deck.
-export function pickGround(x, y, a) {
+export function pickGround(x, y, a, ground = terrainZ) {
   if (upper(a?.surfaceId)){
     const span=spanAt(a.x,a.y);
     if(span && Math.abs(x-span.cx)<=span.len){
@@ -34,14 +34,14 @@ export function pickGround(x, y, a) {
         high = y + 280;
       for (let i = 0; i < 18; i++) {
         const mid = (low + high) / 2;
-        if (mid - terrainZ(x, mid) < y) low = mid;
+        if (mid - ground(x, mid) < y) low = mid;
         else high = mid;
       }
       return { x, y: (low + high) / 2 };
     }
     let v = y;
     for (let i = 0; i < 10; i++) {
-      const next = y + terrainZ(x, v);
+      const next = y + ground(x, v);
       if (Math.abs(next - v) < 0.002) return { x, y: next };
       v = next;
     }
@@ -66,6 +66,8 @@ export function pickGround(x, y, a) {
   }
   return { x, y };
 }
+// A builder keeps the same footprint under the cursor even while the floor drops away.
+export const pickPlot = (x, y, a) => pickGround(x, y, a, naturalZ);
 // Anchor an effect or destination on the same level picked by the caster's cursor.
 export function supportAt(x, y, a) {
   return surfaceZ(surfaceAt(x, y, upper(a?.surfaceId)?a.surfaceId:a?.z > 0 ? 'bridge' : ''), x, y);

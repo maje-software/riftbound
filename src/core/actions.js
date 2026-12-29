@@ -42,7 +42,7 @@ const inBag = (a) => (a.id === undefined || bag[a.index]?.id === a.id ? a.index 
 const ACTIONS = {
   __proto__: null, // the names come from other machines: nothing but this list
   firstFlight: { run: guideAction },
-  character: { run: (a) => chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode) },
+  character: { run: (a) => chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode, a.camp) },
   cast: { run: (a) => castSlot(a.slot, a.moved), aims: true, steady: true },
   attack: {
     run(a) {
@@ -129,6 +129,10 @@ const ACTIONS = {
   debugStrike: { run: (a) => debugStrike(a.x, a.y), testing: true },
   godMode: { run: () => toggleGodMode(), testing: true },
 };
+// The building rules consult the world and player motion. Wire them here after both have loaded.
+export function setupBuildAction(run) {
+  ACTIONS.build = { run, steady: true };
+}
 // Register after module loading so the action table needn't import the entire reward catalogue.
 export function setupDebugGrant(run, helix) {
   ACTIONS.debugHelix = { run: helix, testing: true, travels: true };

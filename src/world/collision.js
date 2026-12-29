@@ -1,4 +1,5 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { blockAt, deckAt, taken, tileAt } from './earthworks.js';
 import { inVortex } from './vortex.js';
 import { footBlocks, onPeak, atSea, skybreakReady } from './relief.js';
 import { onSpine } from './gloam.js';
@@ -66,7 +67,8 @@ export function addWall(o) {
 }
 // Rocks are soft terrain, never solid blockers. Index by center for inexpensive player probes.
 const rockGrid = new Map();
-export function onRock(x, y, r = player.r) {
+export function rockNear(x, y, r = player.r) {
+  let best, distance = Infinity;
   const cx = Math.floor(x / collisionCell),
     cy = Math.floor(y / collisionCell);
   for (let j = -1; j <= 1; j++)
@@ -77,11 +79,15 @@ export function onRock(x, y, r = player.r) {
         const dx = x - o.x,
           dy = y - o.y,
           rr = o.r + r * 0.55;
-        if (dx * dx + dy * dy < rr * rr) return true;
+        if (dx * dx + dy * dy < rr * rr && dx * dx + dy * dy < distance && !taken(o.rockId)) {
+          distance = dx * dx + dy * dy;
+          best = o;
+        }
       }
     }
-  return false;
+  return best;
 }
+export const onRock = (x, y, r) => !!rockNear(x, y, r);
 let scarpsReady = false;
 export function openScarps() {
   scarpsReady = true;
@@ -113,6 +119,7 @@ function roomWall(room, x, y, r, overGap) {
 }
 const outOf = (b, x, y, r) => x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
 export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infinity, descending = false) {
+  if (blockAt(x, y, r)) return true;
   if (x > FAR_ROOMS) {
     const room = pocketAt(x, y);
     if (room === 'helix') return helixWall(x, y, r);
@@ -145,7 +152,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
   if (skybreakReady && isTrial(x, y) && blockedAt(x, y, r, surfaceId)) return true;
   if (provinceSolid(x, y, r) || rimWall(x, y, r)) return true;
   if (Math.abs(x - arch.x) < 95 - r && y > arch.y - 560 && y < arch.y + 910) return false;
-  if (atSea(x, y, r) || inWater(x, y, r)) return true;
+  if ((atSea(x, y, r) || inWater(x, y, r)) && !deckAt(x, y)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)
     for (let cx = Math.floor((x - r) / collisionCell); cx <= Math.floor((x + r) / collisionCell); cx++) {
       const bucket = collisionGrid.get(gridKey(cx, cy));
@@ -234,7 +241,10 @@ export function tryMove(e, x, y, descend = false) {
       const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
       if (Math.abs(next - z) > MAX_STEP && !(downhill && next < z) && !(jump && (drum || drumAt(px, py)))) {
         const rim = Number.isFinite(feet) && (rockFace(u, v, e.r || 12) || rockFace(px, py, e.r || 12));
-        if (!rim || next > feet) return 'step';
+        const from = tileAt(px, py), to = tileAt(u, v);
+        const cut = from !== to && (from?.level || to?.level);
+        const canStep = cut && (next < z || next <= feet || to?.base === 'stair' || from?.base === 'stair');
+        if (!canStep && (!rim || next > feet)) return 'step';
       }
       px = u;
       py = v;
@@ -299,7 +309,9 @@ export function moveEntity(e, dx, dy, slide = false) {
 
 // Runs once at startup, called by main.js.
 export function setupCollision() {
+  let index = 0;
   for (const o of obstacles) {
+    Object.defineProperty(o, 'rockId', { value: index++ });
     const key = gridKey(Math.floor(o.x / collisionCell), Math.floor(o.y / collisionCell));
     let bucket = rockGrid.get(key);
     if (!bucket) rockGrid.set(key, (bucket = []));

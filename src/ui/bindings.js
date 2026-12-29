@@ -10,6 +10,7 @@ const actions = {
   d: 'Move right',
   ' ': 'Jump / double-tap to dash / hold to fly',
   6: 'Hold to ascend to Skyreach',
+  7: 'Build, gather and mine',
   z: 'Mount',
   e: 'Interact / talk',
   home: 'Return to the Blood Court',

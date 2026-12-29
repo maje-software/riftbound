@@ -2,7 +2,7 @@
 
 **23 December 2026 · [main reviewed through 267ba9a](https://github.com/maje-software/riftbound/commit/267ba9a) and the second review on top of it**
 
-Riftbound is a stylised 2.5D desktop browser action RPG. One player or a trusted group of 2–4 explores a connected world, chooses a side in a war and builds a character through quests, talents, equipment and demanding encounters. The ambition is the density and sense of place of an MMO. Full 3D work stays on the experimental branch. Public persistent servers and an engine replacement remain undecided. Protect existing characters, solo play and co-op as the world grows.
+Riftbound is a stylised top-down 2.5D action RPG for solo players and trusted groups of 2–4. The [sandbox direction](docs/direction.md#sandbox-and-rpg-progression) pairs player-led exploration and world changes with classes, talents, equipment and demanding encounters. The browser is playable today. A Steam edition is also a goal. Full 3D work stays on the experimental branch. Protect existing characters, solo play and co-op as the world grows.
 
 ## Start a session
 
@@ -24,6 +24,7 @@ Local Codex, ChatGPT and the development partner share decisions through Git. Ch
 - **Implemented.** The [second file-by-file review](docs/engineering.md#second-file-by-file-review-23-december) moved shared pieces into modules of their own, gave all painted pictures one memory limit and corrected [rules](docs/gameplay.md#pace-equipment-and-compatibility) in fights, the war and co-op. Its relay changes are live since the same day, apart from two later corrections.
 - **Approved direction.** Distinct, readable silhouettes, grounded movement and meaningful progression. **Rejected** shortcuts include dressing identical assets with size or tint changes alone and filling the screen with overlapping effects.
 - **Implemented.** The [equipment catalogue](docs/direction.md#ui-and-item-art) now covers the bag, character and ground models. [Slot browsing, direct debug levels and set swaps, ranged timing, class weapon rules, dual wielding, two-handed variants for all 11 sets and Legendary effects](docs/gameplay.md#pace-equipment-and-compatibility) are in game. Terrain-following art still needs [individual decisions](TERRAIN-ASSETS.md).
+- **Playtest.** [Building, gathering and mining](docs/world.md#building-gathering-and-mining) share a persistent world and materials. Keep the [terrain and network contract](docs/engineering.md#shared-terrain) compatible across solo play, hosting and rejoining.
 - **Playtest.** [First Flight](docs/world.md#first-flight) guides new heroes through five fortified homelands. Crossing the home gate finishes the introduction per hero.
 - **Playtest.** [Forest crews, wolf packs and basic attacks](docs/gameplay.md#enemy-attacks-and-forest-encounters) accompany the weak-enemy health increase. Hits leave riders mounted. Each browser controls [blood and gore](docs/direction.md#motion-light-and-sound).
 - **Open.** Royal messengers can be friendly by construction. The intended hostility and execution triggers remain unresolved.

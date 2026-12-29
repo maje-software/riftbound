@@ -402,6 +402,35 @@ function sample(ac, key) {
     case 'hoof':
       makeStep(type, name === 'hoof', { air, mode, wood, random, drops });
       break;
+    case 'quarry':
+      // Short steel bite, then the separated gravel tail of a broken seam.
+      thud(0.012, 1.45, 0.59);
+      ring(0, 1289, 0.17, 0.56);
+      ring(0.003, 2134, 0.085, 0.24);
+      debris(0.022, 7, 0.67, 0.71, 0.27, true);
+      break;
+    case 'hew':
+      wood(0, 1.1, 0.77);
+      thud(0.016, 0.82, 0.61);
+      wood(0.074, 1.83, 0.27);
+      break;
+    case 'latch':
+      wood(0, 0.64);
+      air(0.018, 0.14, 1700, 355, 0.28);
+      ring(0.09, 910, 0.17, 0.26);
+      wood(0.117, 1.42, 0.7);
+      break;
+    case 'shovel':
+      air(0, 0.16, 3300, 327, 0.5);
+      thud(0.025, 0.7, 0.73);
+      debris(0.028, 6, 0.45, 0.34, 0.19);
+      break;
+    case 'rivet':
+      thud(0, 1.52, 0.81);
+      ring(0.008, 973, 0.46, 0.66);
+      ring(0.117, 1370, 0.78, 0.4);
+      sparks(0.049, 0.33, 0.29, 9);
+      break;
     case 'chop':
     case 'fell':
     case 'shatter':
@@ -731,6 +760,11 @@ const volume = {
   thornBurst: 0.62,
   flowerBurst: 0.63,
   draw: 0.181,
+  quarry: 0.49,
+  hew: 0.48,
+  latch: 0.52,
+  shovel: 0.53,
+  rivet: 0.56,
   chop: 0.64,
   shatter: 0.71,
   crackle: 0.34,

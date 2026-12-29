@@ -41,19 +41,17 @@ export function quickHeal() {
   queueAction({ type: 'quickHeal' });
 }
 let lastKeys = '';
-export function refreshKeys(icons) {
+export function refreshKeys(icons, building) {
   const keys = icons.map((_, i) => prettyKey(i + 1));
-  const stamp = JSON.stringify(frontSettings.bindings);
+  const stamp = JSON.stringify(frontSettings.bindings) + building;
   if (lastKeys === stamp) return;
   lastKeys = stamp;
   const fly = el('flyHint'),
     tips = document.querySelector('#bottom .tips');
-  if (!tips.dataset.keys) {
-    tips.dataset.keys = '1';
-    tips.innerHTML =
-      '<kbd></kbd> or <kbd></kbd> to move<br>Hold <kbd></kbd> to attack &nbsp; <kbd></kbd> interact<br><kbd></kbd> mount &nbsp; <kbd></kbd> jump &nbsp; <kbd></kbd> dash ';
-    tips.append(fly);
-  }
+  tips.innerHTML = building
+    ? '<kbd></kbd> move &nbsp; <kbd></kbd> return to combat<br>Hold <kbd></kbd> to work &nbsp; <kbd></kbd> interact<br>Drag to build · Salvage to recover materials'
+    : '<kbd></kbd> or <kbd></kbd> to move<br>Hold <kbd></kbd> to attack &nbsp; <kbd></kbd> interact<br><kbd></kbd> mount &nbsp; <kbd></kbd> jump &nbsp; <kbd></kbd> dash ';
+  tips.append(fly);
   el('openBook').querySelector('kbd').textContent = prettyKey('p');
   const names = [['w', 'a', 's', 'd'].map(prettyKey).join(' '), ...['mouse2', 'mouse0', 'e', 'z', ' ', 'shift'].map(prettyKey)];
   tips.querySelectorAll('kbd').forEach((k, i) => (k.textContent = names[i]));

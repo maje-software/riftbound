@@ -1,4 +1,5 @@
 // Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { eachTile, landmarks, TILE } from '../world/earthworks.js';
 import { wards } from '../world/dawnGate.js';
 import { campaignHome } from '../world/homelands.js';
 import { lanternNames } from '../player/firstFlight.js';
@@ -258,6 +259,7 @@ function underMist(m) {
   else if (pocket) drawPocketPlan(g, pocket, m);
   if (chart === 'ground' && scale > 0.045) paintTowns(m);
   if (chart === 'ground' && scale > 0.012) drawHomelands(m);
+  markWorks(m);
   markPlaces(m);
   markFolk(m);
   if (!pocket || pocket === 'tide' || plan) markTasks(m);
@@ -312,6 +314,24 @@ function drawHomelands({ g, X, Y, scale, seen, put }) {
         put(o.x, o.y, lanternNames[o.index], (x, y) =>
           diamond(g, x, y, 4, o.index < f.feathers ? '#63ffde' : o.index === f.feathers ? '#ffcc50' : '#a49596'),
         );
+  }
+}
+// Show the actual footprint of nearby construction. Standards and two-way shafts remain legible when zoomed out.
+function markWorks({ g, scale, offset, view, w, h, put, small }) {
+  if (scale > 0.032) {
+    const dx = w / scale, dy = h / scale, side = Math.max(2, TILE * scale);
+    eachTile(view.x - dx / 2, view.y + offset - dy / 2, dx, dy, (c) => {
+      if (!c.base && !c.tunnel && !c.prop && !c.level) return;
+      put(c.x, c.y, '', (x, y) => {
+        g.fillStyle = c.prop ? '#fac67c' : c.base ? '#d7965d' : c.tunnel ? '#9588b2' : '#926857';
+        g.fillRect(x - side / 2, y - side / 2, side, side);
+      });
+    });
+  }
+  for (const c of landmarks.values()) {
+    const flag = c.prop === 'flag';
+    put(c.x, c.y, flag ? 'Camp standard' : 'Mine shaft', (x, y) =>
+      sign(g, x, y, flag ? '⚑' : c.tunnel ? '↑' : '↓', flag ? '#ffc16b' : '#73f3e4', small ? 14 : 18));
   }
 }
 // Waypoints, shops, lifts and passes.

@@ -1,4 +1,5 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
+import { drawWorks } from './homestead.js';
 import { lightsForView, lightLandscape } from './sunlight.js';
 import { drawBanks } from './terraceArt.js';
 import { projectLandscape } from '../render/hills.js';
@@ -482,6 +483,7 @@ export function drawSkyScene() {
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);
   if (inView(aeris.x, aeris.y)) drawPerson(aeris);
   projectLandscape();
+  drawWorks();
   lightLandscape(true);
   drawTradersAndChests(inView);
   drawCombat(inView);

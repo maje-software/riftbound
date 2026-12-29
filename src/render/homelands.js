@@ -1,5 +1,6 @@
 // The homelands' looks: the land of the isles (Gullrest Isle, the Crooked Claw) with their beaches, and every camp's
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
+import { taken, worked } from '../world/earthworks.js';
 import { clipOcean, drawSkerry } from './tidewater.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { depthSource, liftOf } from './depth.js';
@@ -444,6 +445,9 @@ export function setupHomelandLooks() {
       if (seen(c.fire.x, c.fire.y, 120)) add(c.fire.y, drawFire, c.fire, liftOf(c.fire));
     }
     for (const f of ferries) if (seen(f.x, f.y, 320)) add(f.y - 300, drawJetty, f, liftOf(f, f.y - 300));
-    for (const o of isleProps) if (seen(o.x, o.y, 220)) add(o.y, drawProp, o, liftOf(o));
+    for (let i = 0; i < isleProps.length; i++) {
+      const o = isleProps[i];
+      if (seen(o.x, o.y, 220) && !taken(100000 + i) && !worked(o.x, o.y)) add(o.y, drawProp, o, liftOf(o));
+    }
   });
 }

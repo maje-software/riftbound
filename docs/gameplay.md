@@ -4,6 +4,8 @@
 
 ## Character identity
 
+**Shared hunts · 29 December 2026.** The finisher keeps personal loot and Ember Rush. Other living heroes within 900 units in the same instance earn ordinary kill XP for [recent participation](../src/player/assists.js). A hit, control or drawing a locked attack counts for ten seconds. Healing, shielding or covering a participant with a banner also counts. Each hero’s XP uses their own level rules. Quest credit keeps its existing proximity rules. Registered encounters keep their own rewards.
+
 **Implemented.** [Origins](../src/player/origins.js) combines race, body and class. Human starts at Emberwatch, Sylvan at Thornglade, Dreadborn at Ashfall Vale, Stonekin at Cairnmoor and Tidekin on Gullrest Isle. Racial starting bonuses and homes give the choice weight. Keep class choice distinct from subsequent faction allegiance. Older notes include a sixth race, Vulpin. [Archive migration](../src/save/archive.js) converts that race to Human, corrects baked-in bonuses and retains the Crooked Claw home. Foxholt remains a neutral settlement.
 
 **Approved design.** Each class should make different decisions under pressure. Earlier kits relied too heavily on a generic fifth-slot escape. Shared jump and dash let slot five express the class. Give melee a reason to commit, ranged attacks a visible release, healers useful solo play and opponents a chance to react. Keep the feel of early weapons distinct from developed builds.

@@ -1,5 +1,6 @@
 // Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Rain of Arrows, Meteor, Smoke Bomb.
 import { elementHit } from '../combat/elements.js';
+import { supportAlly } from './assists.js';
 import { quenchArea, smashArea } from '../world/breakables.js';
 import { burst, gameSfx, shakeAtLeast } from '../core/events.js';
 import { alivePlayers, ownerOf } from '../core/party.js';
@@ -42,7 +43,11 @@ const ZONES = {
   },
   // Allies inside hit harder and take less; foes inside are battered once a second.
   banner(z) {
-    for (const s of alivePlayers()) if (closeEnough(z, s.avatar, z.radius, 'area')) s.avatar.bannerUntil = state.time + 0.25;
+    for (const s of alivePlayers()) {
+      if (!closeEnough(z, s.avatar, z.radius, 'area')) continue;
+      supportAlly(s.avatar);
+      s.avatar.bannerUntil = state.time + 0.25;
+    }
     if (!due(z, 1)) return;
     for (const t of foesNear(z.x, z.y, z.radius, true, z)) strike(t, z.damage, 2);
   },

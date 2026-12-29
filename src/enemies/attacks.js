@@ -1,5 +1,6 @@
 // Host-owned basic strikes. Only the locked facing, timing and reach belong to the visible warning.
 import { canReach } from '../combat/altitude.js';
+import { engageEnemy } from '../player/assists.js';
 import { emit } from '../core/events.js';
 import { nearestAlive } from '../core/party.js';
 import { curSlot, player, slotById, state } from '../core/state.js';
@@ -53,6 +54,7 @@ export function beginBlow(e, d, field = false) {
     e.ai.signatureAt = state.time + move.delay * 2.7;
   }
   e.ai.swingPid = curSlot.id;
+  engageEnemy(e);
   e.ai.nextBlow = state.time + (move ? move.delay : e.range ? 1.55 : slow ? 1.7 : 1.18);
   if (move) emit({ type: 'sfx', name: 'windup', kind: move.cue, x: e.x, y: e.y });
   else sound(e, 'enemyAttack');

@@ -121,6 +121,7 @@ export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 7
   addDamageNumber({
     x: en.x + 16,
     y: en.y - (en.r || 18) - 24,
+    personal: true,
     text: `+${amount} XP`,
     life: 1,
     max: 1,

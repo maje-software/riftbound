@@ -1,4 +1,5 @@
 // Mainland and island fractures. Movement, approaches, the atlas and both banks use the same irregular outline.
+import { deckAt } from './earthworks.js';
 import { greatCuts, jumpPad, onShelf, onStone, surveyCut } from './crossings.js';
 import { clamp, terrainHash, segmentHitsCircle } from '../core/math.js';
 import { crownBounds, tideWall } from './tide.js';
@@ -363,6 +364,7 @@ export function openCut(x, y) {
   if (found) for (const c of found) if (c.launch && overChasm(c, x, y) && !hasFloor(c, x, y, 0)) return c.launch;
 }
 export function inChasm(x, y, r = 0) {
+  if (deckAt(x, y)) return false;
   if (y >= DEEP) return !!cavePitAt(x, y, r * 0.5);
   if (x > OVERWORLD_WIDTH && crownBounds(x, y)) return tideWall(x, y, r);
   const found = r > 512 ? chasms : grid.get(key(x, y));

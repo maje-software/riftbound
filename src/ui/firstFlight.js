@@ -11,6 +11,7 @@ import { keyHtml, prettyKey } from './bindings.js';
 import { safe } from './html.js';
 import { say, hushVoice } from '../audio/bossVoices.js';
 import { classOf } from '../player/origins.js';
+import { skillCard } from './spellbook.js';
 import { spentTotal, unspent } from '../player/talents.js';
 import { lanternNames, invitations, missed, nearbyLantern, noteAt, keepsake } from '../player/firstFlight.js';
 import { personById } from '../quests/people.js';
@@ -145,11 +146,11 @@ function findLesson(w, f) {
         return hint(
           'hunt',
           d.names[0],
-          `Aim at a beast${player.classId === 'warrior' || player.classId === 'shadowstalker' ? ' up close' : ' from a distance'}. Hold ${key('mouse0')} to attack for free. ${count}`,
+          `Aim at an enemy${player.classId === 'warrior' || player.classId === 'shadowstalker' ? ' up close' : ' from a distance'}. Hold ${key('mouse0')} to attack for free. ${count}`,
           prey,
         );
       if (!f.power && todo('power'))
-        return hint('power', 'Spend Ember', `Try ${key(2)} <b>${d.labels[1]}</b>. Ember refills on its own. ${count}`, prey);
+        return hint('power', 'Spend Ember', `Try ${key(2)} <b>${skillCard(d, 1).label}</b>. Ember refills on its own. ${count}`, prey);
       if (todo('pack'))
         return hint(
           'pack',

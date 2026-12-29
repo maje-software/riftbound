@@ -1,5 +1,6 @@
 // The wild scenery: trees, bushes, rocks and curiosities of every region, the props strewn around the three expedition sites,
 // the relics and the waystones.
+import { worked } from '../world/earthworks.js';
 import {
   SOUTHLANDS,
   decorBuckets,
@@ -234,7 +235,7 @@ function standOf(o) {
 }
 // One tree, bush or rock of the wild decor (world/discoveries.js).
 function drawDecor(o) {
-  if (suppressed.has(o)) return;
+  if (suppressed.has(o) || worked(o.x, o.y)) return;
   const { sea, side } = standOf(o);
   if (sea) return;
   const variant = artVariant.get(o) ?? o.variant,

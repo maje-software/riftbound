@@ -14,8 +14,7 @@ import { H, W, cam, canvas, ctx, stillCanvas } from './canvas.js';
 import { paintRivers, paintRoadMask, paintRoadStones } from './rivers.js';
 import { scrolled } from './scrolled.js';
 import { drawBanks } from './terraceArt.js';
-import { shadowSprite } from './trees.js';
-import { obstacles, plainsPlants, trees } from '../world/map.js';
+import { plainsPlants } from '../world/map.js';
 
 // Units of the world per pixel of a ground that this thread can paint itself in about a second. The real one is nine times as
 // fine and comes from the workers; the tests ask for a coarser one from the start (__fastGround) and need none.
@@ -233,28 +232,7 @@ function bakeDetails(ground, step) {
   ctx.restore();
   paintRoadStones(ctx);
   paintRivers(ctx);
-  for (const t of trees) {
-    const q = t.scale;
-    ctx.drawImage(shadowSprite, t.x - 35 * q, t.y - 20 * q, 110 * q, 67 * q);
-  }
-  // rocks slick with rain.
-  for (const o of obstacles) {
-    ctx.fillStyle = '#1c262d';
-    ctx.beginPath();
-    ctx.ellipse(o.x, o.y + 4, o.r * 1.06, o.r * 0.76, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#394853';
-    ctx.beginPath();
-    ctx.arc(o.x - 3, o.y - 2, o.r * 0.66, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.22;
-    ctx.fillStyle = '#83929b';
-    ctx.beginPath();
-    ctx.arc(o.x - o.r * 0.18, o.y - o.r * 0.24, o.r * 0.26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
+  // The live landscape owns trees, boulders and their shadows so harvesting clears their footprint.
   ctx.restore();
 }
 // Paints the picture `mask` in `count` workers, a band of rows each, and calls done(mask) or, without workers, failed().
@@ -288,7 +266,7 @@ function inWorkers(mask, count, done, failed) {
     giveUp(); // a browser without workers from a blob, such as a viewer for files on a disk
   }
 }
-// The texture waits for the trees and rocks whose shadows are baked into it, or they for the texture.
+// The generated grasses and bare texture can finish in either order.
 let bare = null,
   grown = false,
   arrived;

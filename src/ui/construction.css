@@ -1,0 +1,235 @@
+/* Field tools replace the action bar without pausing anyone's world. */
+#hud #buildTrigger,
+#hud #construction {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 16px;
+  color: #ffebbf;
+  font: 700 14px var(--label);
+  border: 1px solid #b58954;
+  border-radius: 7px;
+  background: linear-gradient(155deg, #242e41f7, #0b1123fa 65%, #1b1928fb);
+  box-shadow:
+    0 0 0 2px #140e18,
+    inset 0 0 0 3px #0b1020,
+    inset 0 0 0 4px #73573e,
+    0 5px 18px #060610aa;
+  z-index: 5;
+}
+#hud #buildTrigger:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  left: auto;
+  bottom: auto;
+  margin: 0 0 8px;
+  padding: 4px 12px 4px 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#hud #buildTrigger canvas {
+  width: 28px;
+  height: 28px;
+}
+#hud #buildTrigger:hover {
+  border-color: #ffe18f;
+  color: #fff;
+}
+#hud.builder #skillbar,
+#hud #buildTrigger[hidden],
+#hud #construction[hidden] {
+  display: none !important;
+}
+#hud.builder #flyHint {
+  display: none;
+}
+#hud.builder #hint {
+  bottom: 219px;
+  translate: 0;
+}
+#hud #construction {
+  width: min(676px, calc(100vw - 24px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 13px;
+  cursor: default;
+  user-select: none;
+}
+#construction .stock,
+#construction .sections,
+#construction .blueprints {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+#construction .stock {
+  justify-content: space-between;
+  color: #d9d4d1;
+  margin: 0 2px 8px;
+  font-size: 14px;
+}
+#construction .stock b {
+  color: white;
+  font-size: 16px;
+}
+#construction .stock strong,
+#construction .stock em {
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #ffda94;
+  letter-spacing: 0.06em;
+  font-style: normal;
+}
+#construction .stock i {
+  display: inline-block;
+  width: 8px;
+  height: 10px;
+  transform: rotate(38deg);
+  background: #e6a356;
+  margin-right: 5px;
+  box-shadow:
+    inset 2px 0 #ffffff66,
+    inset -2px 0 #0003,
+    0 0 0 1px #070918;
+}
+#construction .stock .soil i {
+  background: #a05739;
+}
+#construction .stock .stone i {
+  background: #9ba0b4;
+}
+#construction .stock .iron i {
+  background: #f18151;
+}
+#construction .stock .crystal i {
+  background: #44dfe3;
+}
+#construction button {
+  position: relative;
+  border-radius: 4px;
+  border: 1px solid #644c39;
+  padding: 2px 4px;
+  color: #e2d6bf;
+  font: 700 14px var(--label);
+  background: linear-gradient(#222e47, #0e1426);
+  text-transform: none;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px #0e1024;
+  letter-spacing: 0.01em;
+  min-width: 0;
+}
+#construction button:hover,
+#construction button:focus-visible {
+  border-color: #ffe9b1;
+  color: #fff;
+}
+#construction button[aria-pressed='true'] {
+  background: radial-gradient(ellipse at 50% 16%, #92552c, #432934);
+  border-color: #ffd986;
+  box-shadow:
+    0 0 6px #ffba4738,
+    inset 0 0 0 2px #35181c;
+  color: #fff0bc;
+}
+#construction .blueprints button {
+  width: 88px;
+  padding: 0 3px 4px;
+}
+#construction canvas {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: auto;
+  pointer-events: none;
+}
+#construction .blueprints kbd {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 11px;
+  line-height: 14px;
+  padding: 0 3px;
+}
+#construction .blueprints .missing:after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: #fb8367;
+}
+#construction .planNote {
+  margin: 5px 0;
+  text-align: center;
+  min-height: 33px;
+  line-height: 16px;
+  color: #dfdfe7;
+  text-wrap: balance;
+}
+#construction .planNote strong {
+  color: #ffda8e;
+  margin-right: 5px;
+}
+#construction .sections button {
+  flex: 1;
+  line-height: 23px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 13px;
+}
+#construction .sections [data-return] {
+  color: #94f0dc;
+  border-color: #418589;
+}
+@media (max-width: 1230px) {
+  #hud.builder :is(#bottom, #menuButtons) {
+    visibility: hidden;
+  }
+  #hud #construction {
+    width: min(612px, calc(100vw - 18px));
+    bottom: 8px;
+  }
+}
+@media (max-width: 980px) {
+  #hud #buildTrigger:not([hidden]) {
+    padding: 3px 7px;
+  }
+  #hud.builder :is(#mapFrame, #ribbon) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 630px) {
+  #hud #buildTrigger:not([hidden]) {
+    font-size: 12px;
+  }
+  #construction .stock strong,
+  #construction .stock em,
+  #construction .blueprints kbd {
+    display: none;
+  }
+  #construction .blueprints,
+  #construction .sections {
+    gap: 2px;
+  }
+  #construction canvas {
+    width: 35px;
+    height: 35px;
+  }
+  #construction .blueprints button {
+    font-size: 11px;
+    padding: 2px 0;
+  }
+  #construction .sections button,
+  #construction .stock {
+    font-size: 11px;
+    letter-spacing: 0;
+    padding: 0;
+  }
+  #construction .planNote {
+    font-size: 12px;
+  }
+}

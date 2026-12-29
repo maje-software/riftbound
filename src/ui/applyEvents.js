@@ -1,4 +1,5 @@
 // Turns simulation events into toasts, sounds, particles and panel refreshes.
+import { workImpact } from '../render/homestead.js';
 import { castOff } from '../render/voyage.js';
 import { receiveCast } from '../render/performance.js';
 import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
@@ -52,6 +53,9 @@ function applyEvent(e) {
   }
   if (!eventVisibleTo(e, localSlot)) return;
   switch (e.type) {
+    case 'craft':
+      workImpact(e);
+      break;
     case 'passage':
       castOff();
       break;

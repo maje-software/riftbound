@@ -1,4 +1,5 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
+import { nearPiece } from '../world/earthworks.js';
 import { emberRate, frostRate } from '../enemies/auras.js';
 import { advanceShaft } from '../world/air.js';
 import { riskyDeck } from '../world/faults.js';
@@ -135,7 +136,7 @@ export function tickPlayerTimers(dt) {
   player.emberRegenBuff = Math.max(0, player.emberRegenBuff - dt);
   player.swordSwing = Math.max(0, player.swordSwing - dt);
   // Within Hearthmere's walls wounds mend, unless a fight is going on.
-  if (player.hp > 0 && player.hp < player.max && inCity(player.x, player.y) && !inFight())
+  if (player.hp > 0 && player.hp < player.max && (inCity(player.x, player.y) || nearPiece(player, 'fire', 144)) && !inFight())
     receiveHealing(player.max * RATES.sanctuary * dt);
   const mending = faithGives('regen');
   if (mending && player.hp > 0 && player.hp < player.max) receiveHealing((player.max * mending * dt) / 100);

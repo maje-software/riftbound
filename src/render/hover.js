@@ -31,8 +31,9 @@ export function hovered() {
 }
 
 // A single final pass for every zone, outside ground warping, camera shake and the vignette.
-export function drawHover() {
+export function drawHover(building = false) {
   if (!drawnAim.known) return;
+  if (building) return drawReticle(null);
   const e = hovered();
   ctx.save();
   const s = canvas.width / innerWidth; // one scale for both directions: setZoom() in render/canvas.js

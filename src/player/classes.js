@@ -27,7 +27,7 @@ export const CLASS_DEFS = {
     flips: false,
     start: { name: 'Rusty Billhook', weapon: 'sword', icon: '⚔' },
     earned: { name: 'Watchman’s Hew', weapon: 'axe', icon: '⚒', bonus: { vitality: 5 } },
-    names: ['Cleave', 'Shatter', 'War Banner', 'Second Wind', 'Charge'],
+    names: ['Cleave', 'Earthshatter', 'War Banner', 'Second Wind', 'Charge'],
     labels: [
       'Cleave · third swing smashes all around',
       'Earthshatter · stagger the front line',

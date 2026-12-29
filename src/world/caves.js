@@ -1,4 +1,5 @@
 // The Underroads: cave mouths, halls, tunnels, chasms, crystal veins and what lives down there. Under the ground map (+DEEP).
+import { deckAt, tileAt } from './earthworks.js';
 import { skylights } from './crossings.js';
 import { carveUnderlands, localRock, wildFloor, insidePass, inPool, ropes, roofs } from './underlands.js';
 import { inBasin, keepWall, blackwakeAt, sideDoors } from './citadel.js';
@@ -22,7 +23,7 @@ export const THROAT = { rx: 56, ry: 35 };
 export const nearHole = (a) => mouths.find((m) => !m.tint && Math.hypot(a.x - m.x, a.y - m.y) < 85);
 const liftCuts = new Map();
 export function openingAt(x, y) {
-  if (y < 0 || y > world.h) return;
+  if (y < 0 || y > world.h || deckAt(x, y)) return;
   for (const m of mouths) {
     if (m.tint) {
       if (overChasm(liftCuts.get(m), x, y)) return m;
@@ -109,6 +110,10 @@ export const hallEdge = (h, a) => h.r * (0.9 + 0.06 * Math.sin(a * 4 + h.seed) +
 export function inCave(x, y, r = 0, flying = false, jumping = false) {
   if (x < r || x > OVERWORLD_WIDTH - r || y < DEEP + r || y > DEEP + world.h - r) return false;
   if (inBasin(x, y, r)) return !keepWall(x, y, r, flying);
+  // Allow a boot to cross the join between a mined square and the irregular edge of a hall.
+  if (tileAt(x, y)?.tunnel || deckAt(x, y)) return true;
+  if (r > 0 && (tileAt(x - r, y)?.tunnel || tileAt(x + r, y)?.tunnel ||
+    tileAt(x, y - r)?.tunnel || tileAt(x, y + r)?.tunnel)) return true;
   const cell = localRock(x, y);
   if (!cell && roofs.length) return false;
   if (!flying) {

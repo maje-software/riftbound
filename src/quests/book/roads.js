@@ -18,10 +18,10 @@ export const ROADS = [
     level: 1,
     intro: [
       'That little bird led me to you. You weren’t breathing. Then she sang, and you were.',
-      'Welcome to Emberwatch. See those tracks by the houses? Come nightfall, the wolves will be inside.',
-      'Take care of six of them around the camp. Stay close to the fire if it goes badly.',
+      'Welcome to Emberwatch. See those tracks by the storehouse? The wolves took a ham. The bandits took the door.',
+      'Drive off six threats around the camp. Stay close to the fire if it goes badly.',
     ],
-    steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six beasts around Emberwatch' }],
+    steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six threats around Emberwatch' }],
     outro: ['Good. That’s the first night in a week I won’t have to sit up with a torch.', 'You’ll want a decent meal. Here.'],
     reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['wardens', 150] },
   },

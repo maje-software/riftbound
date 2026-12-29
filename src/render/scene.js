@@ -1,4 +1,6 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawWorks, showWork } from './homestead.js';
+import { building, drawBuilding } from '../ui/construction.js';
 import { breachedEarth, breachScenery } from './breachedEarth.js';
 import { drawVortex } from './vortex.js';
 import { drawAbyss } from './abyssGround.js';
@@ -31,6 +33,7 @@ import { drawWardLandmarks } from './wardArt.js';
 import { drawHarbour } from './harbours.js';
 import { drawScarps } from './scarps.js';
 import { drawScenery } from './destruction.js';
+import { worked } from '../world/earthworks.js';
 import { treeSites } from '../world/breakables.js';
 import { beginLandscape, projectLandscape, recoverLandscape } from './hills.js';
 import { terrainZ } from '../world/elevation.js';
@@ -138,6 +141,10 @@ function drawFrame() {
   if (v && !v.swim) encounterArt().privateers.sailing(v);
   if (v) compass();
   if (v?.swim) gauge(v);
+  openView(ctx);
+  drawBuilding();
+  showWork();
+  ctx.restore();
 }
 function surface() {
   const realm = pocketAt(player.x, player.y),
@@ -161,7 +168,7 @@ function surface() {
     recoverLandscape();
   }
   if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
-  drawHover();
+  drawHover(building());
 }
 function scene(realm, place) {
   lap('draw.prep');
@@ -250,6 +257,7 @@ function scene(realm, place) {
       a.ground?.();
       a.above?.();
     }
+  drawWorks();
   drawDepth();
   drawVortex();
   outsideWayhouses();
@@ -312,6 +320,7 @@ export function setupScene() {
   depthSource((add) => {
     for (const t of treesInView()) {
       const site = treeSites.get(t);
+      if (site?.down && worked(t.x, t.y)) continue;
       add(t.y, drawScenery, site, liftOf(site), true);
     }
   });

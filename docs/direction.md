@@ -2,6 +2,14 @@
 
 [Development context](../DEVELOPMENT_CONTEXT.md) · [Design history and status definitions](handoff.md)
 
+## Sandbox and RPG progression
+
+**Direction · 29 December 2026.** Aim for a top-down sandbox adventure with the freedom to choose an expedition and leave a lasting mark on a world. Terraria is a reference for discovery and world progression. World of Warcraft is a reference for class identity, party roles, gear choices and encounter design. Keep the current art, original setting and private co-op. Target both a browser game and a Steam edition. Desktop packaging, cross-platform saves and pricing are still open.
+
+**Proposed first expedition.** A group sees an abandoned bell tower across a cut in the hills. They can descend into the caves, find the path around the ridge or gather timber to bridge the gap. A ruined forge beneath the bell rewards exploration. Restoring it gives the group a reason to build a home there. A local boss drops a component for either a class weapon or a working lift. Make the encounter repeatable so choosing a lift never locks anyone out of their weapon. On the next visit the route should be visibly theirs.
+
+**Current playtest.** [Every class can gather, dig and build](world.md#building-gathering-and-mining) as soon as they enter the world. Materials from trees, supplies, rock and excavations go straight to the world stores. Tools, structures and terrain changes stay in the host's campaign. Talents and equipment stay with each hero. Open ground is editable even near settlements. Keep the immediate surroundings of key NPCs, travel anchors and scripted entrances clear. The bell tower expedition and residents remain proposals.
+
 ## The experience to protect
 
 **Approved direction.** The first minutes should tell a player who they are, where they came from, how to fight and where the road leads. Begin with modest clothes and a recognisable home. Let the view from a ridge, a war banner, a huge silhouette behind a dungeon gate or an unfamiliar weapon on another player suggest what lies ahead. Preserve the contrast between quiet travel, crowded settlements and dangerous telegraphed fights. Choices should show up in the character, terrain, dialogue and faction response.

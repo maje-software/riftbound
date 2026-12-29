@@ -1,5 +1,6 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
 import { soak } from '../../combat/elements.js';
+import { supportAlly } from '../assists.js';
 import { quenchArea } from '../../world/breakables.js';
 import { RATES } from '../buffs.js';
 import { applyShell, eachBond, eclipseActive, linked, surge } from '../healing.js';
@@ -63,7 +64,9 @@ export function readMagic(slot, delta) {
 
 const active = () => team().filter((p) => p.hp > 0 && linked(a, p, 570));
 const ward = (p, value, max = 0.16) => {
+  const before = p.shell || 0;
   p.shell = Math.min(Math.max(p.shell || 0, p.max * max), (p.shell || 0) + value);
+  if (p.shell > before) supportAlly(p);
   p.shellEnd = state.time + 6 + perk('shellTime');
 };
 export function resetCrimson() {
@@ -140,6 +143,7 @@ function recover(p, value, source = 'spell', origin = a) {
     excess = amount - actual;
   p.hp += actual;
   if (actual > 0) {
+    supportAlly(p);
     p.circulation = state.time + 2.4;
     p.memory = state.time + 4;
     p.memoryOwner = curSlot.id;

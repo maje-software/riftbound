@@ -1,5 +1,6 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
 // What older records need to be brought up to date is in migrateHero(), save/hero.js.
+import { validWorks } from '../world/earthworks.js';
 import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
 import { newKey } from '../net/seat.js';
 
@@ -72,6 +73,7 @@ export function decodeCampaign(raw) {
     return null;
   }
   if (d?.version !== 1 || !Number.isSafeInteger(d.seed) || !record(d.avatar) || !record(d.progress) || !fields(d)) return null;
+  if (d.works != null && !validWorks(d.works)) return null;
   const a = d.avatar,
     p = d.progress;
   if (

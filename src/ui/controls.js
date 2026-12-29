@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { setupBuilding, toggleBuilding, buildDown, buildUp, buildKey } from './construction.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
@@ -33,6 +34,12 @@ export const start = () => {
   if (!profile) return;
   const opening = document.getElementById('overlay');
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet
+  if (NET.role === 'guest' && profile.camp === 'pending' && !player.originLocked) {
+    initAudio();
+    profile.waitingForCamp = !profile.waitingForCamp;
+    startButton.textContent = profile.waitingForCamp ? 'WAITING FOR HOST · CANCEL' : 'ENTER THE HOLLOW';
+    return;
+  }
   // A network guest may already be "started" by the host; the title screen still has to close.
   if (state.started && opening.style.display === 'none') return;
   if (!state.started && startsElsewhere()) return;
@@ -45,6 +52,7 @@ function enterWorld() {
       queueAction({
         type: 'character',
         hero: NET.returnHero,
+        camp: profile.camp,
         classId: profile.classId,
         raceId: profile.raceId,
         bodyId: profile.bodyId,
@@ -66,7 +74,10 @@ function enterWorld() {
   state.started = true;
   initAudio();
   showCard(false);
-  toast(NET.returnHero ? 'REJOINING WITH YOUR SAVED HERO' : workshopStart ? 'F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DUEL  ·  F10 WINGS' : arrival ? 'WELCOME BACK  ·  ' + arrival.toUpperCase() : wakeLine(player.raceId));
+  if (NET.returnHero) toast('REJOINING WITH YOUR SAVED HERO');
+  else if (workshopStart) toast('F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DUEL  ·  F10 WINGS');
+  else if (arrival) toast('WELCOME BACK  ·  ' + arrival.toUpperCase());
+  else toast(wakeLine(profile.raceId, profile.camp));
 }
 const startButton = document.getElementById('start');
 function updateAim(e) {
@@ -119,6 +130,7 @@ const travels = (e, k) => travel(k, e.timeStamp, !e.riftAction && e.key === 'Shi
 // What a key does in the world, once per press. Walking is read from input.keys by the simulation. The atlas, the journal and the
 // other pages of the big panel have their keys in frontierPanel.js.
 const PRESS = {
+  7: toggleBuilding,
   1: cast(0),
   2: cast(1),
   3: () => (player.voyage && !player.voyage.swim ? shipwright() : cast(2)()),
@@ -215,6 +227,7 @@ function keyDown(e) {
     e.preventDefault();
     return start();
   }
+  if (buildKey(e, k)) return;
   if (SCROLLS.includes(k)) e.preventDefault();
   if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
   // A climb clears the held key at the lip. OS repeats must not walk the hero straight back into the opening.
@@ -226,12 +239,16 @@ function keyDown(e) {
 
 // Runs once at startup, called by main.js.
 export function setupControls() {
+  setupBuilding();
   startButton.addEventListener('click', start);
   addEventListener('keydown', keyDown);
   addEventListener('keyup', (e) => {
     const k = actionKey(e);
     input.keys[k] = false;
-    if (k === 'mouse0') input.holdAttack = false;
+    if (k === 'mouse0') {
+      input.holdAttack = false;
+      buildUp();
+    }
   });
   const mouseKeys = new Map();
   document.querySelectorAll('.skill-slot').forEach((b) => {
@@ -291,12 +308,14 @@ export function setupControls() {
     updateAim(e);
   });
   addEventListener('pointerup', (e) => {
+    buildUp();
     const k = mouseKeys.get(e.button);
     if (k === 'mouse0') input.holdAttack = false;
     else if (k) relayPointer(k, false);
     mouseKeys.delete(e.button);
   });
   const exitCanvas = () => {
+    buildUp();
     leavePointer();
     input.holdAttack = false;
   };
@@ -311,6 +330,7 @@ export function setupControls() {
     updateAim(e);
     e.preventDefault();
     const key = actionKey(e);
+    if (buildDown(key)) return;
     mouseKeys.set(e.button, key);
     if (key === 'mouse2') walkToCursor();
     else if (key === 'mouse0') {

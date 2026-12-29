@@ -1,4 +1,5 @@
 // Waypoints and safe fast travel rules.
+import { nearPiece } from './earthworks.js';
 import { port } from './tide.js';
 import { far, marchBorder, pocketAt } from '../core/constants.js';
 import { player, state } from '../core/state.js';
@@ -15,6 +16,7 @@ export function safeTravel() {
 }
 export function atForge() {
   if (!safeTravel()) return false;
+  if (nearPiece(player, 'anvil', 136)) return true;
   const known = progress().waypoints;
   return waypoints.some((w) => Math.hypot(w.x - player.x, w.y - player.y) < 140 && known.includes(w.id));
 }

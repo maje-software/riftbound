@@ -5,7 +5,7 @@ import { channelX } from './sound.js';
 import { strand } from './landforms.js';
 import { closeEnough } from '../combat/altitude.js';
 import { hash2, segmentHitsCircle } from '../core/math.js';
-import { player } from '../core/state.js';
+import { curSlot, player, slots } from '../core/state.js';
 import { RACE_DEFS } from '../player/classes.js';
 import { teleportTo } from '../player/teleport.js';
 import { progress } from '../player/progress.js';
@@ -16,7 +16,7 @@ import { nearPath, rockFace } from './scarps.js';
 import { landClear } from './city.js';
 import { addWall, collides, forgetTrees, freeSpot } from './collision.js';
 import { wildDecor } from './discoveries.js';
-import { easyMob, enemies, fellTrees } from './map.js';
+import { easyMob, enemies, fellTrees, respawnPoint } from './map.js';
 import { atSea, districtAt, districts, isles, onIsle } from './relief.js';
 import { waypoints } from './waypoints.js';
 
@@ -171,25 +171,39 @@ export function setupHomelands() {
   for (const o of isles) plant(o);
 }
 
-// Retired origins keep their quest route and respawn camp. New humans still start in Emberwatch.
-export function campaignHome() {
-  return progress().homeDistrict === 'claw' ? 'claw' : RACE_DEFS[player.raceId]?.home || 'ember';
+// A guest's chosen first camp follows this hero across saves. Ancestry still determines their native waystone.
+export function campaignHome(slot = curSlot) {
+  if (slot?.progress.homeDistrict === 'claw') return 'claw';
+  const camp = slot?.progress.firstFlight?.camp;
+  if (camp === 'ember' || (camp && camp !== 'claw' && camps.some((c) => c.home === camp))) return camp;
+  return RACE_DEFS[slot?.avatar.raceId]?.home || 'ember';
+}
+export function hostCamp() {
+  const host = slots[0];
+  if (!host?.avatar.originLocked) return null;
+  const home = campaignHome(host);
+  return home === 'claw' ? null : home;
 }
 export function homeCamp(raceId) {
   const home = raceId == null ? campaignHome() : RACE_DEFS[raceId]?.home;
   return camps.find((c) => c.home === home) || null;
 }
-// A new hero wakes in their own homeland, with its waystone already attuned (death brings them back there).
+// Place visitors beside one another even when they arrive through different origins.
 export function startAtHomeland() {
   const c = homeCamp();
-  if (!c) return;
-  Object.assign(player, freeSpot(c.x + 60, c.y + 110, player.r || 14));
+  if (!c && !curSlot.remote) return;
+  const offset = [0, -65, 65, -130][slots.indexOf(curSlot)] || 0;
+  const x = c ? c.x + 60 : respawnPoint.x;
+  const y = c ? c.y + 110 : respawnPoint.y;
+  Object.assign(player, freeSpot(x + offset, y, player.r || 14));
   player.tp = (player.tp || 0) + 1;
-  if (waypoints.some((w) => w.id === c.home) && !progress().waypoints.includes(c.home)) progress().waypoints.push(c.home);
+  const known = progress().waypoints;
+  for (const id of [c?.home, RACE_DEFS[player.raceId]?.home])
+    if (id && !known.includes(id) && waypoints.some((w) => w.id === id)) known.push(id);
 }
 // What the screen says when a new hero wakes.
-export function wakeLine(raceId) {
-  const c = homeCamp(raceId),
+export function wakeLine(raceId, camp) {
+  const c = camp ? camps.find((o) => o.home === camp) : homeCamp(raceId),
     elder = c && personById(ELDERS[c.home]);
   if (!c) return 'EMBERWATCH · MEET WARDEN HALE AT THE FIRE';
   return c.name.toUpperCase() + (elder ? ` · FIND ${elder.name.toUpperCase()} BY THE FIRE` : '');

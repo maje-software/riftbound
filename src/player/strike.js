@@ -1,5 +1,6 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
 import { weaponSignature } from '../items/loadout.js';
+import { engageEnemy } from './assists.js';
 import { scenery } from '../world/breakables.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
@@ -56,12 +57,16 @@ export function strike(t, amount, skill, source = skill) {
   }
 }
 export function slow(t, seconds) {
+  if (seconds > (t.slow || 0)) engageEnemy(t);
   t.slow = Math.max(t.slow || 0, seconds);
 }
 // Bosses can't be stunned or pushed; they are slowed instead.
 export function stun(t, seconds) {
   if (isHeavy(t)) slow(t, seconds);
-  else t.stun = Math.max(t.stun || 0, seconds);
+  else if (seconds > (t.stun || 0)) {
+    engageEnemy(t);
+    t.stun = seconds;
+  }
 }
 export function push(t, fromX, fromY, distance) {
   if (t.fixed || t.practice || isHeavy(t) || t.hp <= 0) return;

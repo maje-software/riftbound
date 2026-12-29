@@ -4,6 +4,7 @@ import { returnSceptre } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
 import { readSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
+import { restoreWorks, saveWorks } from '../world/earthworks.js';
 import { sceneryData, restoreScenery } from '../world/breakables.js';
 import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM, NET, NET_PARAMS, manualMode, terrainLab } from '../core/session.js';
@@ -51,6 +52,7 @@ export function campaignData() {
     seal: writeSeal(),
     supplies: saveRoutes(),
     atlas: atlasData(),
+    works: saveWorks(),
     scenery: sceneryData(state.time),
     ...heroData(),
     blood: blood.state === 'defeated',
@@ -101,6 +103,7 @@ export function restoreSavedCampaign(now = false) {
   try {
     const d = resumeSlot();
     if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
+    restoreWorks(d.works);
     restoreHero(migrateHero(d));
     arrival = restoreCheckpoint(d.checkpoint);
     if (d.geography === 2 && d.atlas) restoreAtlas(d.atlas);

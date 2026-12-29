@@ -1,5 +1,6 @@
 // Host: receiving guests, building and sending snapshots.
 import { wet } from '../world/soundings.js';
+import { hostCamp } from '../world/homelands.js';
 import { swimFromBank } from '../encounters/tide.js';
 import { aboard, flightWindow, helixWall, inAudience } from '../world/helix.js';
 import { confirmPulse } from '../enemies/auras.js';
@@ -14,6 +15,7 @@ import { writeDay } from '../world/day.js';
 import { sendSnowstorm } from '../world/snowstorm.js';
 import { hostHall } from './seat.js';
 import { enterVisitor, flushVisitors, guestRoster, saveVisitor } from '../save/visitors.js';
+import { blockAt, sendWorks } from '../world/earthworks.js';
 import { sceneryRevision, sceneryData } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
@@ -62,12 +64,17 @@ function resync(slot) {
     ackedAt: now,
   });
 }
+function campOffer(slot) {
+  if (slot.avatar.originLocked) return null;
+  return slots[0].avatar.originLocked ? hostCamp() : 'pending';
+}
 function seat(slot, from, key) {
   Object.assign(slot, { remote: true, peer: from, key, seq: 0, acked: 0, tpWrongAt: 0 });
   Object.assign(slot.live, { holdAttack: false, aimWorld: null });
   resync(slot);
   NET.peers.set(from, slot);
-  NET.conn.send({ k: 'welcome', id: slot.id, heroes: slot.avatar.originLocked ? [] : guestRoster(slot) }, from);
+  const heroes = slot.avatar.originLocked ? [] : guestRoster(slot);
+  NET.conn.send({ k: 'welcome', id: slot.id, heroes, camp: campOffer(slot) }, from);
 }
 // Somebody whom we know, with a new connection.
 function welcomeBack(slot, from, key) {
@@ -96,6 +103,7 @@ function validSupport(a, d, mayFly) {
   }
   if (layerOf(d.y) === 'sky' && isTrial(d.x, groundY(d.y), a.r)) return false;
   if ((d.al || d.fl) && (!mayFly || pocketAt(d.x, d.y))) return false;
+  if (!(d.al || d.fl || d.ft) && blockAt(d.x, d.y, a.r)) return false;
   // A continuous hillside has a single floor. Skybreak alone allows stacked surfaces.
   if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2) && !(upper(a.surfaceId) || upper(d.sid))) {
     if (d.sid) return false;
@@ -410,6 +418,8 @@ function packOwn(g) {
       nextLoot: state.nextLootItemId || 1,
       nextGear: state.expansionItemId || 0,
       testing: !!NET.testing,
+      // A guest can reach character creation before the host has chosen their origin.
+      camp: campOffer(g),
       visitorState: g.visitorState || null,
       recap: g.recap || null,
       sim: compact({
@@ -487,6 +497,8 @@ function buildSnapshot(g, events, shared) {
     if (d) (msg.enc ??= {})[id] = d;
   }
   packHazards(g, msg);
+  const works = sendWorks(g);
+  if (works) msg.works = works;
   if (g.full || g.sceneryRev !== sceneryRevision) {
     msg.sites = g.siteList.pack((shared.sites ??= sceneryData()));
     g.sceneryRev = sceneryRevision;

@@ -16,7 +16,7 @@
 
 ## Network and persistence contracts
 
-- **First Flight.** The world revision is `corsair-decks-29`. The host records [tutorial progress](../src/player/firstFlight.js) under each hero’s `progress.firstFlight`, including skips, mute, collected feathers, Corven’s reward and departure. The active exercise and crossing direction live only on the avatar. The manual [opening check](../tests/first-flight.mjs) runs against a Vite dev server with `node tests/first-flight.mjs`. It covers origin geometry, legacy reads, skipping, retrying after a wipe, reward ownership and the handoff to Sorrel.
+- **First Flight.** The host records [tutorial progress](../src/player/firstFlight.js) under each hero’s `progress.firstFlight`, including skips, mute, collected feathers, Corven’s reward and departure. The active exercise and crossing direction live only on the avatar. The manual [opening check](../tests/first-flight.mjs) runs against a Vite dev server with `node tests/first-flight.mjs`. It covers origin geometry, legacy reads, skipping, retrying after a wipe, reward ownership and the handoff to Sorrel.
 - **Opening playtest.** On seeds 12345 and 78212 a grid search found walkable routes to each gate, all lanterns and all five gathering targets in every starting area. In a local three-client session, a guest joined an ongoing Corven fight and saw the same HP as the first guest. Both received one cloak. The host at camp earned none. The check used protection during join and forced the kill to check rewards. Encounter difficulty and a typical new player’s completion time remain open for playtesting.
 
 - **Trusted co-op.** The host browser owns the world, melee, HP, loot and progression. Guests predict movement and report dodgeable hits. Register warnings through `spawnHazard` and [replication](../src/net/replication.js). Each peer checks eligible local targets with `forEachHittable`. Use `hurtPlayer`. Preserve shared allegiance and no friendly fire.
@@ -26,6 +26,20 @@
 - **Disconnected owners.** [`ownerOf`](../src/core/party.js) resolves an untagged effect to the local player. A tagged effect whose owner is absent has no active owner. On the next simulation update, projectiles, zones and poison expire without dealing damage. Personal [pickups](../src/core/update.js) keep ageing and only the original slot can collect them after reconnecting.
 - **Co-op participation.** With an encounter centre, the shared party helper requires a living player in the same instance within 900 units, including the last survivor and a host left alone. Solo play keeps its existing rules. If a delayed hit kills the [Ancient One](../src/encounters/ancient.js) without an eligible survivor, the normal retry window opens. The [reward regression](../tests/reward-ownership.mjs) exercises both cases using host handlers and a simulated transport.
 - **Save safety.** [Version 1 archive](../src/save/archive.js), [campaign](../src/save/campaign.js) and [visitors](../src/save/visitors.js) share [hero restoration](../src/save/hero.js). Preserve old IDs, explicit empty gear slots, XP and talent migrations, Lightwarden replacement, Ranger repair, recovery and stale-write protection. World chest claims belong to the host. Saves depend on browser profile and origin. Continue at a safe checkpoint. A guest's Export Solo Copy is a separate playable backup. Export before changing sites or builds.
+
+### Shared terrain
+
+The [join revision](../src/net/joinSeed.js) is `earthworks-30`. A guest submits a tool and target through the action queue. The host checks the slot, reach, site state, occupancy and price before applying a stroke. Terrain orders carry the previous packed cell and upgrades carry the previous rank. A stale order cannot charge the party for a competing change. A repeated harvest also has to find a live resource.
+
+[Earthworks](../src/world/earthworks.js) indexes 60-unit squares by 720-unit chunks. Use `naturalZ` to target the original footprint and `terrainZ` to stand on its edited surface. Never reorder the floor, prop or roof tables. Each optional campaign `works` record holds shared stock and alternating cell IDs and packed states. Negative keys identify exhausted resource nodes. Preserve obstacle and island prop ordering. The deepest mined layer survives backfill to prevent repeat ore rewards. Older campaigns start with an empty grid. The archive rejects duplicate records and incomplete ladder pairs.
+
+A host sends changes since each receiver’s revision on the existing ordered snapshots. State 4 deletes a restored empty plot. A full join, resync or receiver more than 1,024 mutations behind gets a replacement grid. The host campaign carries these changes across sessions. Export regularly as very extensive works can increase browser storage use. There are no per-player land claims.
+
+Run `npm test -- Earthworks` for [solo traversal and save checks](../tests/earthworks.mjs) and [two-client construction, spending, shafts and rejoining](../tests/earthworks-online.mjs).
+
+### Shared starts and water checkpoints · 29 December 2026
+
+The optional camp offer travels with the welcome and private snapshot so a guest can choose before the host enters. New heroes can save a different camp in `firstFlight.camp`. Absent values preserve existing routes, including Foxholt. [Assist records](../src/player/assists.js) stay in memory and do not enter snapshots or saves. A [wing landing](../src/save/hero.js) sets an explicit null shore and now saves a known legal waystone. Boats launched at a port omit the shore and keep the existing departure checkpoint. See [Glasswater](../tests/glasswater.mjs) for the distinction.
 
 ## 22 December review and outcomes
 

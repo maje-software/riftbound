@@ -55,14 +55,30 @@ const PAGES = {
         `Follow Lark’s sparks or leave through the winged Dawn Gate whenever you like. Skip a step, mute her or skip the guide entirely. Resume inside the walls. Rest at the fire to heal between fights. Light three lanterns with ${key('e')} for a necklace, then use the last lantern again to face Corven. Crossing the gate ends the trials for this hero and opens the road to Hearthmere.`,
       ) +
       article(
-        'Start in your homeland',
-        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' +
+        'Gather and build',
+        `Press ${key('7')} to show your tools. Hold ${key('mouse0')} on trees and crates with Gather, or on rocks and earth with Mine. Drag across adjacent squares to lay floors and walls. Use Salvage for a full material refund. ${key('mouse2')} or ${key('7')} returns to combat. Everyone in the world draws from the same stores. The host saves your changes.`,
+      ) +
+      article(
+        'Build a home',
+        `Lay planks across a river or chasm from the bank. Stairs climb steep banks. Use ${key('e')} at a door, rest at a hearth, and place a banner to mark your home on the map. Build a workbench and choose Tools nearby to upgrade everyone's kit. A forge lets you work on gear with ${key('f')} when safe.`,
+      ) +
+      article(
+        'Dig a mine',
+        `Dig the same square four times. Place a shaft with 6 Timber and 2 Iron, then use ${key('e')} to descend or return outside combat. Carve sideways through the dark rock of the Underroads. Try a lantern and bring some planks for pits. Backfill with Raise or restore the old height with Level. Mined seams stay depleted.`,
+      ) +
+      article(
+        'Your starting camp',
+        'Speak to the elder at your fire, or to Warden Hale in Emberwatch. A new guest can start at the host’s camp and still travel home. Open the atlas with ' +
           key('m') +
           '. Click the minimap to scout, press ' +
           key(' ') +
           ' to return or ' +
           key('reveal') +
           ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
+      ) +
+      article(
+        'Hunt together',
+        'Stay close to share experience. Hit or slow a foe, draw its attack, or shield or heal a friend in the fight. Each hero accepts their own quests. The finishing blow still earns the kill for Ember Rush.',
       ) +
       article(
         'Ember Rush',

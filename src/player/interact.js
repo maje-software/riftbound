@@ -62,6 +62,10 @@ const inDungeon = () => dungeonInside(player.x, player.y);
 // What E does, first match first. The hint and the key read the same list, so they always mean the same thing. Each entry finds
 // something near the current player, says what E would do with it, and does it. (Written as calls: the modules import each other,
 // so an imported name may not exist yet while this list is made.)
+const fittingUse = { find: () => null };
+export function setupFittings(find, hint, use) {
+  Object.assign(fittingUse, { find, hint, use });
+}
 const USES = [
   // Quest items can share a pickup radius with a chest or a discovery. The active objective goes first, E reaches the ordinary
   // object on the next press.
@@ -71,6 +75,7 @@ const USES = [
     hint: (post) => 'E · LIGHT THE LANTERN OF ' + lanternNames[post.index].toUpperCase(),
     use: lightLantern,
   },
+  fittingUse,
   { find: () => lootHint(), hint: (text) => text, use: () => takeNearby() },
   // Doors, guards and services. Townsfolk talk like everybody else, further down.
   {

@@ -7,6 +7,7 @@ import { saltBurst } from '../render/omens.js';
 import { drawPeople } from '../render/quests.js';
 import { lightsForView, lightLandscape } from '../render/sunlight.js';
 import { monsterPose } from '../render/colossi.js';
+import { drawWorks } from '../render/homestead.js';
 import { projectLandscape } from '../render/hills.js';
 import {drawVesperra} from '../render/vesperra.js';
 import {breakwater,gyre,regent} from '../render/regents.js';
@@ -158,6 +159,7 @@ export function tideScene() {
   }
   drawShapes(inView, !raidHere);
   projectLandscape();
+  drawWorks(null, false);
   drawCombat(inView);
   drawParty();
   g.restore();

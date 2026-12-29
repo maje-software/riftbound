@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { building, updateBuilding } from './construction.js';
 import { setupFirstFlight, updateFirstFlight } from './firstFlight.js';
 import { inAudience } from '../world/helix.js';
 import { decorateMenu } from './engraving.js';
@@ -180,7 +181,7 @@ function updateGauge() {
 export function updateSkillHud() {
   const haste = 1 + statTotals().haste / 100,
     half = mastered() ? 0.5 : 1;
-  refreshKeys(skillUI);
+  refreshKeys(skillUI, building());
   skills.forEach((sk, i) => {
     const u = skillUI[i],
       cd = state.skillCooldowns[i],
@@ -309,6 +310,7 @@ export function renderHud() {
   const now = performance.now();
   if (now < hudNextAt) return;
   hudNextAt = now + 100;
+  updateBuilding();
   deckHud();
   refreshShop();
   renderRecap();

@@ -41,7 +41,7 @@ const PERSONAL = new Set(['toast', 'passage', 'shake', 'ui', 'death', 'respawn',
 // Does this player see and hear it? Things with a place: whoever is near. pid 0: everybody.
 export function eventVisibleTo(e, s) {
   if (e.type === 'burst') return inSight(s, e.x, e.y);
-  if (e.type === 'damageNumber') return inSight(s, e.n.x, e.n.y);
+  if (e.type === 'damageNumber') return (!e.n.personal || e.pid === s.id) && inSight(s, e.n.x, e.n.y);
   if (e.type === 'bloodArc') return inSight(s, e.fx.x1, e.fx.y1);
   if (e.to) return e.to.includes(s.id);
   if (!e.pid || e.pid === s.id) return true;

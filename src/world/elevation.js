@@ -1,4 +1,5 @@
 // Ground-plane support geometry. Heights are in world units, independent of the camera and of flight altitude.
+import { offsetAt } from './earthworks.js';
 import { DRUM_HEIGHT, drumAt } from './disputes.js';
 import { spanAt, upper, riseAt } from './spans.js';
 import { shelfZ, rockFace } from './scarps.js';
@@ -22,6 +23,9 @@ export function ledgeAt(x, y) {
 // Timber terraces built into a low ridge. The south stair rises six units per tread.
 export const throatHill = { x: -1000, y: -1000, base: 0 };
 export function terrainZ(x, y) {
+  return naturalZ(x, y) + offsetAt(x, y);
+}
+export function naturalZ(x, y) {
   const dx = Math.abs(x - throatHill.x);
   if (dx < 193 && Math.abs(y - throatHill.y) < 194) {
     const dy = y - throatHill.y;

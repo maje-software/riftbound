@@ -68,7 +68,7 @@ export function enterVisitor(s, action) {
   asPlayer(s, () => {
     const d = record(s, action.hero);
     if (!d || active(s, action.hero)) {
-      chooseOrigin(action.classId, action.raceId, true, action.bodyId, action.styleCode);
+      chooseOrigin(action.classId, action.raceId, true, action.bodyId, action.styleCode, action.camp);
       s.heroId = newKey();
       s.heroRevision = null;
       if (action.hero) toast('HERO UNAVAILABLE · NEW HERO IN A SEPARATE SLOT');

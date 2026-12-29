@@ -42,6 +42,16 @@ try {
       if (range(chartPoint(a), target) > 75)
         throw Error('Cannot reach ' + JSON.stringify(target) + ' from ' + JSON.stringify(chartPoint(a)));
     };
+    // Folding wings over open water does not mean this hero has sailed from either port.
+    const { swimFromBank } = await import('/src/encounters/tide.js');
+    const { nearestStone } = await import('/src/player/death.js');
+    const splash = { x: 22500, y: 15000 };
+    const stone = nearestStone(splash);
+    swimFromBank(splash, null);
+    const wetSave = record();
+    if (!a.voyage.swim || !stone || wetSave?.checkpoint !== stone.id) throw Error('Wing landing claimed a distant port');
+    restoreCheckpoint(wetSave.checkpoint);
+    if (a.voyage || range(a, stone) > 1) throw Error('Failed to resume at a known waystone');
     D.teleport(home.land.x, home.land.y);
     tick(3);
     use('home');

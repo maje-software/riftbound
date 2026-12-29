@@ -1,5 +1,7 @@
 // Entry point: builds the world in order, then starts the loop.
-import { setupDebugGrant } from './core/actions.js';
+import { setupBuildAction, setupDebugGrant } from './core/actions.js';
+import { build, fitting, fittingHint, useFitting } from './player/build.js';
+import { setupFittings } from './player/interact.js';
 import { lineup } from './encounters/lineup.js';
 import { setupFights } from './encounters/fights.js';
 import { debugHelix } from './encounters/helix.js';
@@ -142,6 +144,8 @@ setupCampaign();
 // Players: player 1 adopts everything built above.
 setupState(respawnPoint);
 setupDebugGrant(debugGrant, debugHelix);
+setupBuildAction(build);
+setupFittings(fitting, fittingHint, useFitting);
 setupProfile();
 setupBots();
 setupTestHook();

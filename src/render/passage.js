@@ -1,4 +1,5 @@
 // Real-time navigation on the same two shores as the atlas. The camera crosses the chart seam with the ship.
+import { drawWorks } from './homestead.js';
 import { ctx as g, cam, W, H, liveCanvas, onSurface } from './canvas.js';
 import { player, state, localSlot, slots } from '../core/state.js';
 import { clamp, hash2 as random, terrainSmooth as smooth } from '../core/math.js';
@@ -405,6 +406,7 @@ export function drawPassage({ drawMember, drawParty, drawCombat, drawContinuousG
   }
   g.restore();
   coastBuoys();
+  drawWorks(null, false);
   // Shots, hits, loot and creatures on the cay, also for a sailor who passes it.
   if (nearCay && !v?.swim)
     drawCombat((x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H);

@@ -326,10 +326,11 @@
 .skill-slot.ready-flash{animation:skill-ready .68s ease-out both}
 .skill-slot>span:not(.skill-art){font-size:9px;min-height:10px;display:none}
 #skillbar .skill-slot{width:72px;align-items:center;justify-content:center;padding:0;gap:2px;background:none;border:0;box-shadow:none;outline:none;text-transform:none}
-#skillbar .skill-slot b{font:700 13px/1.15 var(--label);color:#ffe2b0;white-space:nowrap}
+#skillbar .skill-slot b{font:700 13px/1.15 var(--label);color:#ffe2b0;width:100%;min-width:0;white-space:normal;text-wrap:balance}
 #skillbar .skill-slot small{font:700 11px/1 var(--label);color:#adbccc;margin:0;text-transform:none;letter-spacing:.03em}
-#skillbar .skill-slot[data-origin=hemomancer] b{font-size:12px}
-#skillbar .skill-slot[data-origin=hemomancer][data-skill="3"] b{font-size:10.6px;letter-spacing:-.035em}
+@media(min-width:1011px){
+  #skillbar .skill-slot{align-self:stretch}
+}
 @media(max-width:700px){
   .skill-slot{width:min(62px,17vw);padding:4px 3px}
   .skill-slot .cooldown-number{font-size:17px}
@@ -344,10 +345,6 @@
 }
 @media(max-width:700px){
   #skillbar .skill-slot{width:11vw;max-width:56px;min-width:0}
-}
-@media(min-width:1011px) and (max-width:1240px){
-  #skillbar .skill-slot[data-origin=hemomancer] b{font-size:11px}
-  #skillbar .skill-slot[data-origin=hemomancer][data-skill="3"] b{font-size:9.5px}
 }
 .skill-slot .skill-art{position:relative;display:block;overflow:hidden;width:100%;height:53px;margin:0 0 6px;border-radius:6px;border:1px solid #90a9ba44;background:radial-gradient(ellipse at 50% 55%,var(--spell-color),#122132 66%,#08121c);isolation:isolate}
 .skill-art svg{display:block;width:100%;height:100%;padding:5px;position:relative;filter:drop-shadow(0 0 5px var(--spell-color))}

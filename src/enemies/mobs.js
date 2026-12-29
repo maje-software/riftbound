@@ -1,5 +1,6 @@
 // Regular enemies: aggro, leash, steering, shooting.
 import { beginBlow, cancelBlow, swinging } from './attacks.js';
+import { engageEnemy } from '../player/assists.js';
 import { banditTactics, engage, flank, leavePack, resting, settleBandit } from './hunts.js';
 import { resetDuty, updateDuty } from './tactics.js';
 import { refugeAt } from '../world/refuges.js';
@@ -248,6 +249,7 @@ const volleys = {
   demonArcher: { spread: 0.22, pairs: 2, speed: 300 },
 };
 function loose(en) {
+  if (!en.volleyAim) engageEnemy(en);
   const aim = en.volleyAim,
     target = aim || player;
   const dx = target.x - en.x,
@@ -290,6 +292,7 @@ function shootFrom(en, d, dt, step) {
     const split = (en.ai.volleyNumber || 0) % 2,
       wind = split ? 0.66 : 0.44;
     if (en.shotCd <= wind) {
+      engageEnemy(en);
       en.shotCd = 0;
       en.volleyAim = {
         x: player.x,

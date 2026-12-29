@@ -40,6 +40,8 @@ function checkpoint() {
   // Resume voyages at the departure shore. Saving mid-crossing must not unlock the far harbour.
   const voyage = player.voyage || player.boarding?.voyage, // on a pirate's deck their own ship waits alongside
     shore = voyage?.shore;
+  // A wing landing explicitly has no departure shore. A ship launched at a jetty omits shore altogether.
+  if (shore === null) return nearestStone()?.id || 'home';
   if (shore)
     return range(shore, cay) < 860
       ? 'cutlass-cay'

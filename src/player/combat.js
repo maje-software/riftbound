@@ -1,6 +1,7 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
 import { mechDamage } from '../world/helix.js';
 import { claimEmber } from './rush.js';
+import { assistsFor, engageEnemy } from './assists.js';
 import { setPowers, legendaryPower, recovery } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
 import { wears } from '../items/loadout.js';
@@ -63,7 +64,9 @@ export function defeatEnemy(en) {
       return;
     }
     if (en.sami) reporting(null, en, () => bossSay('SAMI', 'Bury me… downwind.'));
-    killXp(en, en.sami ? 45 : undefined);
+    const xp = en.sami ? 45 : undefined;
+    killXp(en, xp);
+    for (const ally of assistsFor(en)) if (inFight(en, ally.avatar)) asPlayer(ally, () => killXp(en, xp));
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);
     gameSfx('kill');
@@ -293,6 +296,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   if (target.kind === 'helixMech') amount = mechDamage(target, amount);
   const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
+  engageEnemy(target);
   aggroMobOnDamage(target);
   if (target.hidden) target.hidden = false;
   if (target.practice) target.received += dealt;

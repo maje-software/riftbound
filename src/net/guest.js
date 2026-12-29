@@ -6,7 +6,8 @@ import { upper } from '../world/spans.js';
 import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
 import { survey } from '../core/scout.js';
-import { offerVisitors } from '../ui/visitors.js';
+import { offerCamp, offerVisitors } from '../ui/visitors.js';
+import { restoreWorks } from '../world/earthworks.js';
 import { restoreScenery } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
@@ -123,6 +124,7 @@ export function netGuestReceive(d) {
     Object.assign(NET, { joined: true, snapN: 0, snapAt: performance.now() });
     NET.myId = d.id;
     offerVisitors(d.heroes);
+    offerCamp(d.camp);
     localSlot.id = d.id;
     NET.status = 'connected';
     netBadge();
@@ -210,6 +212,7 @@ function applyOwn(d, full) {
     if (!NET.testing) survey.debug = false;
   }
   if ('visitorState' in d) NET.visitorState = d.visitorState;
+  if ('camp' in d && !me.avatar.originLocked) offerCamp(d.camp);
   if ('recap' in d) me.recap = d.recap;
   if (d.breakdown) me.breakdown = d.breakdown;
   if (d.sim) Object.assign(me.sim, d.sim);
@@ -271,6 +274,10 @@ function netGuestApply(m) {
   const now = performance.now();
   state.started = m.st;
   state.ritualRetryAt = m.rr;
+  if (m.works) {
+    restoreWorks(m.works, false);
+    if (m.works.cells.length || m.works.reset) for (const s of slots) syncSupport(s.avatar);
+  }
   if (m.sites) restoreScenery(readList(NET.siteEntries, m.sites));
   readDay(m.sun);
   hearSnowstorm(m.sw);

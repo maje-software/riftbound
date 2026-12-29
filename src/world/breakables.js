@@ -1,4 +1,5 @@
 // Seeded breakable scenery. Only the host advances burns, removes collision and decides when a site may regrow.
+import { deposit, worked } from './earthworks.js';
 import { NET } from '../core/session.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { pocketAt } from '../core/constants.js';
@@ -181,6 +182,7 @@ function collapse(o) {
   audible(o, o.tree ? 'fell' : o.powder && o.burn ? 'meteor' : 'shatter');
   if (o.burn && (o.powder || o.hops)) discharge(o);
 }
+export const salvageOf = (o) => o.tree ? { wood: o.max + 3 } : o.kind === 'urn' ? { stone: 1 } : { wood: 2 };
 export function chop(o, damage = 1, source = player) {
   if (!o?.hp || o.retired || NET.role === 'guest') return;
   // A hit primes a powder charge. Extra hits cannot skip the fuse and steal its credit.
@@ -191,8 +193,10 @@ export function chop(o, damage = 1, source = player) {
   o.side = o.x >= source.x ? 1 : -1;
   o.hit = state.time || 0.0001;
   o.hp = Math.max(0, o.hp - damage);
-  if (!o.hp) collapse(o);
-  else {
+  if (!o.hp) {
+    if (!o.burn && !o.powder) deposit(salvageOf(o));
+    collapse(o);
+  } else {
     dirty(o);
     audible(o, 'chop');
   }
@@ -374,6 +378,12 @@ export function tickScenery() {
   const t = state.time;
   for (const o of active) {
     if (o.down) {
+      if (worked(o.x, o.y) && t >= o.until - SPROUT) {
+        o.until = t + 90;
+        o.sprouts = false;
+        sceneryRevision++;
+        continue;
+      }
       if (o.tree) {
         // Its crown grows back during the last seconds, and only where nobody stands when that begins.
         if (!o.sprouts && t >= o.until - SPROUT) {

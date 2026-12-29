@@ -1,4 +1,5 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { drawWorks } from './homestead.js';
 import { PIT_DEPTH } from '../world/shafts.js';
 import { paintSection } from './shaftView.js';
 import { revealCave } from './descent.js';
@@ -200,6 +201,7 @@ export function drawDeepScene() {
   drawOverhang(lights);
   blackwakeSkyline(lights);
   drawArchiveDoor();
+  drawWorks(lights);
   drawTradersAndChests(inView);
   for (const c of chests) shed(c.x, c.y, 130);
   drawCombat(inView);

@@ -4,9 +4,9 @@ import { fitRanger, spareKnife } from '../items/loadout.js';
 import { validStyle } from './appearance.js';
 import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { bag, gear, player, skills } from '../core/state.js';
+import { bag, curSlot, gear, player, skills } from '../core/state.js';
 import { applyTalents } from './talents.js';
-import { startAtHomeland } from '../world/homelands.js';
+import { hostCamp, startAtHomeland } from '../world/homelands.js';
 import { CLASS_DEFS, RACE_DEFS, validBody, validClass, validRace } from './classes.js';
 
 // The tables themselves are in classes.js.
@@ -45,7 +45,7 @@ export function refreshAppearance() {
   player.look = equippedLook(gear);
 }
 // body: 'male' or 'female' (looks only).
-export function chooseOrigin(c, r, lock = false, body, styleCode) {
+export function chooseOrigin(c, r, lock = false, body, styleCode, camp) {
   if (player.originLocked) return false;
   c = validClass(c);
   r = validRace(r);
@@ -64,10 +64,13 @@ export function chooseOrigin(c, r, lock = false, body, styleCode) {
   player.shotDamage = Math.max(1, player.shotDamage + d.atk + race.atk - old.atk - oldRace.atk);
   nameSkills();
   applyTalents(); // another class: its own trees (talents of the old class are forgotten)
-  // A brand-new hero wakes in the homeland of their race (Emberwatch for humans).
+  // Guests can request the host's actual starting camp, never arbitrary coordinates or another district.
   if (lock && player.level <= 1 && !player.xp) {
+    const f = (progress().firstFlight ??= { feathers: 0, skipped: 0 });
+    if (curSlot.remote && camp && camp !== race.home && camp === hostCamp()) f.camp = camp;
     startAtHomeland();
-    progress().firstFlight ??= { x: player.x, y: player.y, feathers: 0, skipped: 0 };
+    f.x = player.x;
+    f.y = player.y;
   }
   if (lock) player.originLocked = true;
   if (gear.mainhand?.id === 'gear_ice_katana_001' || gear.mainhand?.id?.startsWith('gear_origin_')) {

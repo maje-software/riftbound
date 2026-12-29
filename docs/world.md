@@ -4,6 +4,8 @@
 
 ## First Flight
 
+**Shared starts · 29 December 2026.** A fresh visitor can begin at the host’s starting camp or choose their own homeland. The [chosen camp](../src/world/homelands.js) guides the elder, quest tracker, lanterns, Corven and departure. The guest retains their native waystone, race and class. Existing heroes keep their saved checkpoint. The host validates the choice and sends it with private progress. [Party camp](../tests/party-camp.mjs) and [lobby](../tests/lobby-test.mjs) exercise both orders of arrival.
+
 New heroes wake beside Lark, a small firebird, in Emberwatch, the Thorn Circle, Wintercairn, Smokehollow or Gullrest. Each home has a walled perimeter, a healing fire and one winged Dawn Gate. The walls, lantern sites and the markings on both maps use the same [layout](../src/world/dawnGate.js). The gate opens from either side on approach.
 
 The [guide](../src/ui/firstFlight.js) watches what the hero does. It teaches movement, speaking to an elder, free attacks, Ember, healing, a class weapon, talents and gathering. [Starting zones](../src/world/dawnGate.js) stay quiet: `inStartingZone()` keeps the Broken Seal, Cinderwake, Orun, the roadside bell and its hunts, outpost raids and night hunters outside the walls. Heroes inside are never chosen for one and see no notice of it. Skip individual prompts or hide the guide and resume before departure. Muting Lark preserves captions.
@@ -11,6 +13,18 @@ The [guide](../src/ui/firstFlight.js) watches what the hero does. It teaches mov
 Three optional lanterns lead from a dash to a jump to a five-note dodge course. Missing a note costs progress in that exercise. The third feather earns a Rare necklace. Use the last lantern again to challenge [Corven, the Night Kite](../src/encounters/nightKite.js). His quills spread wider below half health. Jump the ground wave or take a gap, and dash across his dive. Nearby living heroes on their home trial can earn one Rare cloak each. A wipe keeps collected feathers and allows another attempt.
 
 The first outward crossing ends the guide and trials for that hero. It opens Hearthmere travel and the introduction to Sorrel, who closes the road quest at the fountain. There is no timer or required checklist. Skipped village quests remain available on return. Existing characters without a First Flight record retain their campaign path.
+
+## Building, gathering and mining
+
+Press **7** or click **Build**. The world keeps moving. Choose a tab and click a plan, or use 1–5 for the first five on that tab. The outline shows the footprint and the label explains a blocked action. Hold left click to work or drag across adjacent squares to lay a path. Right click, Escape or 7 returns to combat.
+
+- **Start a camp.** Use Gather on a trunk, crate or urn. Mine boulders for stone and iron. A tree and a boulder supply enough to make a workbench. On the Workshop tab choose Tools and click near the bench while standing beside it. Iron tools cost 4 Timber and 3 Iron. Crystal tools cost 5 Iron and 4 Crystal. Both speed up work and the last tier increases ore yield.
+- **Shape a route.** Mine or Raise in ten-unit steps up to four layers either side of the original ground. Level restores one step at a time and uses earth when filling holes. Replacing dirt never restores an exhausted seam. Walk down a cut, jump out or lay stairs. Extend planks from the bank across water or a chasm.
+- **Open a mine.** Excavate a mainland square four times and fit a Shaft for 6 Timber and 2 Iron. Use E between fights to move directly to the same map position in the Underroads. Mine sideways into connected rock and light the passages with lanterns. Use E again to return. Recover the ladder from the top once the party is above ground. Excavated tunnels remain open.
+- **Settle in.** Layer a floor, fixture and roof on one plot. Walls join neighbours, doors use E and roof tiles fade near the player. A hearth heals, a banner marks the maps and a forge opens equipment work with F when safe. Salvage returns the full construction cost, starting with the roof. A deck must be clear before removal.
+- **Share the world.** Each solo or hosted campaign keeps its own stockpile, tools and terrain. All trusted players may edit each other's work. Build on open land, sky islands and underground. Encounters, occupied doorways, landmarks, quest contacts and travel points have restrictions. Existing authored buildings and special traversal geometry stay intact.
+
+The [plans](../src/world/plans.js) list recipes and yields. The [building rules](../src/player/build.js) govern placement and shared use.
 
 ## Narrative continuity
 

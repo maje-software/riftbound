@@ -78,6 +78,11 @@ export function cue(name, e) {
     case 'shatter':
     case 'fell':
       return name + '.' + (['crate', 'cask', 'urn'].includes(e.kind) ? e.kind : 'tree');
+    case 'quarry':
+    case 'hew':
+    case 'shovel':
+    case 'rivet':
+    case 'latch':
     case 'ignite':
     case 'crackle':
       return name;

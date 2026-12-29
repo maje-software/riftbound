@@ -1,4 +1,5 @@
 // One ocean in atlas coordinates. The outer shelf has its own address range beyond the dungeon columns.
+import { deckAt } from './earthworks.js';
 import { OVERWORLD_WIDTH, FAR_ROOMS, world, pocketAt, OPEN_SEA } from '../core/constants.js';
 import { clamp, terrainSmooth as smooth } from '../core/math.js';
 import { atSea } from './relief.js';
@@ -30,7 +31,7 @@ export function wet(x, y, boat = false) {
     return !coast(u, w, boat ? -34 : -2);
   }
   if (x < port.x + 80 && Math.abs(y - port.y + 96) < 130 && x > port.x - 720) return !harbourPier(x, y);
-  if (onBridge(x, y)) return false;
+  if ((!boat && deckAt(x, y)) || onBridge(x, y)) return false;
   if (atSea(x, y, boat ? -32 : -2)) return true;
   if (!inWater(x, y, boat ? -36 : -2)) return false;
   const region = regionAt(x, y).id;

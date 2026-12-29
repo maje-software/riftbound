@@ -2,6 +2,8 @@
 // the blood world that replaces it while the Blood God is awake.
 import TerrainWorker from './terrain.worker.js?worker&inline';
 import { paintTerrain, paintCorruption } from './terrain.js';
+import { isBreached } from '../world/breach.js';
+import { brokenSoil } from './breachedEarth.js';
 import { groundCover } from './landscape.js';
 import { GROW, NORTH_EXPANSION, OVERWORLD_WIDTH, far, terrainStep, world } from '../core/constants.js';
 import { clamp, terrainSmooth } from '../core/math.js';
@@ -80,7 +82,7 @@ const MARGIN = 320, // units of the world beyond each edge of the view
   EDGE = 24; // the view itself reaches this far beyond the screen, for a shaking camera
 const land = scrolled({ alpha: false }),
   ashen = scrolled({ alpha: false }); // the blood world, laid over the first while it comes and goes
-let lastScale = 0;
+let lastScale = 0, broken = false;
 function paintPart(g, { canvas: tex, step }, x, y, w, h) {
   // Two pixels of the texture more on every side, which the clip cuts off: at its edge a picture is not blended with what
   // lies beyond, and the strips would show.
@@ -91,6 +93,7 @@ function paintPart(g, { canvas: tex, step }, x, y, w, h) {
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'low';
   g.drawImage(tex, x0 / step, y0 / step, across / step, down / step, x0, y0, across, down);
+  if (broken && tex === mainland.canvas) brokenSoil(g, x, y, w, h);
   groundCover(x, y, w, h, g);
   drawBanks(g, x, y, w, h);
 }
@@ -117,6 +120,10 @@ export function drawContinuousGround() {
   if (w <= 0 || h <= 0) return;
   const corruption = worldBloodAmount(),
     ash = corruption * bloodWorld(corruption);
+  if (isBreached() !== broken) {
+    broken = isBreached();
+    land.drop();
+  }
   if (ash < 1) lay(land, mainland, x, y, w, h);
   if (ash > 0) {
     ctx.save();

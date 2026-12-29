@@ -101,3 +101,19 @@ buried the horrors that walked the world before the first sunrise.
 For ten thousand years ORISON kept the wheel turning. Nine years ago, when the Rift opened above a barley field,
 the Engine missed a beat. Something below learned to knock. ORISON warns the mortals at the foot of the throne
 that shutting down the Engine will break every seal. When the machine falls silent, three knocks answer.
+
+## The Second Breach
+
+“I wanted to see the ground.”
+
+The wheel slows. As the first seal cracks, ORISON turns its head toward the sound.
+
+“I can hear them breathing.”
+
+For the first time in ten thousand years, the wheel stands still.
+
+“Forgive me.”
+
+The ninth seal breaks. The lights go out across the continent. Where the shadow road bends toward the throne,
+the earth begins to turn in the wheel’s place. Those who see it from the air call it the Unmaking.
+No one who has crossed its lip on foot has returned to say what waits below.

@@ -1,4 +1,6 @@
 // Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { vortex } from '../world/vortex.js';
+import { isBreached } from '../world/breach.js';
 import { viewCache } from './viewCache.js';
 import { expeditions, entranceAt } from '../world/expeditions.js';
 import { expeditionPins } from './expeditionPins.js';
@@ -376,6 +378,39 @@ function overMist(m, known, { realmNames, planSigns }) {
   expeditionPins(g, chart, put, small, scale);
   if (names && !m.surface && !plan) revealHint(m);
   guide(m);
+  // Visible even through unexplored mist. The danger isn't a new travel destination.
+  if (chart === 'ground' && isBreached() && vortex.ready)
+    m.put(vortex.x, vortex.y, 'The Unmaking · fatal drop', (x, y) => {
+      const radius = small ? 10 : 15;
+      g.save();
+      g.translate(x, y);
+      g.beginPath();
+      g.arc(0, 0, radius, 0, 2 * Math.PI);
+      g.fillStyle = '#100724';
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = '#efc5ff';
+      g.stroke();
+      for (let j = 0; j < 4; j++) {
+        g.rotate(Math.PI / 2);
+        g.beginPath();
+        g.moveTo(-3, 0);
+        g.quadraticCurveTo(-radius, -radius * 0.46, 2, -radius * 0.89);
+        g.lineWidth = small ? 2 : 2.6;
+        g.strokeStyle = j % 2 ? '#e684ff' : '#9c72ff';
+        g.stroke();
+      }
+      if (!small && names) {
+        g.textAlign = 'center';
+        g.font = 'bold 12px Georgia, serif';
+        g.lineWidth = 4;
+        g.strokeStyle = '#130925';
+        g.strokeText('THE UNMAKING', 0, -23);
+        g.fillStyle = '#f6caff';
+        g.fillText('THE UNMAKING', 0, -23);
+      }
+      g.restore();
+    });
   if (chart === 'ground' && !pocket)
     for (const c of banditCamps)
       if (c.fort) m.put(c.x, c.y, 'Sami the Filthy Throat · Red Sash Hold', (x, y) => sign(g, x, y, '♛', '#ffb852', 19));

@@ -53,6 +53,9 @@ import { finishChests, initCovenantWorld, setupChests } from './world/chests.js'
 import { setupCollision } from './world/collision.js';
 import { setupDiscoveries } from './world/discoveries.js';
 import { setupLedges } from './world/ledges.js';
+import { setupBreach } from './world/breach.js';
+import { releaseHorrors } from './enemies/horrors.js';
+import { setupVortex } from './world/vortexSurvey.js';
 import { setupEmberwatch, setupForestBandits } from './world/emberwatch.js';
 import { respawnPoint, setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
@@ -161,6 +164,8 @@ setupUnderlands();
 finishChests();
 clearGateways();
 setupForestBandits(outposts);
+setupVortex();
+setupBreach(releaseHorrors);
 await buildStage('Painting the ground', 0.97);
 await groundReady();
 loading.remove();

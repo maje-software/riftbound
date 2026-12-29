@@ -1,4 +1,5 @@
 // A player in the air: shadow on the ground, and the camera that zooms out with the height.
+import { unravel } from './unmaking.js';
 import { helix, throneHeight } from '../world/helix.js';
 import { audience } from '../world/bloodCourt.js';
 import { easeFraming, titanWeight } from '../core/camera.js';
@@ -222,6 +223,7 @@ function shaftBody(paint) {
   ctx.restore();
 }
 export function drawInFlight(paint) {
+  if (player.unravelAt) return unravel(paint);
   if (player.shaftUntil) return shaftBody(paint);
   if (player.fallT) return fallingBody(paint);
   if (player.jumpT) return springBody(paint);

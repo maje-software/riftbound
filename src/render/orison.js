@@ -282,10 +282,28 @@ export function orison(pose) {
   const c = [crimson, '#ff9732', violet, pink][phase];
   const y = -174 + 9 * (e.seated || 0) + 48 * siege * (1 - fly) - 34 * fly + 5 * sin(t * 3) - 16 * split;
   const boost = e.critical ? 1 : k;
+  // Once the last restraints break the chassis sheds its weight in separate pieces.
+  const rupture = e.rupture || 0;
   at(0, y, 0, 1, 1, () => {
+    if (rupture) {
+      g.save();
+      g.translate(0, -460 * rupture);
+      g.rotate(-rupture * 1.42);
+    }
     crown(t, siege, fly, trinity, split, boost, c);
+    if (rupture) {
+      g.restore();
+      g.save();
+      g.translate(0, 790 * rupture * rupture);
+      g.rotate(rupture * 1.3);
+    }
     seraph(pose, fly, trinity, c);
+    if (rupture) g.restore();
     pair((s) => {
+      if (rupture) {
+        g.translate((390 + s * 66) * rupture, 530 * rupture ** 2 - (220 + s * 80) * rupture);
+        g.rotate(rupture * (1.62 + s * 0.36));
+      }
       battery(pose, siege, split, trinity > 0.2 ? gold : c, s);
       leg(pose, siege * (1 - 0.74 * fly), fly, split, c, s);
       limb(pose, fly, siege, c, s);
@@ -298,7 +316,7 @@ export function orison(pose) {
     });
     at(0, -5, 0, 1.24 + 0.14 * siege, 1.33, () => piece('thorax' + c, () => breast(c)));
     singularity(t, k, c, trinity, split, e.critical);
-    at(look * 10, -79 + 11 * (e.seated || 0) - 23 * split - 4 * sin(2 * t) + k * 5, look * 0.055, 1.15, 1.15, () => {
+    at(look * 10, -79 + rupture * 29 + 11 * (e.seated || 0) - 23 * split - 4 * sin(2 * t) + k * 5, look * 0.055 - rupture * 0.58, 1.15, 1.15, () => {
       piece('storm-crest' + c, () => crest(c));
       piece('visor' + c, () => visor(c));
       light(g, 0, 0, 51 + 28 * k, c + '7f', 0.42);

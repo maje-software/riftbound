@@ -717,6 +717,7 @@ export function themeAt(x, y, intense) {
   const pocket = pocketAt(x, y);
   if (pocket === 'helix') {
     if (helix.mode === 'trial') return 'helixPulse';
+    if (helix.mode === 'fall') return 'helixFall';
     if (helix.mode === 'throne') return 'helixSeal';
     if (helix.mode !== 'battle') return 'helixAscent';
     if (helix.step !== 20) return 'helixGuardians';

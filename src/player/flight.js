@@ -1,4 +1,5 @@
 // Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
+import { inVortex } from '../world/vortex.js';
 import { aboard, flightWindow, helixWall } from '../world/helix.js';
 import { riskyDeck, fragileGap } from '../world/faults.js';
 import { altAt, jumpHeight } from '../world/air.js';
@@ -36,6 +37,7 @@ export const FLIGHT = {
 export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 // Standing at once, wherever they are put: no flight, jump, fall or landing goes on.
 export function backOnFeet(p = player) {
+  if (p.unravelAt) p.unravelAt = 0;
   if (p.voyage) p.voyage = null;
   if (p.shaftUntil) p.shaftUntil = 0;
   if (p.rising) p.rising = null;
@@ -130,6 +132,11 @@ export function updateFlight(dt, mx, my) {
   climb(dt, up, ascend, layer);
   const course = steer(dt, mx, my, up),
     low = !up && player.alt <= 0.06;
+  // Flying over the funnel is safe. Folding the wings into it commits the same fall as a jump.
+  if (low && inVortex(player.x, player.y)) {
+    player.alt = 0;
+    return true;
+  }
   if (low && (inChasm(player.x, player.y) || fragileGap(player.x, player.y, state.time))) {
     slip(player.x, player.y, true);
     return true;

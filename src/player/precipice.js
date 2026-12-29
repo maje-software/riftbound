@@ -1,4 +1,6 @@
-// Deliberate ledge crossings, a short wing rescue and environmental damage. Driven by the moving client.
+// Ledge crossings, wing rescues and environmental damage. The host resolves the Unmaking for all players.
+import { inVortex, unravelSeconds } from '../world/vortex.js';
+import { teleportTo } from './teleport.js';
 import { openingAt, shaftAtFeet } from '../world/caves.js';
 import { openLip } from '../world/brinks.js';
 import { faultAt } from '../world/faults.js';
@@ -6,7 +8,7 @@ import { pocketAt } from '../core/constants.js';
 import { cavePitAt, chasms, inChasm, nearChasm } from '../world/chasms.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { state, player } from '../core/state.js';
-import { freeFlight } from '../core/session.js';
+import { freeFlight, NET } from '../core/session.js';
 import { progress } from './progress.js';
 import { FALL_TIME } from '../world/air.js';
 import { hurtPlayer } from './damage.js';
@@ -118,5 +120,25 @@ export function falling(dt) {
       hurtPlayer(player.hp, 0, 4, 'Fell into the abyss', false, 'set', true);
     }
   }
+  return true;
+}
+
+// Once both feet cross the lip, only the host can finish the fall.
+export function unmakingFall() {
+  if (player.unravelAt) {
+    // A teleport clears locally predicted flight. Reapply the fall lock from the shared clock.
+    player.fallT = 0.001;
+    if (NET.role !== 'guest' && state.time - player.unravelAt >= unravelSeconds) {
+      hurtPlayer(player.hp, 0, 8, 'The Unmaking', false, 'set', true);
+    }
+    return true;
+  }
+  if (NET.role === 'guest' || player.alt || player.jumpT || !inVortex(player.x, player.y)) return false;
+  // End movement, mount and jump, and invalidate guest packets that are still in flight.
+  teleportTo(player.x, player.y);
+  player.unravelAt = state.time;
+  player.fallT = 0.001;
+  gameSfx('abyssFall');
+  shakeAtLeast(5);
   return true;
 }

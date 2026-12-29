@@ -2,6 +2,7 @@
 import { weather } from './weather.js';
 import { boulder } from './heath.js';
 import { paintCrown } from './pines.js';
+import { graftAt, paintGraft } from './riftGrafts.js';
 import { atSea, districtAt } from '../world/relief.js';
 import { ctx, stillCanvas } from './canvas.js';
 import { player, state } from '../core/state.js';
@@ -353,7 +354,7 @@ export function canopyWind(x, y, t) {
 export function canopy(o, scale, biome, crown) {
   const { x, y } = o;
   if (atSea(x, y)) return;
-  const { seed, id, variant, leafy } = canopyInfo(o, biome);
+  const { seed, id, variant, leafy, kind } = canopyInfo(o, biome);
   const t = state.time;
   const h = (132 + seed * 58) * scale,
     w = h * (id <= 2 ? 0.64 + seed * 0.13 : 1);
@@ -363,7 +364,9 @@ export function canopy(o, scale, biome, crown) {
   ctx.rotate(canopyWind(x, y, t));
   if (seed > 0.53) ctx.scale(-1, 1);
   if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
-  paintCrown(ctx, canopyModel(o,crown??variant), seed, h);
+  const graft = graftAt(o, kind, seed);
+  if (graft === undefined) paintCrown(ctx, canopyModel(o, crown ?? variant), seed, h);
+  else paintGraft(ctx, kind, graft, h, seed, player.x - x);
   ctx.restore();
   if (seed < 0.36 && leafy) {
     const d = scale * (14 + seed * 30);

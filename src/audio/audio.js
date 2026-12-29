@@ -18,7 +18,7 @@ import { firstCoin } from './firstCoin.js';
 import { forgetTheme, musicTheme, playMusicStep } from './music.js';
 import { playRaid, stopRaid, updateRaid } from './raid.js';
 import { holdSongs, prepareHelixSongs, updateSongs } from './tracks.js';
-import { helixRadio, lineReady, prepareLines, say } from './bossVoices.js';
+import { clip, helixRadio, lineReady, prepareLines, say } from './bossVoices.js';
 import { frontSettings } from '../save/settings.js';
 
 // Can anything be heard at all? In a hidden window the clock of the sound stands still (setupAudio()): whatever started there
@@ -48,8 +48,12 @@ let aheadAt = 0;
 function fetchAhead(now) {
   if (now < aheadAt) return;
   aheadAt = now + 4;
+  if (frontSettings.voices && frontSettings.master) clip('voice/hero-death-' + (player.bodyId === 'female' ? 'female' : 'male'));
   if (helix.step >= 18 && aboard(player)) {
-    if (!localSlot.progress.orisonHeard || inAudience(player)) prepareLines('voice/helix-throne', address.length);
+    if (helix.step === 20 && frontSettings.voices) {
+      for (const key of ['victory', 'below', 'free']) clip('voice/helix-' + key);
+    }
+    if (!localSlot.progress.orisonHeard || helix.mode === 'throne') prepareLines('voice/helix-throne', address.length);
     prepareLines('voice/helix-phase', 3, 1);
     if (frontSettings.music && frontSettings.master) prepareHelixSongs(audio, localSlot.progress.orisonHeard);
   }
@@ -320,7 +324,7 @@ export function updateAudio() {
     theme = musicTheme(player.x, player.y, intense, ac.currentTime),
     helixScore = theme.startsWith('helix'),
     radio = helixScore && frontSettings.voices && helixRadio(),
-    scoreLevel = inAudience(player) ? 0.42 : radio ? 0.63 : 1;
+    scoreLevel = helix.mode === 'throne' && inAudience(player) ? 0.42 : radio ? 0.63 : 1;
   set(audio.music, alive ? frontSettings.music * scoreLevel : 0);
   set(audio.fx, alive ? frontSettings.fx : 0);
   set(audio.ambience, alive ? frontSettings.ambience : 0);

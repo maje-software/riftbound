@@ -31,7 +31,10 @@ export function eliteDrops(e, data) {
     return;
   }
   const grave = e.march;
-  if (e.rare) {
+  if (e.horror) {
+    grantCurrency('graveDust', 2);
+    if (simRng() < 0.22) randomRelic(e, 'Epic');
+  } else if (e.rare) {
     const seen = (progress().rares ??= {});
     seen[e.type] = (seen[e.type] || 0) + 1;
     didDeed('rare');

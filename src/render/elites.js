@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { paintHorror } from './horrors.js';
 import { wildBeast } from './wildCourt.js';
 import { herald, seal } from './heraldry.js';
 import { drawMorrow } from './morrow.js';
@@ -278,6 +279,7 @@ function paintRider(style, t, hit, act, motion) {
   paintKnight(style, t, hit, act, { ...motion, step: 0, lift: 0 });
 }
 const PAINT = {
+  horror: paintHorror,
   morrow: drawMorrow,
   ...coastFoes,
   crabber,
@@ -289,9 +291,10 @@ const PAINT = {
   ...{ knight: paintKnight, beast: wildBeast, wraith: paintWraith, golem: paintGolem },
   ...{ demon: paintDemon, wyrm: paintWyrm, rider: paintRider },
 };
-const WIDE = { beast: 28, wyrm: 40, rider: 26 },
+const WIDE = { horror: 30, beast: 28, wyrm: 40, rider: 26 },
   TALL = {
     ...coastTall,
+    horror: 86,
     morrow: 88,
     crabber: 58,
     lantern: 72,
@@ -358,6 +361,6 @@ export function drawElite(e) {
     ctx.restore();
     return;
   }
-  word(d.name, 0, top - 6, d.xp >= 30 ? LORD : LEADER, color);
+  word(d.name, 0, top - 6, d.xp >= 30 || e.horror ? LORD : LEADER, color);
   ctx.restore();
 }

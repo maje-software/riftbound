@@ -1,6 +1,17 @@
 // Helix Engine machinery. These run inside playSfx's duplicate suppression, channel and shared voice limit.
 export function helixSound(key, tone, noise) {
   switch (key) {
+    case 'helix-fracture':
+      noise(0.16, 0.17, 6400);
+      tone(1980, 860, 0.24, 0.064, 'triangle', 'fx', 0, 0.003);
+      tone(240, 61, 0.32, 0.11, 'sine', 'fx', 0.037, 0.01);
+      break;
+    case 'helix-abyss':
+      noise(3.3, 0.44, 410);
+      tone(31, 85, 2.9, 0.23, 'sine', 'fx', 0, 0.75);
+      tone(118, 33, 2.8, 0.13, 'triangle', 'fx', 0.27, 0.47);
+      tone(624, 135, 2.6, 0.042, 'sawtooth', 'fx', 0.25, 0.8);
+      break;
     case 'helix-knock':
       noise(0.15, 0.25, 720);
       tone(129, 43, 0.81, 0.4, 'sine', 'fx', 0, 0.007);

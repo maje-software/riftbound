@@ -4,7 +4,7 @@ import { receiveCast } from '../render/performance.js';
 import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
 import { clearGore } from '../render/gore.js';
 import { playBloodScreech, playBloodVoiceNow, playNatureVoice, playSfx } from '../audio/audio.js';
-import { playBossVoice, hushVoice } from '../audio/bossVoices.js';
+import { playBossVoice, hushVoice, say } from '../audio/bossVoices.js';
 import { clearInput } from '../core/actions.js';
 import { eventVisibleTo, simEvents } from '../core/events.js';
 import { project, supportAt } from '../core/projection.js';
@@ -76,7 +76,7 @@ function applyEvent(e) {
       break;
     case 'speech':
       // The throne scene draws synchronized subtitles from its shared clock.
-      if (!e.clip?.startsWith('helix-throne')) showSpeech(e);
+      if (!e.clip?.startsWith('helix-throne') && !e.cinematic) showSpeech(e);
       if (e.clip) playBossVoice(e.clip);
       break;
     case 'voiceStop':
@@ -112,6 +112,9 @@ function applyEvent(e) {
     case 'ui':
       if (e.what === 'debugResult') refreshDebug(e.message);
       else applyUiChange(e.what);
+      break;
+    case 'deathCry':
+      say('hero', e.body === 'female' ? 'voice/hero-death-female' : 'voice/hero-death-male', 0.79);
       break;
     case 'death':
       onDeath();

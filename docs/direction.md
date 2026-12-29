@@ -85,7 +85,7 @@ Review the icons, drops and equipped models together at game size while idle, wa
 
 The dock floats above Skyreach. Enclosed halls revolve around a three-pronged iris. Side streets lead past moving freight, ceramic trees and the geared cliffs of Mount Crucible. Use the same floor boundaries for the scenery and navigation. Reserve the glowing gold markers for paths, objectives and treasure.
 
-[ORISON](../src/render/orison.js) keeps its face and reactor through all transformations. The moving halo, railguns, wings and paired dragon emitters carry [forked electric arcs](../src/render/orisonStorm.js). This electricity is part of the model. Floor warnings still come from the simulation. Radio calls use the Voices channel, captions and original synthetic speech. The twelve mechanical effects use Effects. The [script](../src/encounters/helixVoice.js) names the assets in public/assets/voice.
+[ORISON](../src/render/orison.js) keeps its face and reactor through all transformations. The moving halo, railguns, wings and paired dragon emitters carry [forked electric arcs](../src/render/orisonStorm.js). This electricity is part of the model. Floor warnings still come from the simulation. Radio calls use the Voices channel, captions and original synthetic speech. The fourteen mechanical effects use Effects. The [script](../src/encounters/helixVoice.js) names the assets in public/assets/voice.
 
 Mounts use front, rear and side poses. Keep the saddle, hands, legs, reins and weapon grip aligned through turns. The selector uses the same renderer as the world.
 
@@ -95,7 +95,7 @@ ORISON's [voice credits and processing notes](../public/assets/voice/ORISON-cred
 
 ### Score for the Helix Engine
 
-The six original pieces combine synthesized brass, choir, strings, distorted bass and percussion. The [music selector](../src/audio/music.js) follows each player's location and the shared raid state. The [player](../src/audio/tracks.js) resumes the first three pieces between rooms and restarts the final chamber cues on each pull. Radio dialogue lowers the music to 63% when voices are enabled. The last command has a dedicated musical lead-in.
+The seven original pieces combine synthesized brass, choir, strings, distorted bass and percussion. The [music selector](../src/audio/music.js) follows each player's location and the shared raid state. The [player](../src/audio/tracks.js) resumes the first three pieces between rooms and restarts the final chamber cues on each pull. Radio dialogue lowers the music to 63% when voices are enabled. The last command has a dedicated musical lead-in.
 
 | Track | Where it plays |
 | --- | --- |
@@ -105,5 +105,10 @@ The six original pieces combine synthesized brass, choir, strings, distorted bas
 | The Tenth Turn | The throne descent, falling silent for the knocks |
 | ORISON, Keeper of the Seal | Assault, Siege and Seraph |
 | Annihilation Mode | The three frames combining, with twelve beats before the drop |
+| The Wheel Stops | ORISON’s 26-second death cinematic |
 
 The speech and the Annihilation entrance follow the same clock as their animations. Keep `address`, `knocking`, `addressEnd` and `annihilationLead` in [world/helix.js](../src/world/helix.js) aligned with those recordings.
+
+The [death cinematic](../src/render/lastTurn.js) follows the shared raid clock. Nine seals fracture in accelerating sequence. The view pulls out to the darkening continent and then descends into the vortex. The final three lines use the same voice and captions as the throne address.
+
+Player death cries use the Voices channel. The character’s voice plays once on the lethal hit, including when downed in co-op. The party wipe screen does not repeat the cry.

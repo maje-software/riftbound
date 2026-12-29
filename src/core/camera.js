@@ -1,4 +1,5 @@
 // Where the camera stands for a player, and moving it there.
+import { vortex, unravelSeconds } from '../world/vortex.js';
 import { inAudience, helix, roomAt, throneHeight } from '../world/helix.js';
 import { abyss } from '../world/hadal.js';
 import { chartPoint, range } from '../world/soundings.js';
@@ -84,7 +85,11 @@ function openView(p, realm) {
   };
 }
 export function cameraFor(p) {
-  if (inAudience(p)) {
+  if (p.unravelAt) {
+    const q = clamp((state.time - p.unravelAt) / unravelSeconds, 0, 1);
+    return { x: p.x + (vortex.x - p.x) * q - W / 2, y: p.y + (vortex.y - p.y) * q - H / 2 - (p.z || 0) };
+  }
+  if (helix.mode === 'throne' && inAudience(p)) {
     const c = roomAt();
     return { x: c.x - W / 2, y: c.y - H / 2 - 144 - throneHeight(helix.timer) * 0.66 };
   }

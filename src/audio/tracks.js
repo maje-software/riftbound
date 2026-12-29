@@ -33,10 +33,12 @@ const SONGS = {
   helixPulse: 'helix-pulse.mp3',
   helixGuardians: 'helix-guardians.mp3',
   helixSeal: 'helix-seal.mp3',
+  helixFall: 'helix-fall.mp3',
   helixOrison: 'helix-orison.mp3',
   helixAnnihilation: 'helix-annihilation.mp3',
 };
 // Carry these movements forward between decks. The final chamber always opens on its first beat.
+const timed = new Set([SONGS.helixSeal, SONGS.helixFall]);
 const continuous = new Set([SONGS.helixAscent, SONGS.helixPulse, SONGS.helixGuardians]);
 const LEVEL = 0.4, // default song volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
@@ -50,7 +52,7 @@ function load(audio, file) {
   let s = songs.get(file);
   if (s) return s;
   const el = new Audio(globalThis.__riftArt?.['music-' + file] || (import.meta.env?.BASE_URL || './') + 'assets/music/' + file);
-  el.loop = file !== SONGS.helixSeal;
+  el.loop = !timed.has(file);
   el.preload = 'auto';
   s = {
     el,
@@ -82,16 +84,17 @@ export function prepareHelixSongs(audio, heard) {
   if (helix.step < 19 || helix.mode === 'cleared') return;
   if (helix.mode === 'battle') {
     if (helix.phase < 3) load(audio, SONGS.helixAnnihilation);
-  } else {
+    else load(audio, SONGS.helixFall);
+  } else if (helix.mode !== 'fall') {
     if (!heard && helix.mode !== 'throne') load(audio, SONGS.helixSeal);
     load(audio, SONGS.helixOrison);
   }
 }
-// Only the speech and the transformation have timed music. Correct a late download, a muted interval
+// Both cinematics and the transformation have timed music. Correct a late download, a muted interval
 // or a guest joining mid-scene against the shared clock. Leave the rest of the song free to loop.
 function syncCue(s, file) {
   if (s.restart) s.intro = file === SONGS.helixAnnihilation;
-  const at = file === SONGS.helixSeal ? helix.timer : s.intro ? Math.max(0, annihilationLead - helix.morph) : null;
+  const at = timed.has(file) ? helix.timer : s.intro ? Math.max(0, annihilationLead - helix.morph) : null;
   if (s.restart) s.el.currentTime = at ?? 0;
   // A paused campaign can keep playing music. Don't seek back to the same instant every frame.
   else if (at !== null && at !== s.lastMark && !s.el.seeking && Math.abs(at - s.el.currentTime) > 0.23) s.el.currentTime = at;

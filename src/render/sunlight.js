@@ -2,6 +2,7 @@
 import { canopyInfo, canopyModel, canopyWind } from './landscape.js';
 import { ridgeShadow } from './ridgeArt.js';
 import { paintCrown } from './pines.js';
+import { graftAt, paintGraft } from './riftGrafts.js';
 import { harbours } from '../world/harbours.js';
 import { ctx as g, cam, W, H, renderQuality, zoom, stillCanvas } from './canvas.js';
 import { hour, sunlight } from '../world/day.js';
@@ -132,13 +133,15 @@ function mask(kind) {
   });
 }
 function canopyShadow(tree, y) {
-  const { seed, variant } = canopyInfo(tree);
+  const { seed, variant, kind } = canopyInfo(tree);
+  const graft = graftAt(tree, kind, seed);
   const id = canopyModel(tree, tree.crown ?? variant);
   const image = sprite(
-    'tree' + id + '_' + (Math.floor(seed * 31) % 5),
+    graft === undefined ? 'tree' + id + '_' + (Math.floor(seed * 31) % 5) : 'graft' + graft,
     (c) => {
       c.translate(64, 123.52);
-      paintCrown(c, id, seed, 128);
+      if (graft === undefined) paintCrown(c, id, seed, 128);
+      else paintGraft(c, kind, graft, 128);
       c.globalCompositeOperation = 'source-in';
       c.fillStyle = '#100d23';
       c.fillRect(-64, -124, 128, 129);

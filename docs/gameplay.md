@@ -96,3 +96,7 @@ The [expedition](../src/encounters/helix.js) has six guardians before ORISON. Gu
 Each guardian awards a [named item](../src/items/helixLoot.js) and gold. The final kill also grants ORISON’s Heart, 2,000 gold in total, and the Eclipse Strider on first acquisition. The God Machine main hand attunes to the recipient’s class. Rail Strike accelerates weapon arts. Trinity adds a barrier, Ember and cooldown recovery. Their counters share the normal legendary hit and recovery rules.
 
 The Mounts tab in the field guide lists the character’s rides with animated previews and selection. Press Z to ride. The Eclipse Strider keeps the rider in the saddle during wing flight. The original wing unlock is still required.
+
+## Hunting after ORISON
+
+The [first wave](../src/enemies/horrors.js) includes the Ravel Widow, Choir of Teeth, Cradlebreaker and Pale Witness. Watch for tangling threads, repeating strikes, ground faults and eclipses. These level 65–75 elites return after 55 seconds. Each eligible participant receives experience, gold and two Grave Dust, with a 22% chance of an Epic relic.

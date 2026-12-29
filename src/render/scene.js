@@ -1,4 +1,6 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { breachedEarth, breachScenery } from './breachedEarth.js';
+import { drawVortex } from './vortex.js';
 import { drawAbyss } from './abyssGround.js';
 import { newFrame } from './tiles.js';
 import { arrangeCanopies, drawOutcrops } from './landscape.js';
@@ -181,6 +183,7 @@ function scene(realm, place) {
   openView(ctx);
   lightsForView();
   drawContinuousGround();
+  breachedEarth();
   lap('draw.ground');
   drawRivers();
   lap('draw.rivers');
@@ -240,6 +243,7 @@ function scene(realm, place) {
       a.above?.();
     }
   drawDepth();
+  drawVortex();
   outsideWayhouses();
   drawSkybreak();
   lap('draw.depth');
@@ -292,6 +296,7 @@ function scene(realm, place) {
 export function setupScene() {
   depthSource(drawQueuedGates);
   depthSource(provinceObjects);
+  depthSource(breachScenery);
   depthSource((add) => {
     for (const t of treesInView()) {
       const site = treeSites.get(t);

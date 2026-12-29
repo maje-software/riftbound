@@ -18,6 +18,7 @@ export const towers = [
 export const frames = ['ASSAULT', 'SIEGE', 'SERAPH', 'ANNIHILATION'];
 export const helix = {
   mode: 'idle',
+  unsealed: false,
   shields: 7,
   step: 0,
   timer: 0,
@@ -176,6 +177,8 @@ export function taskText() {
   switch (h.mode) {
     case 'ready':
       return 'Reach ' + c.name + ' · move to the centre';
+    case 'fall':
+      return 'The seals are failing';
     case 'throne':
       return 'Listen to ORISON';
     case 'battle':
@@ -210,5 +213,5 @@ export const knocking = [48.94, 49.92, 51.13];
 export const addressEnd = 64.6;
 // The downbeat follows the last word of the phase change. Used by the animation and the score.
 export const annihilationLead = 4.35;
-export const inAudience = (p) => helix.mode === 'throne' && aboard(p);
+export const inAudience = (p) => (helix.mode === 'throne' || helix.mode === 'fall') && aboard(p);
 export const throneHeight = (t) => 276 * (1 + Math.cos(Math.PI * Math.min(1, t / (addressEnd - 4))));

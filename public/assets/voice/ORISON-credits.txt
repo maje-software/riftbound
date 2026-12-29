@@ -14,3 +14,6 @@ The synthetic performance was edited for pacing, equalized, layered with
 a vocoder and low harmonics, and processed with reflections and glitch tails.
 WORLD pitch processing, synthetic breaths and mechanical throat sounds give
 ORISON an uneven, strained delivery.
+
+The two wordless hero death cries also use the credited synthetic voice
+model, with separate pitch, breath and resonance processing.

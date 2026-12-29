@@ -4,7 +4,7 @@ import { advanceShaft } from '../world/air.js';
 import { riskyDeck } from '../world/faults.js';
 import { advanceJump, tryFlip } from './jump.js';
 import { openLip } from '../world/brinks.js';
-import { falling, ledgeRisk } from './precipice.js';
+import { falling, ledgeRisk, unmakingFall } from './precipice.js';
 import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
 import { clearControls } from '../core/actions.js';
@@ -123,6 +123,7 @@ function afterMove() {
 // Runs on the player's own client in multiplayer: timers, input -> movement, dash, rock hopping, walk animation,
 // held basic attack. Called from update() at exactly the points where this code used to be inline.
 export function tickPlayerTimers(dt) {
+  if (unmakingFall()) return;
   player.inv = Math.max(0, player.inv - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   if (player.slowFor > 0) player.slowFor = Math.max(0, player.slowFor - dt);
@@ -172,7 +173,7 @@ function stayCaged() {
   }
 }
 export function updateLocalPlayer(dt) {
-  if (player.voyage) return;
+  if (player.unravelAt || player.voyage) return;
   if (player.shaftUntil) {
     advanceShaft(player, state.time);
     return;

@@ -35,12 +35,21 @@ const lines = {
   phase3: ['ORISON', 'Annihilation mode engaged. Total destruction imminent.'],
   critical: ['ORISON', 'I can feel my thoughts burning.'],
   victory: ['ORISON', 'I wanted to see the ground.'],
+  below: ['ORISON', 'I can hear them breathing.'],
+  free: ['ORISON', 'Forgive me.'],
   wipe: ['ORISON', 'I saved the moment you failed.'],
 };
 
 export const throneCaption = (i) => lines['throne' + i]?.[1] || '';
 
-export function helixLine(key, to) {
+export const lastWords = [
+  [0.42, 'victory'],
+  [3.04, 'below'],
+  [5.53, 'free'],
+];
+export const lastCaption = (key) => lines[key][1];
+
+export function helixLine(key, to, cinematic = false) {
   const [who, text] = lines[key];
-  emit({ type: 'speech', who, text, clip: 'helix-' + key, to });
+  emit({ type: 'speech', who, text, clip: 'helix-' + key, to, cinematic });
 }

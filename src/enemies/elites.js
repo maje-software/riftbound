@@ -23,6 +23,7 @@ import { eliteDrops } from '../items/trophies.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
 import { killXp } from '../player/progress.js';
+import { refugeAt } from '../world/refuges.js';
 import { inCity } from '../world/city.js';
 import { setSupport } from '../world/elevation.js';
 import { tryMove } from '../world/collision.js';
@@ -34,6 +35,10 @@ export const LEVEL_CAP = 75;
 // Health for a foe that should last `seconds` against one player of this level (and longer for a party).
 export const healthFor = (level, seconds) => Math.round(seconds * 2.4 * (28 + 4 * clamp(level, 1, LEVEL_CAP)));
 const COLORS = {
+  silk: '#ea94ff',
+  chorus: '#88f3f9',
+  cradle: '#ff788a',
+  oracle: '#ffe38b',
   ...{
     sun: '#ffb53c',
     sunlord: '#ffd27a',
@@ -48,17 +53,21 @@ const COLORS = {
 };
 // What the blows of each style are made of (the look of their warnings).
 const SCHOOLS = {
+  silk: 'void',
+  chorus: 'abyss',
+  cradle: 'magma',
+  oracle: 'dawn',
   ...{ ember: 'kiln', lion: 'kiln', twin: 'magma', sun: 'dawn', sunlord: 'dawn', bull: 'dawn', glass: 'rose', maw: 'lantern' },
   ...{ bog: 'thorn', spore: 'thorn', stag: 'winter', bear: 'winter', grave: 'abyss', bone: 'abyss' },
 };
 export const colorOf = (e) => COLORS[ROSTER[e.type].style] || '#ffd27a';
 
-export function makeElite(type, x, y, extra = {}) {
+export function makeElite(type, x, y, extra = {}, roll = simRng) {
   const d = ROSTER[type],
     hp = healthFor(d.level, d.seconds);
   return {
     ...{ kind: 'elite', type, x, y, homeX: x, homeY: y, hp, max: hp, r: d.r, speed: d.speed },
-    ...{ hit: 0, slow: 0, face: 0, act: '', cool: 1, seed: simRng() * 6.28, turn: 0, ready: false },
+    ...{ hit: 0, slow: 0, face: 0, act: '', cool: 1, seed: roll() * 6.28, turn: 0, ready: false },
     ai: { state: 'idle' },
     survivesWipe: !extra.quest,
     ...extra,
@@ -118,6 +127,87 @@ function rush(e, a, len, seconds) {
   mindOf(e).dash = { a, left: seconds, speed: len / seconds };
 }
 export const MOVES = {
+  // The widow stitches a lattice around where it expects you to be, then snaps its centre shut.
+  tangle: {
+    reach: 490,
+    wait: 0.83,
+    go(e, t) {
+      for (const side of [-1, 1]) {
+        const a = t.a + side * 0.72;
+        for (const offset of [-86, 86]) {
+          blow(e, {
+            kind: 'line',
+            x: t.lx - Math.cos(a) * 197 - Math.sin(a) * offset,
+            y: t.ly - Math.sin(a) * 197 + Math.cos(a) * offset,
+            len: 394,
+            a,
+            half: 16,
+            delay: side < 0 ? 0.83 : 1.12,
+            warns: true,
+          });
+        }
+      }
+      blow(e, { kind: 'circle', x: t.lx, y: t.ly, r: 80, delay: 1.67, warns: true });
+      return () => gameSfx('void');
+    },
+  },
+  // Three voices in canon. The third note lands in the space between the first two.
+  refrain: {
+    reach: 500,
+    wait: 0.75,
+    go(e, t) {
+      for (const [i, offset] of [-0.59, 0.59, 0].entries())
+        blow(e, { kind: 'cone', a: t.a + offset, w: 0.34, r: 570, delay: 0.75 + i * 0.32, warns: true });
+      return () => gameSfx('frost');
+    },
+  },
+  // A rolling fault travels under the target. Each eruption sends a second shock sideways.
+  fault: {
+    reach: 480,
+    wait: 0.79,
+    go(e, t) {
+      for (let i = 0; i < 5; i++) {
+        const x = e.x + Math.cos(t.a) * (72 + 104 * i),
+          y = e.y + Math.sin(t.a) * (72 + 104 * i);
+        blow(e, { kind: 'circle', x, y, r: 79, delay: 0.79 + i * 0.19, shake: 6, warns: true });
+        if (i % 2)
+          for (const side of [-1, 1])
+            blow(e, {
+              kind: 'line',
+              x,
+              y,
+              a: t.a + (side * Math.PI) / 2,
+              len: 175,
+              half: 24,
+              delay: 1.35 + i * 0.19,
+              lowPulse: true,
+            });
+      }
+      return () => gameSfx('slam');
+    },
+  },
+  // The orbital lenses cross at the point under the pupil and split into a second, rotated formation.
+  eclipse: {
+    reach: 485,
+    wait: 0.87,
+    go(e, t) {
+      blow(e, {
+        kind: 'blades',
+        x: t.x,
+        y: t.y,
+        a: t.a,
+        count: 5,
+        radius: 28,
+        reach: 224,
+        spin: 1.35,
+        lasts: 2.25,
+        delay: 0.87,
+        warns: true,
+      });
+      blow(e, { kind: 'donut', x: t.x, y: t.y, r0: 124, r: 245, delay: 2.55, warns: true });
+      return () => gameSfx('storm');
+    },
+  },
   bite: { reach: 60, wait: 0.35, go: (e, t) => blow(e, { kind: 'cone', a: t.a, w: 0.7, r: 78, delay: 0.35 }) },
   cleave: { reach: 135, wait: 0.62, go: (e, t) => blow(e, { kind: 'cone', a: t.a, w: 0.95, r: 120 + e.r * 1.6, delay: 0.62 }) },
   stomp: {
@@ -281,6 +371,7 @@ const reachable = (s, e) => {
     layerOf(p.y) === layerOf(e.y) &&
     pocketAt(p.x, p.y) === pocketAt(e.x, e.y) &&
     !asPlayer(s, unreachable) &&
+    !(e.horror && refugeAt(p.x, p.y)) &&
     !(inCity(p.x, p.y) && !e.quest)
   );
 };
@@ -497,6 +588,11 @@ function killElite(e) {
     eliteDrops(e, d);
   });
   if (d.xp >= 30) announce(d.name.toUpperCase() + ' HAS FALLEN');
+  if (e.horror) {
+    minds.delete(e);
+    winding.delete(e);
+    Object.assign(e, { turn: 0, cool: 1, ready: false, act: '', rooted: 0 });
+  }
   e.onDeath?.();
 }
 
@@ -529,6 +625,7 @@ export const eliteFight = {
   owns: (e) => e.kind === 'elite',
   updateMob: updateElite,
   kill: killElite,
+  returns: (e) => (e.horror ? 55 : 0),
   hazards: () => [
     ['Z', shapes],
     ['aura', auraPulses],

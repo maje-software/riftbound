@@ -1,4 +1,5 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { inVortex } from './vortex.js';
 import { footBlocks, onPeak, atSea, skybreakReady } from './relief.js';
 import { onSpine } from './gloam.js';
 import { courtWall } from './bloodCourt.js';
@@ -122,7 +123,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
     if (harbourWall(x, y, r)) return true;
     if (harbourPier(x, y, r)) return false;
   }
-  if (!overGap && inChasm(x, y, r)) return true;
+  if (!overGap && (inChasm(x, y, r) || inVortex(x, y, r))) return true;
   const face = !descending && scarpsReady && rockFace(x, y, r);
   if (face) {
     if (feet === -Infinity) return true;
@@ -148,7 +149,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
       const bucket = collisionGrid.get(gridKey(cx, cy));
       if (!bucket) continue;
       for (const o of bucket) {
-        if (o.tree && felled.has(o.tree)) continue;
+        if (o.tree && (felled.has(o.tree) || inVortex(o.tree.x, o.tree.y, 34))) continue;
         if (o.x2 !== undefined) {
           // a wall from (x, y) to (x2, y2)
           const wx = o.x2 - o.x,

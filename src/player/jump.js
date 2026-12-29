@@ -1,4 +1,5 @@
 // Controllable parabolic jump. Walking and dashing still obey walls, ledges and the underlying walkable layer.
+import { inVortex } from '../world/vortex.js';
 import { player, curSlot, state } from '../core/state.js';
 import { charging } from './onslaught.js';
 import { mayAct } from './ready.js';
@@ -144,7 +145,7 @@ export function advanceJump(dt) {
   player.jumpT = player.flipAt = 0;
   player.drumLaunch = false;
   const { x, y, r } = player;
-  if (openingAt(x, y) || inChasm(x, y) || fragileGap(x, y, state.time)) return; // The next ledge check begins a fall right now.
+  if (inVortex(x, y) || openingAt(x, y) || inChasm(x, y) || fragileGap(x, y, state.time)) return; // The next ledge check begins a fall right now.
   const drum = drumAt(x, y, r);
   if (drum) {
     // Settle a rim landing onto the floor, never inside the solid lip.

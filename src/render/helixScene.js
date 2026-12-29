@@ -25,6 +25,7 @@ import {
 import { ctx as g, W, H, cam, inView, zoom } from './canvas.js';
 import { at, tau, circle, line, plate, box, shine, fade, poly, floor } from './battlePaint.js';
 import { openView } from './effects.js';
+import { drawLastTurn } from './lastTurn.js';
 import { drawParty, drawCombat } from './actors.js';
 import { throneCaption } from '../encounters/helixVoice.js';
 import { drawThrone, drawArms } from './orisonThrone.js';
@@ -754,6 +755,7 @@ function descent(c) {
 }
 
 export function drawHelix() {
+  if (h.mode === 'fall') return drawLastTurn(h.timer);
   openView(g);
   const c = roomAt();
   abyss(c.color);

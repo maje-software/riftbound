@@ -195,6 +195,8 @@ export function endScreen() {
     home: returnStone().name || 'Emberwatch',
     cast: state.time - curSlot.blockedCast?.at < 6 ? curSlot.blockedCast.reason : null,
   };
+  // One cry on the lethal blow, even if a co-op revive follows. The later team wipe must not repeat it.
+  emit({ type: 'deathCry', to: [curSlot.id], body: player.bodyId });
   state.deathSequence = true;
   state.dead = true;
   player.hp = 0;

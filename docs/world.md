@@ -108,3 +108,9 @@ Each trial requires four 22-second cycles, the objective and destruction of the 
 The districts open to the east after their guardian falls. Explore the working railway, mechanical gardens and mountain switchbacks. Disable two relays in either order and take the lift as a group. Two caches per district grant personal first-find relics. The climb on Mount Crucible uses a projected slope, layered cliffs, parallax and walkable switchbacks on the same navigation plane. The west evacuation beacon returns a hero to Skyreach. Heroes retain the last checkpoint on re-entry. Clear ORISON to start a new expedition.
 
 At the centre of the God Machine, ORISON descends on a mechanical throne. A group hears the full address whenever at least one living participant is seeing it for the first time. The controls return as the throne opens. A group that has already heard the address can pull the boss immediately.
+
+## The Second Breach
+
+Killing ORISON permanently changes the host’s world. Ley fissures split the ground, roots and stones hang in the air and eyes track travellers through the old regions. The starting lands have some of the densest concentrations of horrors. Towns, roads and quest sites keep their locations.
+
+Find **The Unmaking** by the violet spiral on the surface map in the Shadow zone. Its [location](../src/world/vortexSurvey.js) depends on the world seed and leaves space around existing landmarks and routes. Walking stops at the lip. Flying across is safe. Jumping in or folding your wings over the opening pulls your character apart over 2.3 seconds, then sends you to the normal respawn. There is no destination below yet.

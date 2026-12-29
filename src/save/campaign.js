@@ -1,4 +1,5 @@
 // Builds, saves and restores the campaign record. Export and import are in ui/frontierPanel.js and ui/campaigns.js.
+import { isBreached, restoreBreach } from '../world/breach.js';
 import { returnSceptre } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
@@ -45,6 +46,7 @@ export function campaignData() {
   return {
     savedAt: Date.now(),
     sun: writeDay(),
+    unsealed: isBreached(),
     snow: writeSnowstorm(),
     seal: writeSeal(),
     supplies: saveRoutes(),
@@ -121,6 +123,7 @@ export function restoreSavedCampaign(now = false) {
     readDay(d.sun);
     readSnowstorm(d.snow);
     readSeal(d.seal);
+    restoreBreach(d);
     restoreRoutes(d.supplies);
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();

@@ -25,7 +25,9 @@ import {
   inAudience,
 } from '../world/helix.js';
 import { helixLoot, salvage } from '../items/helixLoot.js';
-import { helixLine } from './helixVoice.js';
+import { vortex, inVortex } from '../world/vortex.js';
+import { breakSeals, breaking, fallLength, ripTime, unmakingTime, endgameTime } from '../world/breach.js';
+import { helixLine, lastWords } from './helixVoice.js';
 import { salvo } from './helixArsenal.js';
 import { slots, asPlayer, player, curSlot, state } from '../core/state.js';
 import { freeFlight } from '../core/session.js';
@@ -131,7 +133,7 @@ function reset() {
   h.route = 0;
   const occupied = crew().length;
   const resume = ['district', 'lift', 'cleared'].includes(h.mode) ? h.mode : 'ready';
-  if (occupied && h.mode !== 'cleared') say('wipe');
+  if (occupied && h.mode !== 'cleared' && h.mode !== 'fall') say('wipe');
   erase();
   if (!occupied) {
     Object.assign(h, { mode: 'idle', shields: 7, step: 0, locks: 0, caches: 0, elapsed: 0 });
@@ -140,7 +142,7 @@ function reset() {
         e.hp = 0;
         e.rewarded = true;
       }
-  } else h.mode = resume;
+  } else h.mode = h.mode === 'fall' ? 'cleared' : resume;
 }
 function shield() {
   const group = exterior();
@@ -165,7 +167,7 @@ function board() {
   if (!progress().skyborne && !freeFlight) return toast('WINGS REQUIRED · DEFEAT THE ANCIENT ONE');
   if (h.shields) return toast('DESTROY THE THREE SHIELD GENERATORS');
   if (h.mode === 'throne') return toast('THE ENGINE IS SPEAKING · AIRLOCK SEALED');
-  if (h.mode === 'cleared' || flightWindow()) return toast('AIRLOCK SEALED · WAIT FOR THE DECK TO CLEAR');
+  if (h.mode === 'cleared' || h.mode === 'fall' || flightWindow()) return toast('AIRLOCK SEALED · WAIT FOR THE DECK TO CLEAR');
   if (h.mode === 'idle') {
     const saved = progress().helixStep || 0;
     const step = Number.isInteger(saved) && saved >= 0 && saved <= 20 ? saved : 0;
@@ -281,12 +283,15 @@ function spawnWave(c) {
 function audience(c, group) {
   resetClock();
   h.mode = 'throne';
+  takePlaces(c, group);
+  sound('helix-lift');
+}
+function takePlaces(c, group) {
   for (const [i, s] of group.entries())
     asPlayer(s, () => {
       teleportTo(c.x + 96 * (i - (group.length - 1) / 2), c.y + 168);
       faceThrone();
     });
-  sound('helix-lift');
 }
 // Guests predict their own facing and stride. Hold the same pose on both sides.
 function faceThrone() {
@@ -415,6 +420,7 @@ function update(dt) {
     h.route = 1;
   }
   if (h.mode === 'throne') return speak(c, dt, party);
+  if (h.mode === 'fall') return finalTurn(c, dt, party);
   const group = party.filter((s) => gap(c, s.avatar) < c.r + 48);
   if (h.mode === 'ready' && group.some((s) => gap(c, s.avatar) < c.r * 0.66)) awaken(c);
   if (h.mode === 'trial' && group.length) trial(c, group, dt);
@@ -533,6 +539,24 @@ function act(e, dt) {
   });
   e.cool = e.boss ? (e.enraged ? 2.3 : e.phase === 3 ? 3.25 : 3.45 + simRng() * 1.29) : 3.2 + simRng() * 1.2;
 }
+// Only the host advances the shared clock. Camera shots, the score and captions read the same time on every client.
+function finalTurn(c, dt, party) {
+  const from = h.timer;
+  // End jumps, wing flight and projectiles on the next encounter tick, outside damage resolution.
+  if (!from) takePlaces(c, party);
+  for (const s of party) asPlayer(s, faceThrone);
+  h.timer += dt;
+  const crossed = (at) => from < at && h.timer >= at;
+  for (const [at, key] of lastWords) if (crossed(at)) helixLine(key, recipients(), true);
+  for (const at of breaking) if (crossed(at)) sound('helix-fracture');
+  if (crossed(ripTime)) sound('helix-thunder');
+  if (crossed(unmakingTime)) sound('helix-abyss');
+  if (crossed(endgameTime)) sound('helix-knock');
+  if (h.timer < fallLength) return;
+  h.mode = 'cleared';
+  h.timer = 0;
+  announce('THE SECOND BREACH · THE UNMAKING IS MARKED ON YOUR MAP');
+}
 function kill(e) {
   burst(e.x, e.y, '#a5efff', 18);
   if (e.model === 10) {
@@ -549,16 +573,31 @@ function kill(e) {
     announce('TWIN REBOOT · 18 SECONDS');
     return;
   }
+  if (e.model === 6 && h.mode !== 'battle') return;
   const deck = e.model,
     district = deck % 2 === 1;
   erase();
-  h.mode = deck === 6 ? 'cleared' : district ? 'district' : 'lift';
+  h.mode = deck === 6 ? 'fall' : district ? 'district' : 'lift';
   h.route = 0;
   h.alert = 4;
   h.fallX = e.x;
   h.fallY = e.y;
   sound('helix-collapse');
-  say(deck === 6 ? 'victory' : 'kill' + deck);
+  if (deck !== 6) say('kill' + deck);
+  else if (!h.unsealed) {
+    // Commit the change on the lethal blow. Saving or disconnecting during the film cannot undo the kill.
+    breakSeals();
+    for (const s of slots) {
+      if (joins(s)) continue;
+      asPlayer(s, () => {
+        // A player exploring the other side of the world did not choose to jump into a new pit.
+        if (!state.dead && !player.alt && inVortex(player.x, player.y, player.r)) {
+          teleportTo(vortex.x, vortex.y + vortex.ry + 76);
+        }
+        toast('ORISON HAS FALLEN · THE RIFT IS OPEN');
+      });
+    }
+  }
   for (const s of crew())
     asPlayer(s, () => {
       progress().helixDistrict = district;
@@ -627,6 +666,8 @@ export const helixFight = {
         : '',
   journal: () => ({
     title: 'The Helix Engine',
-    text: 'Fly east and slightly south from Skyreach Sanctum. Break three generators to board. Raid seven decks and three open districts. The machine remembers every room you clear.',
+    text: h.unsealed
+      ? 'ORISON has fallen. The Unmaking has opened in the Shadow zone. Look for a violet spiral on the surface map. Hunt the horrors along the old roads.'
+      : 'Fly east and slightly south from Skyreach Sanctum. Break three generators to board. Raid seven decks and three open districts. The machine remembers every room you clear.',
   }),
 };

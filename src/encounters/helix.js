@@ -527,7 +527,7 @@ function act(e, dt) {
     h.purge = 5.4;
     e.purgeIn = e.phase === 3 ? 14 : 21;
     sound('helix-alarm');
-    announce('DECK PURGE · HOLD SPACE TO FLY');
+    if (e.model === 3) announce('DECK PURGE · HOLD SPACE TO FLY');
   }
   if (e.model === 6) return driveOrison(e, targets, dt, sound, walk, fireMech);
   if (e.rush > 0) {

@@ -143,7 +143,12 @@ export function drawDanger() {
       ctx.stroke();
     }
   }
-  if (s.reckoning || s.emitter != null) {
+  // ORISON keeps the danger ring at the feet and the cast names on the boss bar.
+  if (s.emitter != null) {
+    ctx.restore();
+    return;
+  }
+  if (s.reckoning) {
     bossCountdown(s, left);
     ctx.restore();
     return;
@@ -191,8 +196,7 @@ function bossCountdown(s, left) {
   ctx.fillText(title, 5, 4);
   ctx.font = 'bold 11px sans-serif';
   ctx.fillStyle = col;
-  const cue = s.emitter == null ? escapeCue[s.kind] : s.kind === 'blades' ? 'SAW' : s.kind.toUpperCase();
-  ctx.fillText(cue, 31 - w, 4, 39);
+  ctx.fillText(escapeCue[s.kind], 31 - w, 4, 39);
   ctx.fillStyle = urgent ? '#ffb092' : '#fff6d3';
   ctx.fillText(Math.max(0.1, left).toFixed(1) + 's', w - 25, 4);
 }

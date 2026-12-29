@@ -15,7 +15,6 @@ import {
   gate,
   node,
   taskText,
-  frames,
   quotas,
   address,
   addressEnd,
@@ -623,10 +622,10 @@ function overlays(c) {
         y = cam.y + H * (0.5 + 0.49 * cos(i * 36 + t * 12));
       box(x, y, W * 0.26, (i % 5) * 4 + 2, i % 2 ? '#ff315a45' : '#29faff3f');
     }
-    plate('ORISON  /  ' + frames[h.phase], player.x, player.y - 146, red);
   }
   if (h.purge > 0) {
-    plate('HOLD SPACE  ·  ' + h.purge.toFixed(1), player.x, player.y - 162, player.flying && player.alt >= 0.12 ? mint : red);
+    if (c.deck !== 6)
+      plate('HOLD SPACE  ·  ' + h.purge.toFixed(1), player.x, player.y - 162, player.flying && player.alt >= 0.12 ? mint : red);
     return;
   }
   if (h.mode === 'battle' && gap(player, c) < c.r) return;
@@ -651,7 +650,7 @@ function overlays(c) {
   }
 }
 function consoleBar(c) {
-  if (h.mode === 'battle' && !h.purge) return;
+  if (h.mode === 'battle' && (c.deck === 6 || !h.purge)) return;
   const w = Math.min(414, innerWidth * 0.6);
   if (w < 215) return;
   const title = h.mode === 'district' ? zone().name : c.title;

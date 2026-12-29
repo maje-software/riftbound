@@ -68,7 +68,7 @@ export const CLASS_DEFS = {
       'Grave Pact · summon a wraith and slow foes',
     ],
     sounds: ['ember', 'raise', 'raise', 'heal', 'void'],
-    cost: [5.5, 10, 12, 12, 9],
+    cost: [0, 10, 12, 12, 9],
     cd: [0.9, 8, 7.5, 5.5, 3],
   },
   mage: {
@@ -100,7 +100,7 @@ export const CLASS_DEFS = {
       'Blink · frost burst at both ends',
     ],
     sounds: ['ember', 'frost', 'warning', 'heal', 'void'],
-    cost: [6, 9, 13, 12.5, 8],
+    cost: [0, 9, 13, 12.5, 8],
     cd: [0.74, 1.8, 6, 5.5, 3],
   },
   shadowstalker: {
@@ -133,7 +133,7 @@ export const CLASS_DEFS = {
       'Death Mark · spend Edges, strike and vanish',
     ],
     sounds: ['iceslash', 'storm', 'iceslash', 'heal', 'void'],
-    cost: [4, 8, 10, 12, 6],
+    cost: [0, 8, 10, 12, 6],
     cd: [0.62, 6, 5, 7, 5],
   },
   hemomancer: {
@@ -165,7 +165,7 @@ export const CLASS_DEFS = {
       'Blood Reservoir · Store excess healing. Recast to release.',
     ],
     sounds: ['ember', 'heal', 'wave', 'raise', 'heal'],
-    cost: [5, 13, 10, 10, 15],
+    cost: [0, 13, 10, 10, 15],
     cd: [0.92, 6, 7, 12, 14],
   },
   ranger: {
@@ -197,7 +197,7 @@ export const CLASS_DEFS = {
       'Barbed Volley · pin enemies at your cursor',
     ],
     sounds: ['iceslash', 'storm', 'raise', 'heal', 'dash'],
-    cost: [5.5, 11, 12, 12, 8],
+    cost: [0, 11, 12, 12, 8],
     cd: [0.6, 6, 9, 6, 3],
   },
 };

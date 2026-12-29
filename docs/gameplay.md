@@ -21,6 +21,8 @@ Use [class abilities](../src/player/abilities/), [specialisation signatures](../
 
 ## Mounted and flying combat
 
+Aimed Shot, Soulbolt, Arcane Bolt, Sanguine Orb and both forms of Nightblades cost zero Ember. Cleave retains its melee cost.
+
 Basic attacks, class abilities, legendary weapon arts, signatures and ultimates work in the saddle or with wings out. Casting interrupts the whistle while summoning a mount. Taking damage keeps you in the saddle and restarts the five-second wait before mounting again. Dashing, falling or going down dismounts you. Normal costs, cooldowns, melee reach, terrain cover, fall restrictions and boss flight ceilings still apply.
 
 - [Ranger](../src/player/abilities/ranger.js) keeps the selected world point through a moving draw in the saddle or in flight. Changing layers or teleporting cancels a pending release. On foot the original draw angle holds.
@@ -94,7 +96,7 @@ The effect does not stack. Friendly units, residents, practice targets and kills
 
 The [expedition](../src/encounters/helix.js) has six guardians before ORISON. Guardians use their own [attack patterns](../src/encounters/helixArsenal.js) and the common shape renderer. Hold Space with wings through Deck Purge. Ordinary jumps do not clear its altitude check. ORISON changes from Assault to Siege at 75% health, Seraph at 50% and Annihilation at 25%. Damage stops at mode boundaries during transitions.
 
-ORISON has **601,200 health solo**. Each additional living player aboard at the pull adds 68% of that amount. Each of the first three forms shuffles six [attacks](../src/world/orison.js) before repeating. Watch the charge strips under the health bar.
+ORISON has **601,200 health solo**. Each additional living player aboard at the pull adds 68% of that amount. Each of the first three forms shuffles six [attacks](../src/world/orison.js) before repeating. Watch the charge strips under the health bar. ORISON’s attack names and phase changes stay on the HUD, with only a danger ring at the hero’s feet.
 
 - **Assault** lunges down marked lanes, sweeps both swords and cuts through remembered positions.
 - **Siege** alternates rail lanes, walks explosions across the floor and drives moving walls through the room.

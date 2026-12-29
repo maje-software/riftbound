@@ -712,14 +712,20 @@ export function debugHelix({ id, at, final }) {
     clearMachines();
     finishCycle(roomAt());
     if (h.mode === 'trial') return report('Cycle ' + h.wave + ' of 4 complete.');
-  } else if (id === 'ending' || id === 'throne') {
+  } else if (id === 'ending' || id === 'throne' || id === 'replay') {
     if (curSlot.remote) return report('Only the host can move the raid.');
     if (h.mode === 'fall' || h.mode === 'throne') return report('Wait for the cinematic to finish.');
     if (encounterActive('helix')) return report('Finish the other encounter first.');
     if (!aboard(player) && crew().length) return report('Join the active expedition first.');
     if (h.mode === 'idle') reset();
     Object.assign(h, { step: 20, shields: 0, locks: 0, caches: 0, route: 0 });
-    if (id === 'throne') {
+    if (id === 'replay') {
+      // Force this audience only. Keep the saved checkpoint and normal retry behaviour.
+      erase();
+      const group = living();
+      if (!aboard(player)) group.push(curSlot);
+      audience(roomAt(), group);
+    } else if (id === 'throne') {
       // Leave everyone's saved checkpoint and first audience intact.
       erase();
       h.mode = 'ready';

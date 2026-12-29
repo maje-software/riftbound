@@ -87,6 +87,7 @@ export function mountDebug(el) {
       <strong>Helix Engine</strong>
       <button data-helix="cycle" title="Skip one of four cycles in an active trial">Finish platform cycle</button>
       <button data-helix="throne" title="Bring the raid to the west checkpoint outside ORISON’s pull range">Teleport to ORISON</button>
+      <button data-helix="replay" title="Bring the raid to the throne and replay the full speech before combat">Replay ORISON intro</button>
       <button data-helix="ending">Play ORISON finale &amp; unlock endgame</button>
       <button data-helix="rim">Teleport to the Unmaking</button>
       <small>Host controls the raid. The finale permanently opens the Rift for this campaign without granting loot.</small>

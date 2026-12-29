@@ -299,9 +299,23 @@ try {
     check(loop === audio.orison, 'Combat loop was requeued during frame drift');
   });
 
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const { a, audio, h, raid, state, localSlot, enter, tick, queueAction, boss, check, teleportTo, flushEvents } = O;
     const dt = 1 / 60;
+    raid.reset();
+    const saved = localSlot.progress.helixStep;
+    const { mountDebug } = await import('/src/ui/debugMenu.js');
+    const panel = document.createElement('div');
+    mountDebug(panel);
+    panel.querySelector('[data-helix="replay"]').click();
+    __riftboundDebug.step(dt);
+    a.updateAudio();
+    check(localSlot.progress.orisonHeard && localSlot.progress.helixStep === saved, 'Replay changed progress');
+    check(h.mode === 'throne' && h.timer < 0.1 && !boss() && audio.orison.playing.size === 18, 'Replay missed intro');
+    for (let i = 0; i < 3876; i++) tick();
+    flushEvents();
+    a.updateAudio();
+    check(h.mode === 'battle' && boss() && h.knocks === 3, 'Replay did not reach combat');
     raid.reset();
     localSlot.progress.orisonHeard = false;
     enter();

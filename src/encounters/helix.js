@@ -18,11 +18,15 @@ import {
   node,
   taskText,
   quotas,
+  address,
+  knocking,
+  addressEnd,
+  inAudience,
 } from '../world/helix.js';
 import { helixLoot, salvage } from '../items/helixLoot.js';
 import { helixLine } from './helixVoice.js';
 import { salvo } from './helixArsenal.js';
-import { slots, asPlayer, player, curSlot } from '../core/state.js';
+import { slots, asPlayer, player, curSlot, state } from '../core/state.js';
 import { freeFlight } from '../core/session.js';
 import { eidOf } from '../core/ids.js';
 import { simRng } from '../core/seed.js';
@@ -95,6 +99,8 @@ function spawn(model, pos, twin = 0) {
 const resetClock = () =>
   Object.assign(h, {
     timer: 0,
+    speech: 0,
+    knocks: 0,
     wave: 0,
     beat: 0,
     hits: 0,
@@ -157,6 +163,7 @@ function board() {
   if (encounterActive('helix')) return fightBusyToast();
   if (!progress().skyborne && !freeFlight) return toast('WINGS REQUIRED · DEFEAT THE ANCIENT ONE');
   if (h.shields) return toast('DESTROY THE THREE SHIELD GENERATORS');
+  if (h.mode === 'throne') return toast('THE ENGINE IS SPEAKING · AIRLOCK SEALED');
   if (h.mode === 'cleared' || flightWindow()) return toast('AIRLOCK SEALED · WAIT FOR THE DECK TO CLEAR');
   if (h.mode === 'idle') {
     const saved = progress().helixStep || 0;
@@ -189,6 +196,7 @@ function site() {
 function hint() {
   if (!aboard(player))
     return gap(player, uplink) < 145 ? (h.shields ? 'E · INSPECT THE SHIELD' : 'E · BOARD THE HELIX ENGINE') : '';
+  if (inAudience(player)) return '';
   if (gap(player, checkpoint()) < 88) return 'E · EVACUATE TO SKYREACH';
   if (h.mode === 'district') {
     const i = site();
@@ -267,10 +275,42 @@ function spawnWave(c) {
   for (let i = 0; i < size; i++) spawn(7 + ((i + h.wave + c.deck) % 3), orbit(c, a + i * 1.75, c.r - 128));
   sound('helix-drone');
 }
+// There is no combat entity during the address. Pre-cast fields and companions
+// cannot acquire a target. The final descent ends where the real chassis spawns.
+function audience(c, group) {
+  resetClock();
+  h.mode = 'throne';
+  for (const [i, s] of group.entries())
+    asPlayer(s, () => {
+      teleportTo(c.x + 96 * (i - (group.length - 1) / 2), c.y + 168);
+      faceThrone();
+    });
+  sound('helix-lift');
+}
+// Guests predict their own facing and stride. Hold the same pose on both sides.
+function faceThrone() {
+  player.face = -Math.PI / 2;
+  player.walkBlend = 0;
+  state.moveTarget = null;
+}
+function speak(c, dt, party) {
+  for (const s of party) asPlayer(s, faceThrone);
+  h.timer += dt;
+  if (h.timer >= address[h.speech]) say('throne' + h.speech++);
+  if (h.timer >= knocking[h.knocks]) {
+    quake(4 + h.knocks++ * 1.5);
+    sound('helix-knock');
+  }
+  if (h.timer < addressEnd) return;
+  for (const s of party) s.progress.orisonHeard = true;
+  h.timer = 0;
+  awaken(c);
+}
 function awaken(c) {
+  if (c.deck === 6 && c.task === 'boss' && living().some((s) => !s.progress.orisonHeard)) return audience(c, living());
   if (c.task === 'boss') {
     h.mode = 'battle';
-    spawn(c.deck, orbit(c, c.deck === 2 ? -0.92 : 0, 196));
+    spawn(c.deck, c.deck === 6 ? c : orbit(c, c.deck === 2 ? -0.92 : 0, 196));
     if (c.deck === 2) spawn(2, orbit(c, 0.92, 196), 1);
     say('boss' + c.deck);
   } else {
@@ -373,6 +413,7 @@ function update(dt) {
     guardDistrict();
     h.route = 1;
   }
+  if (h.mode === 'throne') return speak(c, dt, party);
   const group = party.filter((s) => gap(c, s.avatar) < c.r + 48);
   if (h.mode === 'ready' && group.some((s) => gap(c, s.avatar) < c.r * 0.66)) awaken(c);
   if (h.mode === 'trial' && group.length) trial(c, group, dt);
@@ -409,7 +450,7 @@ function transform(e) {
   const phase = e.phase + 1;
   if (phase > 3 || e.hp > Math.round((e.max * (4 - phase)) / 4) + 0.001) return;
   h.phase = e.phase = phase;
-  h.morph = e.morph = 3;
+  h.morph = e.morph = e.morphDuration = phase === 3 ? 4.35 : 3;
   e.cool = 0.44;
   e.purgeIn = 4;
   e.casts = 0;
@@ -529,6 +570,10 @@ export const helixFight = {
   id: 'helix',
   state: h,
   joins,
+  suspended: () => inAudience(player),
+  guestTick() {
+    if (inAudience(player)) faceThrone();
+  },
   cage: () => (h.mode === 'battle' && aboard(player) ? roomAt() : null),
   owns: unit,
   busy: () => h.mode !== 'idle',

@@ -1,4 +1,5 @@
 // Sound channels, synthesized cues, mute and music scheduling.
+import { helix, aboard, inAudience, address } from '../world/helix.js';
 import { oceanField, seaSound } from './ocean.js';
 import { breakers } from './surf.js';
 import { nightScore, evening } from './evening.js';
@@ -47,6 +48,10 @@ let aheadAt = 0;
 function fetchAhead(now) {
   if (now < aheadAt) return;
   aheadAt = now + 4;
+  if (helix.step >= 18 && aboard(player)) {
+    if (!localSlot.progress.orisonHeard || inAudience(player)) prepareLines('voice/helix-throne', address.length);
+    prepareLines('voice/helix-phase', 3, 1);
+  }
   if (dungeonInside(player.x, player.y)) prepareLines(AURALON, 4);
   else if (nearBloodAltar(player)) prepareLines(AMATHIS, 8);
 }
@@ -309,7 +314,7 @@ export function updateAudio() {
     };
   set(audio.master, audible() ? MASTER * frontSettings.master : 0);
   set(audio.voice, frontSettings.voices);
-  set(audio.music, alive ? frontSettings.music : 0);
+  set(audio.music, alive ? frontSettings.music * (inAudience(player) ? 0.23 : 1) : 0);
   set(audio.fx, alive ? frontSettings.fx : 0);
   set(audio.ambience, alive ? frontSettings.ambience : 0);
   // Known before the silence below: a fight's song keeps its place while nothing is heard.

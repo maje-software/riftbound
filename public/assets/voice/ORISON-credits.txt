@@ -1,0 +1,14 @@
+ORISON — The Helix Engine
+
+Original Riftbound dialogue and synthetic voice direction.
+Speech synthesized locally with sherpa-onnx and Piper en_US-libritts-high.
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+
+Training corpus credited by the model card
+LibriTTS, Heiga Zen et al. (2019), train-clean-360
+https://www.openslr.org/60/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The synthetic performance was edited for pacing, equalized, layered with
+a vocoder and low harmonics, and processed with reflections and glitch tails.

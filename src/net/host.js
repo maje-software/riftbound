@@ -1,5 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
-import { aboard, flightWindow, helixWall } from '../world/helix.js';
+import { aboard, flightWindow, helixWall, inAudience } from '../world/helix.js';
 import { confirmPulse } from '../enemies/auras.js';
 import { charging } from '../player/onslaught.js';
 import { wingSigil } from '../player/appearance.js';
@@ -86,6 +86,7 @@ function welcomeBack(slot, from, key) {
 // short path, using the last accepted support, before committing ANY of the move.
 // A surface ID is a consistency check only. Never adopt an elevation sent by a guest.
 function validSupport(a, d, mayFly) {
+  if (inAudience(a)) return d.x === a.x && d.y === a.y && !d.al && !d.fl;
   if (aboard(d)) {
     if (helixWall(d.x, d.y, a.r)) return false;
     if (d.al || d.fl) return mayFly && d.al <= 0.3 && (flightWindow() || (!d.fl && d.al <= a.alt));

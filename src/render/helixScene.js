@@ -17,11 +17,18 @@ import {
   taskText,
   frames,
   quotas,
+  address,
+  addressEnd,
+  throneHeight,
+  knocking,
 } from '../world/helix.js';
 import { ctx as g, W, H, cam, inView, zoom } from './canvas.js';
 import { at, tau, circle, line, plate, box, shine, fade, poly, floor } from './battlePaint.js';
 import { openView } from './effects.js';
 import { drawParty, drawCombat } from './actors.js';
+import { throneCaption } from '../encounters/helixVoice.js';
+import { drawThrone, drawArms } from './orisonThrone.js';
+import { drawMech } from './helixMechs.js';
 import { drawDistrict } from './helixDistrict.js';
 
 const { sin, cos, PI } = Math,
@@ -671,6 +678,81 @@ function consoleBar(c) {
     box(-half + 15, 21, (w - 30) * f, 3, k);
   });
 }
+// Only a projection occupies the dais until the speech finishes. Its feet settle at the boss spawn.
+function descent(c) {
+  const t = h.timer,
+    height = throneHeight(t),
+    y = c.y - height;
+  const release = Math.min(1, Math.max(0, (t - addressEnd + 4) / 4));
+  const seated = 1 - release * release * (3 - 2 * release);
+  const a = Math.min(1, t / 1.4);
+  box(cam.x - 30, cam.y - 30, W + 60, H + 60, '#06061975');
+  at(c.x, c.y, 1, 0, () => {
+    circle(0, 0, 215, 100, '#05041388', 0, c.color + '75', 3);
+    shine(0, 0, 430, c.color + '60');
+    for (const hit of knocking) {
+      const since = t - hit;
+      if (since > 0 && since < 1) {
+        const r = 160 + since * 690;
+        circle(0, 0, r, r * 0.71, null, 0, '#ff895abf', 10 * (1 - since));
+      }
+    }
+    for (const s of [-1, 1]) {
+      line('#dd845055', 4, s * 320, -1100, s * 320, 0);
+      for (let i = 0; i < 16; i++) {
+        const f = (t * 0.31 + i / 16) % 1;
+        box(s * (320 + sin(71 * i) * 30), -1000 * f, 3, 14, gold + '8e');
+      }
+    }
+  });
+  drawThrone(c.x, y, t, release);
+  drawMech({
+    x: c.x,
+    y,
+    r: 99,
+    kind: 'helixMech',
+    model: 6,
+    hp: 1,
+    max: 1,
+    phase: 0,
+    anim: t,
+    face: PI / 2 + sin(t * 0.93) * 0.3,
+    seated,
+    flash: 0,
+  });
+  drawArms(c.x, y, t, release);
+  drawParty();
+  at(cam.x, cam.y, 1 / zoom, 0, () => {
+    const width = W * zoom,
+      height = H * zoom,
+      band = Math.min(115, height * 0.155),
+      mid = width / 2;
+    box(-3, -3, width + 6, band * 0.6, '#050613ed');
+    box(-3, height - band, width + 6, band + 3, '#050613ed');
+    box(0, height - band, width, 1, c.color + '60');
+    box(0, height - band, (width * t) / addressEnd, 2, gold);
+    g.globalAlpha *= a;
+    label('O R I S O N    /    THE HELIX ENGINE', mid, band * 0.35, Math.min(16, width / 32), gold);
+    const i = address.findLastIndex((start) => start <= t);
+    if (i < 0) return;
+    const text = throneCaption(i);
+    const font = Math.min(23, Math.max(13, height / 36), width / 26);
+    g.font = font + 'px Georgia,serif';
+    const rows = [''];
+    for (const word of text.split(' ')) {
+      const line = (rows.at(-1) + ' ' + word).trim();
+      if (g.measureText(line).width > width * 0.85) rows.push(word);
+      else rows[rows.length - 1] = line;
+    }
+    g.globalAlpha *= Math.min(1, (t - address[i]) / 0.15, ((address[i + 1] || addressEnd) - t) / 0.26);
+    g.textAlign = 'center';
+    g.fillStyle = bright;
+    rows.forEach((line, j) =>
+      g.fillText(line, mid, height - band * 0.5 + (j - (rows.length - 1) / 2) * font * 1.25 + font * 0.33),
+    );
+  });
+}
+
 export function drawHelix() {
   openView(g);
   const c = roomAt();
@@ -688,6 +770,11 @@ export function drawHelix() {
     const d = zone();
     link(c, { x: d.x - 2340, y: d.y, r: 0 }, false);
     drawDistrict(d);
+  }
+  if (h.mode === 'throne') {
+    descent(c);
+    g.restore();
+    return;
   }
   stations(c);
   collapse(c);

@@ -15,7 +15,7 @@ export const towers = [
   ['Time Division', 'Rewind', 'Causal Loop', 'Janus', '#8db3ff', 'escort', 'code'],
   ['God Machine', 'Last Firewall', 'Root Access', 'ORISON', '#ff5578', 'switch', 'circuit'],
 ];
-export const frames = ['ASSAULT', 'SIEGE', 'SERAPH', 'TRINITY'];
+export const frames = ['ASSAULT', 'SIEGE', 'SERAPH', 'ANNIHILATION'];
 export const helix = {
   mode: 'idle',
   shields: 7,
@@ -26,6 +26,8 @@ export const helix = {
   beat: 0,
   hits: 0,
   held: 0,
+  speech: 0,
+  knocks: 0,
   purge: 0,
   lift: 0,
   target: 0,
@@ -174,6 +176,8 @@ export function taskText() {
   switch (h.mode) {
     case 'ready':
       return 'Reach ' + c.name + ' · move to the centre';
+    case 'throne':
+      return 'Listen to ORISON';
     case 'battle':
       return h.purge > 0 ? 'Hold Space · spread your wings' : c.deck === 6 ? 'ORISON · ' + frames[h.phase] : 'Defeat ' + c.name;
     case 'lift':
@@ -199,3 +203,10 @@ export function taskText() {
   }
   return '';
 }
+
+// Seconds from the moment the party takes its place below the throne.
+export const address = [1.6, 5.65, 11.25, 16.7, 23, 28.8, 35.4, 42, 46.8, 52.7, 58.3];
+export const knocking = [48.94, 49.92, 51.13];
+export const addressEnd = 64.6;
+export const inAudience = (p) => helix.mode === 'throne' && aboard(p);
+export const throneHeight = (t) => 276 * (1 + Math.cos(Math.PI * Math.min(1, t / (addressEnd - 4))));

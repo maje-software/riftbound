@@ -103,9 +103,9 @@ function seraph({ t, k }, amount, trinity, c) {
   });
   g.restore();
 }
-function leg({ t, k, step, lift }, siege, fly, split, c, s) {
-  const x = 63 + siege * 31 + split * 40 + step * s * (1 - fly) * 7;
-  const y = 126 - siege * 35 + fly * 14 - 11 * Math.max(lift * s, 0) * (1 - fly) + 3 * sin(3 * t);
+function leg({ t, k, step, lift, e }, siege, fly, split, c, s) {
+  const x = 63 + 19 * (e.seated || 0) + siege * 31 + split * 40 + step * s * (1 - fly) * 7;
+  const y = 126 - 11 * (e.seated || 0) - siege * 35 + fly * 14 - 11 * Math.max(lift * s, 0) * (1 - fly) + 3 * sin(3 * t);
   ray(18, 29, x, y, ink, 34);
   ray(18, 29, x, y, metal, 25);
   at(x, y, -0.18 + fly * 0.44 - siege * 0.16, 1.36 + siege * 0.35, 1.14 - 0.33 * siege, () => {
@@ -223,7 +223,7 @@ function saber(c) {
   diamond(0, -76, 14, 25, gilt, ink);
   diamond(0, -76, 7, 18, c);
 }
-function fists({ k, t }, power, split, fly, c, s) {
+function fists({ k, t, e }, power, split, fly, c, s) {
   const x = 115 + 36 * power + 44 * split + 13 * fly,
     y = 41 + sin(2.6 * t + s) * 9 - 20 * fly - 37 * k;
   const elbow = x - 21;
@@ -232,7 +232,7 @@ function fists({ k, t }, power, split, fly, c, s) {
   joint(elbow, -16, 20, c);
   ray(elbow, -16, x, y, ink, 32);
   at(x, y, -0.22 + 0.08 * sin(t * 2 + s), 1, 1, () => {
-    if (power > 0.04)
+    if (power > 0.04 && !e.seated)
       at(4, 29, -0.55 + 0.115 * sin(t * 2 + s) - 1.41 * k, 1, power, () => {
         piece('starblade' + c, () => saber(c));
         const flareTone = fly > 0.45 ? ice : c;
@@ -271,7 +271,7 @@ function glitch(t, power) {
 export function orison(pose) {
   const { e, t, k, look } = pose;
   const phase = e.phase || 0,
-    morph = e.morph > 0 ? Math.min(1, e.morph / 3) : 0;
+    morph = e.morph > 0 ? Math.min(1, e.morph / (e.morphDuration || 3)) : 0;
   const split = sin(PI * morph);
   const next = 0.5 + 0.5 * cos(PI * morph);
   const mode = (values) => values[Math.max(phase - 1, 0)] * (1 - next) + values[phase] * next;
@@ -280,7 +280,7 @@ export function orison(pose) {
     fly = mode([0, 0, 1, 1]),
     trinity = mode([0, 0, 0, 1]);
   const c = [crimson, '#ff9732', violet, pink][phase];
-  const y = -174 + 48 * siege * (1 - fly) - 34 * fly + 5 * sin(t * 3) - 16 * split;
+  const y = -174 + 9 * (e.seated || 0) + 48 * siege * (1 - fly) - 34 * fly + 5 * sin(t * 3) - 16 * split;
   const boost = e.critical ? 1 : k;
   at(0, y, 0, 1, 1, () => {
     crown(t, siege, fly, trinity, split, boost, c);
@@ -298,7 +298,7 @@ export function orison(pose) {
     });
     at(0, -5, 0, 1.24 + 0.14 * siege, 1.33, () => piece('thorax' + c, () => breast(c)));
     singularity(t, k, c, trinity, split, e.critical);
-    at(look * 10, -79 - 23 * split - 4 * sin(2 * t) + k * 5, look * 0.055, 1.15, 1.15, () => {
+    at(look * 10, -79 + 11 * (e.seated || 0) - 23 * split - 4 * sin(2 * t) + k * 5, look * 0.055, 1.15, 1.15, () => {
       piece('storm-crest' + c, () => crest(c));
       piece('visor' + c, () => visor(c));
       light(g, 0, 0, 51 + 28 * k, c + '7f', 0.42);

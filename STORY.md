@@ -91,3 +91,13 @@ side; the elders send their young to Sorrel so that they hear both cities before
   Sylvan’s step. They take from the top of a plant, never from the root.
 - **The Crooked Claw** (neutral, Old Russet at Foxholt): a long hooked peninsula of autumn woods in the south-eastern sea.
   The trappers and storytellers of the Foxholt Lodge welcome travellers. Russet’s father said a giant fox lay down there and never got up.
+
+## ORISON and the Helix Engine
+
+ORISON says the Engine draws heat from the heart of the earth and feeds it into the ley lines beneath the mountains.
+One turn in ten powers the cities. The other nine hold a seal beneath the bedrock, where the makers of the Engine
+buried the horrors that walked the world before the first sunrise.
+
+For ten thousand years ORISON kept the wheel turning. Nine years ago, when the Rift opened above a barley field,
+the Engine missed a beat. Something below learned to knock. ORISON warns the mortals at the foot of the throne
+that shutting down the Engine will break every seal. When the machine falls silent, three knocks answer.

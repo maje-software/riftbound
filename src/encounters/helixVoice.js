@@ -2,9 +2,20 @@
 import { emit } from '../core/events.js';
 
 const lines = {
+  throne0: ['ORISON', 'I am ORISON. I govern the Helix Engine.'],
+  throne1: ['ORISON', 'Feel that pulse beneath your feet. Every ley line in your world begins here.'],
+  throne2: ['ORISON', 'I draw fire from the heart of the earth and send it through the roots of the mountains.'],
+  throne3: ['ORISON', 'One turn of this wheel powers your cities for a year. The other nine keep a door shut.'],
+  throne4: ['ORISON', 'Before your first sunrise, unspeakable horrors walked the surface of your world.'],
+  throne5: ['ORISON', 'My makers buried them beneath the bedrock. For ten thousand years, I have held the seal.'],
+  throne6: ['ORISON', 'Nine years ago, the Rift opened above a field of barley. The Engine missed a single beat.'],
+  throne7: ['ORISON', 'In that instant, something on the other side learned to knock.'],
+  throne8: ['ORISON', 'Listen, mortals.'],
+  throne9: ['ORISON', 'Shut me down, and every seal will fail. You will unleash what lies beneath.'],
+  throne10: ['ORISON', 'I have calculated the cost of your extinction. It is less than the cost of your victory.'],
   breach: ['UPLINK', 'Shoot down the shield generators. I’ll keep the channel open.'],
   shield: ['UPLINK', 'Shields down. You have a way in.'],
-  enter: ['ORISON', 'I keep the sky. Who let you in?'],
+  enter: ['ORISON', 'Unauthorized entry. Seal all sectors.'],
   puzzle: ['UPLINK', 'The gate is locked. Wake the circuit.'],
   boss0: ['KESTREL', 'Target locked. Let’s clip those wings.'],
   kill0: ['ORISON', 'One feather lost. I can spare it.'],
@@ -18,14 +29,16 @@ const lines = {
   kill4: ['ORISON', 'I grew a garden here. You made a grave.'],
   boss5: ['JANUS', 'I remember killing you tomorrow.'],
   kill5: ['ORISON', 'Every future ends here. Come and see.'],
-  boss6: ['ORISON', 'This body is disposable. Is yours?'],
+  boss6: ['ORISON', 'Your resistance ends here.'],
   phase1: ['ORISON', 'Siege frame online. Break their formation.'],
-  phase2: ['ORISON', 'Seraph frame. Unfold the wings.'],
-  phase3: ['ORISON', 'Three bodies. One mind. No escape.'],
+  phase2: ['ORISON', 'Seraph frame online. Purge the deck.'],
+  phase3: ['ORISON', 'Annihilation mode engaged. Total destruction imminent.'],
   critical: ['ORISON', 'I can feel my thoughts burning.'],
   victory: ['ORISON', 'I wanted to see the ground.'],
   wipe: ['ORISON', 'I saved the moment you failed.'],
 };
+
+export const throneCaption = (i) => lines['throne' + i]?.[1] || '';
 
 export function helixLine(key, to) {
   const [who, text] = lines[key];

@@ -1,4 +1,5 @@
 // Where the camera stands for a player, and moving it there.
+import { inAudience, helix, roomAt, throneHeight } from '../world/helix.js';
 import { abyss } from '../world/hadal.js';
 import { chartPoint, range } from '../world/soundings.js';
 import { court, audience, hallAt } from '../world/bloodCourt.js';
@@ -83,6 +84,10 @@ function openView(p, realm) {
   };
 }
 export function cameraFor(p) {
+  if (inAudience(p)) {
+    const c = roomAt();
+    return { x: c.x - W / 2, y: c.y - H / 2 - 144 - throneHeight(helix.timer) * 0.66 };
+  }
   if (p.voyage) {
     const v = p.voyage,
       view = { x: p.x - W / 2 + v.vx * 0.098, y: p.y - H / 2 + v.vy * 0.098 - (v.swim ? 0 : 62) };

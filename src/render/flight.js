@@ -1,5 +1,5 @@
 // A player in the air: shadow on the ground, and the camera that zooms out with the height.
-import { helix } from '../world/helix.js';
+import { helix, throneHeight } from '../world/helix.js';
 import { audience } from '../world/bloodCourt.js';
 import { easeFraming, titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
@@ -263,17 +263,19 @@ export function updateZoom(dt) {
       ? player.voyage.swim
         ? 0.97 - 0.28 * Math.min(1, (player.voyage.metres || 0) / 158)
         : 0.72
-      : area === 'helix' && helix.mode === 'battle'
-        ? Math.min(0.83, Math.max(0.48, (H * zoom) / (helix.step === 20 ? 1470 : 1190)) / framed)
-        : area === 'hemon' && audience()
-          ? Math.min(0.83, Math.max(0.52, (H * zoom) / 1410) / framed)
-          : layer === 'deep'
-            ? 1 - keepWeight(player) * 0.26
-            : area === 'maw' || area === 'verdant'
-              ? 0.77
-              : area && (area !== 'tide' || wreck(player))
-                ? 0.83
-                : 1,
+      : area === 'helix' && helix.mode === 'throne'
+        ? Math.max(0.29, Math.min(1.03, (H * zoom) / (1160 + 0.8 * throneHeight(helix.timer)), (W * zoom) / 925)) / framed
+        : area === 'helix' && helix.mode === 'battle'
+          ? Math.min(0.83, Math.max(0.48, (H * zoom) / (helix.step === 20 ? 1470 : 1190)) / framed)
+          : area === 'hemon' && audience()
+            ? Math.min(0.83, Math.max(0.52, (H * zoom) / 1410) / framed)
+            : layer === 'deep'
+              ? 1 - keepWeight(player) * 0.26
+              : area === 'maw' || area === 'verdant'
+                ? 0.77
+                : area && (area !== 'tide' || wreck(player))
+                  ? 0.83
+                  : 1,
     want = state.dead ? 1 : framed * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
     // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).

@@ -75,7 +75,8 @@ function applyEvent(e) {
       openDialogue(e);
       break;
     case 'speech':
-      showSpeech(e);
+      // The throne scene draws synchronized subtitles from its shared clock.
+      if (!e.clip?.startsWith('helix-throne')) showSpeech(e);
       if (e.clip) playBossVoice(e.clip);
       break;
     case 'voiceStop':

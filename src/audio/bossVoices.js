@@ -21,8 +21,8 @@ export function clip(file) {
   return clips.get(file);
 }
 // The numbered lines file0, file1 ... of somebody who may speak soon.
-export function prepareLines(file, n) {
-  for (let i = 0; i < n; i++) clip(file + i);
+export function prepareLines(file, n, first = 0) {
+  for (let i = first; i < first + n; i++) clip(file + i);
 }
 export const lineReady = (file) => ready.has(file);
 function stopLine(who) {

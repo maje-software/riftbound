@@ -91,7 +91,7 @@ The effect does not stack. Friendly units, residents, practice targets and kills
 
 ## Helix encounters and equipment
 
-The [expedition](../src/encounters/helix.js) has six guardians before ORISON. Guardians use their own [attack patterns](../src/encounters/helixArsenal.js) and the common shape renderer. Hold Space with wings through Deck Purge. Ordinary jumps do not clear its altitude check. ORISON changes from Assault to Siege at 75% health, Seraph at 50% and Trinity at 25%. Trinity fires the three arsenals together. Damage stops at mode boundaries during transitions.
+The [expedition](../src/encounters/helix.js) has six guardians before ORISON. Guardians use their own [attack patterns](../src/encounters/helixArsenal.js) and the common shape renderer. Hold Space with wings through Deck Purge. Ordinary jumps do not clear its altitude check. ORISON changes from Assault to Siege at 75% health, Seraph at 50% and Annihilation at 25%. Annihilation fires the three arsenals together. Damage stops at mode boundaries during transitions.
 
 Each guardian awards a [named item](../src/items/helixLoot.js) and gold. The final kill also grants ORISON’s Heart, 2,000 gold in total, and the Eclipse Strider on first acquisition. The God Machine main hand attunes to the recipient’s class. Rail Strike accelerates weapon arts. Trinity adds a barrier, Ember and cooldown recovery. Their counters share the normal legendary hit and recovery rules.
 

@@ -85,6 +85,10 @@ Review the icons, drops and equipped models together at game size while idle, wa
 
 The dock floats above Skyreach. Enclosed halls revolve around a three-pronged iris. Side streets lead past moving freight, ceramic trees and the geared cliffs of Mount Crucible. Use the same floor boundaries for the scenery and navigation. Reserve the glowing gold markers for paths, objectives and treasure.
 
-[ORISON](../src/render/orison.js) keeps its face and reactor through all transformations. The moving halo, railguns, wings and paired dragon emitters carry [forked electric arcs](../src/render/orisonStorm.js). This electricity is part of the model. Floor warnings still come from the simulation. Radio calls use the Voices channel, captions and original synthetic speech. The eleven mechanical effects use Effects. The [script](../src/encounters/helixVoice.js) names the assets in public/assets/voice.
+[ORISON](../src/render/orison.js) keeps its face and reactor through all transformations. The moving halo, railguns, wings and paired dragon emitters carry [forked electric arcs](../src/render/orisonStorm.js). This electricity is part of the model. Floor warnings still come from the simulation. Radio calls use the Voices channel, captions and original synthetic speech. The twelve mechanical effects use Effects. The [script](../src/encounters/helixVoice.js) names the assets in public/assets/voice.
 
 Mounts use front, rear and side poses. Keep the saddle, hands, legs, reins and weapon grip aligned through turns. The selector uses the same renderer as the world.
+
+The [throne](../src/render/orisonThrone.js) lowers ORISON on suspension cables. The same chassis unfolds as the supports retract. The three knocks below the dais have matching floor rings, camera movement and bass impacts. During the speech, music drops to 23% of the player's setting. The captions use the shared clock even when voices are muted.
+
+ORISON's [voice credits and processing notes](../public/assets/voice/ORISON-credits.txt) cover the synthetic narration, radio calls and phase changes. The final announcement is “Annihilation mode engaged. Total destruction imminent.”

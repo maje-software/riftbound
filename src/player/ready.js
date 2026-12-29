@@ -1,4 +1,5 @@
 // May the current player act now? The one place that knows what holds a player back.
+import { inAudience } from '../world/helix.js';
 import { player, state } from '../core/state.js';
 import { sceneRunning } from '../encounters/rules.js';
 
@@ -7,6 +8,6 @@ export const present = () => state.started && !state.dead && !state.talentsPause
 // Stunned by a bloodbound guard of the Blood Court (encounters/hemon.js).
 export const dazed = () => player.bloodDaze > state.time;
 // Free to fight, jump and dash.
-export const mayAct = () => present() && !dazed();
+export const mayAct = () => present() && !dazed() && !inAudience(player);
 // Wings and saddles leave the hands free. A fall into a chasm still locks combat.
 export const mayCast = () => mayAct() && !player.voyage && !player.fallT;

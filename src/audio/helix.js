@@ -1,6 +1,12 @@
 // Helix Engine machinery. These run inside playSfx's duplicate suppression, channel and shared voice limit.
 export function helixSound(key, tone, noise) {
   switch (key) {
+    case 'helix-knock':
+      noise(0.15, 0.25, 720);
+      tone(129, 43, 0.81, 0.4, 'sine', 'fx', 0, 0.007);
+      tone(254, 127, 0.39, 0.12, 'triangle', 'fx', 0.008);
+      tone(74, 51, 0.7, 0.1, 'sine', 'fx', 0.17);
+      break;
     case 'helix-thunder':
       // Arcs climb the frame, the capacitor discharges, then the deck echoes the strike.
       tone(153, 2480, 0.39, 0.075, 'sawtooth', 'fx', 0, 0.13);

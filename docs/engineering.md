@@ -123,6 +123,8 @@ The reversal changes the apparent winner. No reliable hardware ranking follows. 
 
 ## Helix replication and persistence
 
-The current world revision is `helix-sync-23`. The host owns the three shield bits, room index, trials, district relays, guardian thresholds, purge timer and rewards. Guests receive the fight state, mechs, standard shapes and recipient-filtered speech. Teleports update the existing avatar sequence. During the brief flight window the guest predicts wing movement, and the host checks wing ownership, altitude and the district walls. The host resolves Deck Purge once.
+The current world revision is `helix-sync-24`. The host owns the three shield bits, room index, trials, district relays, guardian thresholds, purge timer and rewards. Guests receive the fight state, mechs, standard shapes and recipient-filtered speech. Teleports update the existing avatar sequence. During the brief flight window the guest predicts wing movement, and the host checks wing ownership, altitude and the district walls. The host resolves Deck Purge once.
 
 Campaign and visitor records use `progress.helixStep` and `progress.helixDistrict`. Re-entry resumes at a room boundary after boarding. The first hero to board chooses the shared checkpoint. A wipe resets temporary machines and hazards. District locks and caches remain in the live session. Cache discovery stamps and mount ownership are personal. The address range is reserved in [constants](../src/core/constants.js). Do not change sky island generation order to place the dock.
+
+The host enters `throne` if any living hero aboard has yet to hear ORISON. The [shared timeline](../src/world/helix.js) drives the descent, subtitles and three knocks. The boss entity spawns only after the 64.6-second address. At that point each living participant receives `progress.orisonHeard`, which persists through wipes and saves. An interrupted speech leaves the flag unchanged.

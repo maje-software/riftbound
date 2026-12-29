@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { inAudience } from '../world/helix.js';
 import { decorateMenu } from './engraving.js';
 import { rushReady, rushWindow } from '../player/rush.js';
 import { otherLayer } from '../world/layers.js';
@@ -315,7 +316,7 @@ export function renderHud() {
   updateStatusEffects();
   updateTracker();
   updateDungeonHud();
-  document.getElementById('hud').style.visibility = blood.state === 'summoning' ? 'hidden' : '';
+  document.getElementById('hud').style.visibility = (blood.state === 'summoning' || inAudience(player)) ? 'hidden' : '';
   const place = placeHere();
   sayPurpose(place);
   ritualCount.parentElement.hidden = !(

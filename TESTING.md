@@ -20,6 +20,8 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 
 ## ORISON listening room
 
+After Pages finishes deploying, run [Verify ORISON on live Pages](.github/workflows/orison-pages.yml) manually in Actions. The [browser check](tests/orison-pages.mjs) uses a fresh solo profile, meters the music and effects buses through the full address and takes the boss to the final health gate. To check a local production build, pass its URL with a trailing slash to `node tests/orison-pages.mjs`.
+
 Run `npm run dev` and add `?orison` to the local URL. For the portable rehearsal build use `npm run release:orison` and open `Riftbound-ORISON-Studio.html` in a desktop browser. The [panel](src/debug/orisonPreview.js) is solo only, uses its own save key and is excluded from the regular production build. The portable rehearsal includes the final tower’s music and skips the opening film.
 
 Choose a hero, enter the game and wait for **Ready**. Play the awakening, knocks, final warning, either drop, main combat, Annihilation or either loop seam. Reopen **ORISON · STUDIO** to change cues. Seam previews start four seconds before the wrap. The preview hero starts immune to damage. Use K to toggle immunity. Use Interact to skip the speech and Escape to pause.

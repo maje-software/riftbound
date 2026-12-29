@@ -1,9 +1,10 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
+import { drawBlades, drawGate, drawSeal } from './reckoning.js';
 import { beam, front } from './spellfront.js';
 import { AFTERGLOW, FLASH, incomingShape, beamAngle, shapes, waveRadius } from '../combat/shapes.js';
 import { player, state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
-import { ctx } from './canvas.js';
+import { ctx, zoom } from './canvas.js';
 
 function outline(s, grow = 1) {
   ctx.beginPath();
@@ -97,6 +98,8 @@ function drawWave(s, wait, at) {
   gaps.forEach((a,i)=>arc(a+s.gap,(gaps[i+1]??gaps[0]+tau)-s.gap));
 }
 const PAINT = {
+  blades: drawBlades,
+  gate: drawGate,
   circle: drawArea,
   donut: drawArea,
   cone: drawArea,
@@ -106,13 +109,16 @@ const PAINT = {
   wave: drawWave,
 };
 // anchored: the floor is painted flat and laid on the hills afterwards, so the shapes start at its height.
-export function drawShapes(inView, anchored = false) {
+export function drawShapes(inView, anchored = false, bosses = false) {
   for (const s of shapes) {
-    if (!inView(s.x, s.y, (s.r || s.len || s.until || 100) + 60)) continue;
+    if (!!s.reckoning !== bosses || (bosses && s.age < 0)) continue;
+    const reach = s.kind === 'gate' ? 655 : s.reach || s.r || s.len || s.until || 100;
+    if (!inView(s.x, s.y, reach + 60)) continue;
     ctx.save();
-    ctx.translate(s.x, s.y - (anchored ? terrainZ(s.x,s.y) : 0));
+    ctx.translate(s.x, s.y - (bosses ? s.z || 0 : anchored ? terrainZ(s.x, s.y) : 0));
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = ctx.fillStyle = s.color;
+    if (bosses && (s.kind === 'circle' || s.kind === 'donut')) drawSeal(s);
     PAINT[s.kind](s, Math.min(1, s.age / s.delay), s.age - s.delay);
     ctx.restore();
   }
@@ -137,10 +143,55 @@ export function drawDanger() {
       ctx.stroke();
     }
   }
+  if (s.reckoning) {
+    bossCountdown(s, left);
+    ctx.restore();
+    return;
+  }
   const message=({donut:'RING',beam:'BEAM',pool:'POOL',wave:'WAVE',line:'LINE',cone:'CONE',circle:'BLAST'}[s.kind]||'MOVE')+'  '+Math.max(.1,left).toFixed(1)+'s';
   ctx.font='bold 13px Georgia';ctx.textAlign='center';
   ctx.fillStyle='#2e0c19f0';ctx.fillRect(-52,-99,104,23);
   ctx.strokeStyle='#ff9254';ctx.lineWidth=1.5;ctx.strokeRect(-52,-99,104,23);
   ctx.fillStyle='#fff2cf';ctx.fillText(message,0,-83);
   ctx.restore();
+}
+
+// Tapered cast plate with an explicit escape cue. Keep it readable when the camera pulls back.
+const escapeCue = { circle: 'OUT', donut: 'IN', gate: 'GAP', blades: 'DODGE', beam: 'TURN', line: 'DODGE', pool: 'OUT' };
+function bossCountdown(s, left) {
+  ctx.translate(0, -89);
+  const scale = Math.min(1.65, Math.max(1, 1 / zoom));
+  ctx.scale(scale, scale);
+  const urgent = left < 0.34;
+  const col = urgent ? '#ff673f' : s.color;
+  ctx.font = 'bold 13px Georgia';
+  const title = s.label.toUpperCase();
+  const w = Math.ceil(ctx.measureText(title).width / 2) + 55;
+  ctx.beginPath();
+  ctx.moveTo(-w, 0);
+  ctx.lineTo(-w + 11, -13);
+  ctx.lineTo(w - 11, -13);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w - 11, 13);
+  ctx.lineTo(-w + 11, 13);
+  ctx.closePath();
+  ctx.fillStyle = '#140e1cf7';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#1a0918';
+  ctx.stroke();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = col;
+  ctx.stroke();
+  const span = (w - 11) * (1 - left / 0.85);
+  ctx.fillStyle = col;
+  ctx.fillRect(-span, 10, 2 * span, 3);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff6d3';
+  ctx.fillText(title, 5, 4);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = col;
+  ctx.fillText(escapeCue[s.kind], 31 - w, 4);
+  ctx.fillStyle = urgent ? '#ffb092' : '#fff6d3';
+  ctx.fillText(Math.max(0.1, left).toFixed(1) + 's', w - 25, 4);
 }

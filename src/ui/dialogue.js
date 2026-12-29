@@ -1,4 +1,5 @@
 // The conversation window: a portrait that talks, the whole text at once with the voice walking through it, and the answers.
+import './trade.css';
 import { seal } from '../render/heraldry.js';
 import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
@@ -61,6 +62,7 @@ export function openDialogue(e) {
   if (talk.silent) hush();
   else greet(e.who.voice, e.opening && e.who.id);
   showChoices();
+  box.focus({ preventScroll: true });
 }
 // After a comma or a full stop the speaker takes a breath.
 const breath = (ch) => (/[,;:—–]/.test(ch) ? 0.16 : /[.!?…\n]/.test(ch) ? 0.3 : 0);
@@ -88,6 +90,7 @@ function showChoices() {
   talk.options.forEach((o, i) => {
     const b = document.createElement('button');
     b.className = 'answer ' + (o.tone || '');
+    b.dataset.op = o.op;
     b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`;
     b.lastChild.textContent = o.label;
     if (o.note) {
@@ -173,8 +176,21 @@ export function dialogueFrame(now) {
 // Runs once at startup, called by main.js.
 export function setupDialogue() {
   box.id = 'dialogue';
-  box.innerHTML =
-    '<canvas width="260" height="300"></canvas><div class="words"><header><b></b><small></small></header><p></p><section class="parchment"></section><div class="answers"></div></div>';
+  box.tabIndex = -1;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-labelledby', 'speaker');
+  box.setAttribute('aria-describedby', 'spokenLine');
+  box.innerHTML = `<div class="words">
+    <header><canvas width="260" height="300" aria-hidden="true"></canvas>
+      <div><b id="speaker"></b><small></small></div>
+      <button class="leave" aria-label="End conversation (Escape)">Esc</button>
+    </header>
+    <p id="spokenLine"></p><section class="parchment"></section><div class="answers"></div>
+  </div>`;
+  box.querySelector('.leave').onclick = (e) => {
+    e.stopPropagation();
+    closeDialogue();
+  };
   face = box.querySelector('canvas');
   [name, title, text] = ['b', 'small', 'p'].map((q) => box.querySelector(q));
   choices = box.querySelector('.answers');
@@ -191,9 +207,19 @@ export function setupDialogue() {
       if (k === 'n') return; // mute works here too
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.repeat || !talk) return;
+      if (!talk) return;
+      if (e.key === 'Tab' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const options = [...choices.children, box.querySelector('.leave')];
+        const at = options.indexOf(document.activeElement);
+        const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+        const index = at < 0 ? (back ? options.length - 1 : 0) : (at + (back ? -1 : 1) + options.length) % options.length;
+        options[index].focus();
+        return;
+      }
+      if (e.repeat) return;
       if (k === 'escape') closeDialogue();
       else if (k >= '1' && k <= '9') choose(Number(k) - 1);
+      else if ([' ', 'Enter'].includes(e.key) && box.contains(e.target) && e.target.tagName === 'BUTTON') e.target.click();
       else if ([' ', 'e', 'enter'].includes(k)) next();
     },
     true,

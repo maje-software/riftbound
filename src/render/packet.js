@@ -257,6 +257,16 @@ export function packet(coastal, sailing = false, t = state.time, style = localSl
   sail(-5, -161, 134, 87, '#e94737', true, t, style);
   wind(181, -156, '#257d92', 1, t);
   still('packet hull' + (style & 7), 560, 210, 170, () => hull(style));
+  for (let i = -3; i <= 3; i++) {
+    const u = i * 42,
+      y = -37 - i * i * 0.73;
+    o(u, y, 13, 11, ink);
+    o(u, y, 10, 8, brass);
+    l(ink, 13, [u, y], [u - 7, y + 10]);
+    l('#616077', 8, [u, y], [u - 7, y + 9]);
+    o(u - 7, y + 10, 8, 7, gold);
+    o(u - 7, y + 10, 6, 5, ink);
+  }
   g.restore();
   if (sailing) return;
   // Gangplank leading up to the near rail.

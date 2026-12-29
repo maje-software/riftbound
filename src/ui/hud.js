@@ -1,4 +1,6 @@
 // The HUD, derived from state about 10 times a second.
+import { decorateMenu } from './engraving.js';
+import { rushReady, rushWindow } from '../player/rush.js';
 import { otherLayer } from '../world/layers.js';
 import { placeHere } from './places.js';
 import { prettyKey, withKeys } from './bindings.js';
@@ -181,10 +183,12 @@ export function updateSkillHud() {
     const u = skillUI[i],
       cd = state.skillCooldowns[i],
       burst = releaseReady(i),
-      cost = sk.cost * costFactor(i) * half,
+      empowered = !burst && rushReady(i),
+      cost = empowered ? 0 : sk.cost * costFactor(i) * half,
       shown = Math.round(cost * 10) / 10,
       slotState = burst ? 'ready' : cd > 0 ? 'cooling' : player.energy < cost ? 'no-energy' : 'ready';
-    dressSlot(u, i, shown, Math.round(recoveryTime(i, haste) * 100) / 100);
+    u.b.classList.toggle('rushReady', empowered);
+    dressSlot(u, i, shown, Math.round(recoveryTime(i, haste) * (empowered ? 50 : 100)) / 100);
     if (slotState !== u.state) {
       const flash = u.state !== '' && slotState === 'ready';
       u.b.classList.remove('cooling', 'no-energy', 'ready', 'ready-flash');
@@ -210,12 +214,12 @@ export function updateSkillHud() {
       u.number.textContent = num;
       u.lastNumber = num;
     }
-    const shade = !burst && cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / rawCooldown(i, haste)) * 20) / 20})` : 'scaleY(0)';
+    const shade = !burst && cd > 0 ? Math.min(1, cd / rawCooldown(i, haste)).toFixed(2) : '0';
     if (shade !== u.lastShade) {
-      u.shade.style.transform = shade;
+      u.shade.style.setProperty('--recharge', shade);
       u.lastShade = shade;
     }
-    const xp = burst ? 'Release' : shown + ' Ember';
+    const xp = burst ? 'Release' : empowered ? 'Free · ½ CD' : shown + ' Ember';
     if (xp !== u.lastXp) {
       u.xp.textContent = xp;
       u.lastXp = xp;
@@ -223,6 +227,16 @@ export function updateSkillHud() {
     u.b.classList.toggle('active', i === state.selectedSkill);
   });
   updateGauge();
+  const chain = document.getElementById('emberRush');
+  const ready = rushReady(1);
+  const left = (ready ? player.rushUntil : player.chainUntil) - state.time;
+  chain.hidden = !(left > 0) || state.dead || !!player.voyage;
+  if (!chain.hidden) {
+    const line = ready ? 'Ember Rush  ·  Free skill  ·  ' + Math.ceil(left) + 's' : 'Ember Rush  ·  ' + player.embers + ' / 3';
+    if (chain.textContent !== line) chain.textContent = line;
+    chain.classList.toggle('primed', ready);
+    chain.style.setProperty('--burn', Math.min(1, left / rushWindow));
+  }
 }
 const ritualCount = document.getElementById('ritualCount');
 function updateExpansionHud() {
@@ -257,6 +271,7 @@ function updateBossCard() {
   bossCard.classList.toggle('spirit', !!bar.spirit);
   bossCard.querySelector('.kicker').textContent = bar.title;
   bossCard.querySelector('.status').textContent = bar.status;
+  bossCard.querySelector('.bar').dataset.hp = Math.ceil(clamp(bar.share, 0, 1) * 100) + '%';
   fillBar(bossCard.querySelector('.fill'), bar.share);
   const parts = bar.parts || [],
     box = bossCard.querySelector('.parts');
@@ -458,6 +473,7 @@ export function setupHud() {
   nav.id = 'systemMenu';
   nav.prepend(document.getElementById('soundToggle'));
   document.getElementById('bottom').append(nav);
+  decorateMenu();
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) openFrontPanel(b.dataset.tab);

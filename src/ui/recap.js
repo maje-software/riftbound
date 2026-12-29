@@ -1,4 +1,5 @@
 // Private death recap. The most recent fall stays readable through the pause menu after a revive.
+import { bossTactics, fieldTactics } from './counterplay.js';
 import { localSlot, state } from '../core/state.js';
 import { DOWNED_DURATION } from '../core/constants.js';
 
@@ -30,15 +31,20 @@ function present(r) {
     panel.hidden = true;
   };
   line(panel, 'small', 'LAST STAND  /  DEATH RECAP');
-  line(panel, 'h3', r.hits.at(-1)?.name || 'Fallen in battle');
+  const cause = r.hits.at(-1)?.name;
+  line(panel, 'h3', cause || 'Fallen in battle');
+  const total = r.hits.reduce((sum, h) => sum + h.loss, 0);
   for (const h of r.hits) {
     const row = line(panel, 'div', '');
+    row.style.setProperty('--loss', (total ? (100 * h.loss) / total : 0) + '%');
     line(row, 'time', (h.at - r.at).toFixed(1) + 's');
     line(row, 'span', h.name);
     line(row, 'strong', '−' + Math.ceil(h.loss) + ' HP');
     line(row, 'b', Math.round(h.blocked) + ' saved');
   }
   if (r.cast) line(panel, 'p', 'Blocked cast · ' + r.cast);
+  const tactic = bossTactics.get(cause) || fieldTactics.get(cause);
+  if (tactic) line(panel, 'p', tactic).className = 'tactic';
   line(panel, 'footer', '');
 }
 export function renderRecap() {

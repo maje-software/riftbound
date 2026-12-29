@@ -21,6 +21,7 @@ import { drawOutposts } from './outposts.js';
 import { drawRoadStop } from '../encounters/roadwatch.draw.js';
 import { drawChasms } from './chasms.js';
 import { locatePointer } from './pointer.js';
+import { finishDropFrame } from './fieldDrops.js';
 import { drawHover } from './hover.js';
 import { drawWardLandmarks } from './wardArt.js';
 import { drawHarbour } from './harbours.js';
@@ -58,7 +59,7 @@ import { H, W, cam, ctx } from './canvas.js';
 import { solidSection } from '../world/shafts.js';
 import { focus as scoutFocus } from '../core/scout.js';
 import { underwater, gauge } from './pelagic.js';
-import { drawPassage, openPassage, compass } from './passage.js';
+import { westernWater, drawPassage, openPassage, compass } from './passage.js';
 import { paintSection } from './shaftView.js';
 import { rememberRim } from './descent.js';
 import { drawDeepScene } from './caves.js';
@@ -113,6 +114,7 @@ const COURT = { paint: (realm) => drawCivicScene(realm), flat: true },
 const placeOf = (realm) => PLACES[realm] || (civicScene(realm) ? COURT : wayhouses[realm] ? REFUGE : undefined);
 export function draw() {
   withFrameEnemies(drawFrame);
+  finishDropFrame();
 }
 function drawFrame() {
   newFrame();
@@ -124,14 +126,15 @@ function drawFrame() {
     underwater(drawMember, encounterArt().starless.submerged);
     if (v.metres >= 8) drawVignette();
   }
-  if (v) compass();
+  if (v && !v.swim) encounterArt().privateers.sailing(v);
+  if (v && !v.board) compass();
   if (v?.swim) gauge(v);
 }
 function surface() {
   const realm = pocketAt(player.x, player.y),
     place = placeOf(realm);
   if (!scoutFocus() && openPassage(player)) {
-    drawPassage({ drawMember, drawParty, drawCombat });
+    drawPassage({ drawMember, drawParty, drawCombat, drawContinuousGround, drawRelief });
     drawVignette();
     return;
   }
@@ -180,6 +183,7 @@ function scene(realm, place) {
   drawRivers();
   lap('draw.rivers');
   drawRelief();
+  westernWater();
   drawTidalSpans();
   lap('draw.relief');
   details();

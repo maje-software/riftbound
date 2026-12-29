@@ -66,7 +66,7 @@ export function waterName(p, m) {
   return p.x < 0 && p.y > 12500 ? 'Vesperran Sea' : p.x > 2200 ? 'The Outer Sea' : 'Saltwind Passage';
 }
 // Find a nearby point by expanding out from the bank. Aim towards the player's facing first.
-export function acrossBank(a, landing) {
+export function acrossBank(a, landing, boat = false) {
   const p = chartPoint(a);
   if (!landing) {
     if (
@@ -86,13 +86,24 @@ export function acrossBank(a, landing) {
     if (p.x >= 0 && !atSea(p.x, p.y, 64) && !inWater(p.x, p.y, 64)) return;
     if (p.x < 0 && coast(a.x, a.y, 72)) return;
   }
-  for (const r of [26, 40, 56, 72])
+  if (boat && p.x < -300) {
+    const u = p.x + shift,
+      w = p.y - north;
+    if (
+      cayDistance(u, w) > 300 &&
+      land.every((h) => Math.abs(u - h.x) > h.rx * 1.08 + 180 || Math.abs(w - h.y) > h.ry * 1.08 + 180)
+    )
+      return;
+  }
+  for (const r of boat ? [42, 66, 88, 115, 145, 175] : [26, 40, 56, 72])
     for (let i = 0; i < 16; i++) {
       const t = (a.face || 0) + (Math.PI / 8) * (i % 2 ? -(i + 1) / 2 : i / 2);
       const x = p.x + Math.cos(t) * r,
         y = p.y + Math.sin(t) * r;
       if (wet(x, y) === !!landing) continue;
+      if (landing && (x < seaLimit || x > OVERWORLD_WIDTH - 42 || y < 45 || y > world.h - 45)) continue;
       const q = address({ x, y });
+      if (boat && (wreckAt(q.x, q.y) || onBridge(q.x, q.y))) continue;
       if (!landing || landing(q)) return q;
     }
 }

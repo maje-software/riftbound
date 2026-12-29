@@ -181,7 +181,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffe39c;outline-offse
 .bag-item[data-equip] small{color:var(--rarity,#bcb1e6)}
 .bag-item[data-equip] b{color:var(--rarity,#bcb1e6)}
 .muted{color:#9bb2c3}
-#itemHoverTip{position:fixed;z-index:1000;display:none;width:260px;max-width:min(260px,calc(100vw - 24px));padding:11px 13px;color:#f5e4bd;font-size:11px;line-height:1.55;white-space:pre-line;text-align:left;pointer-events:none;max-height:90vh;overflow:auto}
+#itemHoverTip{position:fixed;z-index:1000;display:none;width:310px;max-width:calc(100vw - 24px);padding:13px 15px;color:#faedcb;font-size:13px;line-height:1.42;white-space:pre-line;text-align:left;pointer-events:none;max-height:90vh;overflow:auto}
 .statGain{color:#83ed9c}
 .statLoss{color:#ff8073}
 

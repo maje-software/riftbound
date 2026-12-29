@@ -15,6 +15,7 @@ import { drawPocketPlan } from './pocketPlans.js';
 import { surfaceKey } from './worldChart.js';
 import { OPEN_SEA } from '../core/constants.js';
 import { address, chartPoint, range } from '../world/soundings.js';
+import { fleet } from '../world/privateers.js';
 import { abyss, species, nearDepth } from '../world/hadal.js';
 import { west, shift } from '../world/tide.js';
 import { NET } from '../core/session.js';
@@ -378,6 +379,13 @@ function overMist(m, known, { realmNames, planSigns }) {
   if (chart === 'ground' && !pocket)
     for (const c of banditCamps)
       if (c.fort) m.put(c.x, c.y, 'Sami the Filthy Throat · Red Sash Hold', (x, y) => sign(g, x, y, '♛', '#ffb852', 19));
+  if (player.voyage && !player.voyage.swim) {
+    for (const e of fleet.ships) {
+      if (e.sunk || range(e, chartPoint(player)) > 3000) continue;
+      const q = address(e);
+      m.put(q.x, q.y, e.name, (x, y) => diamond(g, x, y, 5, e.hp ? '#ff6164' : '#ffca62'));
+    }
+  }
   if (player.voyage?.swim) {
     const p = chartPoint(player);
     if (player.voyage.anchor) {

@@ -247,6 +247,14 @@ export function placeHere() {
   if (player.voyage) {
     const v = player.voyage,
       q = chartPoint(player);
+    if (v.board)
+      return {
+        zone: [v.board.name.toUpperCase(), 'Enemy deck · Boarding party'],
+        goal: [
+          'Take the prize',
+          'Fight with J and dodge red circles with Shift. Press E at the chest once the crew falls. Press 2 to retreat.',
+        ],
+      };
     const reef = inReef(q.x, q.y) <= 1,
       lights = progress().nacreLights || 0;
     const label = waterName(q, v.metres).toUpperCase();
@@ -255,7 +263,7 @@ export function placeHere() {
       : 'Sunfin · ' + (v.helm ? 'Following buoys' : 'At the helm') + ' · ' + (v.westbound ? 'Bellhaven' : 'Saltwind');
     let goal = v.swim
       ? ['Open water', 'Hold X to dive or Z to rise. Release to stay at depth. At the surface press 2 to call your ship.']
-      : ['The Sunfin', 'Sail with WASD. Press E to anchor and swim, or 3 to style your ship. Space follows the buoys.'];
+      : ['The Sunfin', 'Hold J to fire on pirates. Board a disabled ship with E. Upgrade with 3. Space follows the buoys.'];
     if (v.swim && v.metres > 28)
       goal = [
         'Hunt the depths',

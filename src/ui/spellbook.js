@@ -119,7 +119,7 @@ export function spellbook() {
     attackSpeedFromLevel() +
     '%). Haste and talents stack with this bonus. Minimum interval ' +
     attackFloor().toFixed(2) +
-    's. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p><section>' +
+    's. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p><aside class="rushRule"><b>Ember Rush</b> Chain 3 kills, keeping each gap under 6 seconds. Within the next 6 seconds, cast a secondary skill for free with half its normal cooldown.</aside><section>' +
     skills
       .map((sk, i) => {
         const p = pathTalent(i),

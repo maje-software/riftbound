@@ -70,10 +70,9 @@ export function netBadge() {
     NET.badge = document.createElement('div');
     NET.badge.id = 'netBadge';
     NET.badge.className = 'panel';
-    NET.badge.style.cssText =
-      'position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:4;padding:6px 12px;font:11px/1.5 system-ui;color:#cfe6f5;pointer-events:none;white-space:nowrap';
     document.body.appendChild(NET.badge);
   }
+  NET.badge.classList.toggle('lost', Boolean(NET.lost));
   banner();
   const ping = NET.conn && NET.conn.rtt != null ? ` · ping ${Math.round(NET.conn.rtt)} ms` : '';
   NET.badge.textContent =

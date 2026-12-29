@@ -1,6 +1,7 @@
 // Tangible loot at the actual landing point. Keep labels sparse during a fight.
 import { equipmentModel, consumable } from './catalogue.js';
 import { miniatureRelic } from './relicArt.js';
+import { drawnAim } from './pointer.js';
 import { ctx as g } from './canvas.js';
 import { keep } from './gradients.js';
 import { outline } from './outlines.js';
@@ -86,6 +87,16 @@ function token(d, c, t) {
     if (p !== 'legs') paint('M0 -4L3 0L0 3L-3 0Z', c, '#ffdc83', 1);
   }
 }
+// Hit-test the actual token and its shifted label, keeping private drops local to their owner.
+let inspected, show, previous;
+export function watchDrop(callback) {
+  show = callback;
+}
+export function finishDropFrame() {
+  if (inspected || previous) show?.(inspected);
+  previous = !!inspected;
+  inspected = null;
+}
 export function drawDrops(visible) {
   const labels = [];
   for (const d of fieldLoot()) {
@@ -97,6 +108,8 @@ export function drawDrops(visible) {
       high = d.quest || d.sceptre || ['Epic', 'Legendary', 'Rare'].includes(d.item?.rarity);
     g.save();
     const foot = d.y - heightOf(d);
+    const inspect = drawnAim.known && !k && d.item && !d.sceptre;
+    if (inspect && Math.abs(drawnAim.x - d.x) < 18 && Math.abs(drawnAim.planeY - foot + 8) < 18) inspected = d.item;
     g.translate(d.x, foot);
     g.fillStyle = '#0d0918aa';
     g.beginPath();
@@ -143,6 +156,7 @@ export function drawDrops(visible) {
       const lowest = Math.max(115, y + 1);
       while (labels.some((l) => Math.abs(d.x - l.x) < (l.w + w) * 0.5 && Math.abs(foot + y - l.y) < 20)) y += 20;
       if (y < lowest) {
+        if (inspect && Math.abs(drawnAim.x - d.x) < w / 2 && Math.abs(drawnAim.planeY - foot - y + 5) < 9) inspected = d.item;
         labels.push({ x: d.x, y: foot + y, w });
         g.fillStyle = '#100e1bec';
         g.strokeStyle = c + 'b0';

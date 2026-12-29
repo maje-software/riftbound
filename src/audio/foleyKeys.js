@@ -67,6 +67,8 @@ export function cue(name, e) {
       return 'art.' + weapon;
     case 'ultimate':
       return 'ultimate.' + kit[5];
+    case 'windup':
+      return ['pounce', 'lance', 'crush', 'scythe'].includes(e.kind) ? name + '.' + e.kind : null;
     case 'enemyAttack':
     case 'enemyHit':
       return name + '.' + enemy(e.kind);

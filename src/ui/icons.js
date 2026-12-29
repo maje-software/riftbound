@@ -107,6 +107,9 @@ export function talentWindow() {
   return myTrees()
     .map((tr) => {
       const spent = spentIn(tr),
+        cap = (tr.tiers.length - 1) * TIER_POINTS,
+        remaining = TIER_POINTS - (spent % TIER_POINTS),
+        next = spent >= cap ? 'All tiers unlocked' : remaining + (remaining === 1 ? ' point' : ' points') + ' to next tier',
         tiers = tr.tiers
           .map((tier, t) => {
             const open = spent >= t * TIER_POINTS;
@@ -129,7 +132,7 @@ export function talentWindow() {
             );
           })
           .join('');
-      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${safe(sigArts[tr.id].text)}">${safe(prettyKey('v'))} · ${sigArts[tr.id].name}</div></div><b>${spent}</b></header>${tiers}</section>`;
+      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${safe(sigArts[tr.id].text)}">${safe(prettyKey('v'))} · ${sigArts[tr.id].name}</div></div><b>${spent}</b></header><div class="pathRanks"><span style="--filled:${Math.min(100, (100 * spent) / cap)}%"></span>${next}</div>${tiers}</section>`;
     })
     .join('');
 }

@@ -39,6 +39,10 @@ Preserve readable day/night transitions, the sun/moon indicator, local pools of 
 
 **Implemented audio direction.** Early requests for spoken greetings evolved into short, wordless character sounds and animated mouths. Keep dialogue readable without sound. Avoid speech synthesis and narrated quest text. See [voices](../src/audio/voices.js), [dialogue](../src/ui/dialogue.js) and [writing rules](../STORY.md). Differentiate draw, release, impact, casting and surface contact. [Steps](../src/audio/steps.js) distinguishes boots and hooves, materials and underground reflections. Change post-normalisation levels for loudness. [Regional songs](../src/audio/tracks.js) download on arrival with a generated theme during loading or failure. Respect music volume and mute.
 
+[Shopfronts](../src/render/hamlets.js) use distinct awnings, an open forge, a brass orrery and a timber guildhall. [Emberwatch](../src/render/emberwatch.js) bakes timber, tower tiles, banners, logs and stones once. Flame, embers and lantern glow move independently. [Townsfolk](../src/render/townsfolk.js) have individual silhouettes and working gestures, including a woodsman splitting logs and a bard playing a cittern.
+
+The four new enemy windups use [cached effects](../src/audio/foley.js). The [new accents](../src/audio/accents.js) distinguish menu opening and closing, Ember Rush gain and spend, boss cast and impact, and four materials on heavy hits. These play through Effects, master volume and mute. The blood setting suppresses the extra material sounds as well as the [wound and fragment art](../src/render/gore.js).
+
 ### Kiln of Kings and NPC greetings
 
 [The Black Procession](../public/assets/music/the-black-procession.wav) loops for Vaelrath during the hunt. Vorrakai keeps the existing battle theme. The [raid effects](../src/audio/raid.js) preload near the gate. The host reports casts and impacts through the existing fight events. Guest hazard prediction stays silent. The other bell caves and encounters keep their shared instruments.
@@ -64,6 +68,10 @@ Use [bindings](../src/ui/bindings.js) for defaults and remapping, including modi
 | Fight | 1–5 abilities, V specialisation, U ultimate, X legendary art, R potion, Tab healing target |
 | Inspect | B bag, C character, T talents, P spells, Y damage meter, F forge |
 | Navigate | Q quests, M map, H guide, O options, N mute, Home for the claimed Blood Court |
+
+[Field controls](../src/ui/gilt.css) use brass rims, a dark backing and illustrated skill slots with radial cooldowns. Keep [icons](../src/ui/illuminations.js) consistent between the rail, spellbook and talents. [Menu navigation](../src/ui/folio.css) keeps tabs in reach and groups settings, bindings and campaign saves. The guide searches visible chapters and jumps to the matching passage. The death recap shows the most recent hits and shares [tactics](../src/ui/counterplay.js) with the guide for the six new boss patterns and four enemy techniques. Dialogue supports keyboard selection and merchant shelves can show only affordable, available goods.
+
+[Item cards](../src/ui/itemCards.js) put identity, rarity, slot and weapon figures first. Use the character's current gear to preview stat changes. Show class and hand restrictions, actual effects, active set thresholds and applicable prices. Larger cards split where space permits. Keep field drops, shop stock, bags, equipment and forge results consistent.
 
 **Item art.** Use clean contours and smooth highlights at bag size. Keep the silhouette, materials and defining details recognisable on the ground and in the character's hands. Give common pieces a distinctive cut and reserve conspicuous motion for hard-earned gear.
 

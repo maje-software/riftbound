@@ -127,6 +127,7 @@ const suites = [
   ['Horizons map jumps, seals and bosses','tests/horizons.mjs'],
   ['Sky relay and buried bells','tests/resonance.mjs'],
   ['Character creation and restyling','tests/atelier.mjs'],
+  ['Privateers guest boarding and upgrades','tests/privateers.mjs',relayArgs],
   ['Glasswater guest navigation online','tests/glasswater-online.mjs',relayArgs],
   ['Starless Trench, river swimming and shipwright','tests/starless.mjs'],
   ['Glasswater swimming and pirate treasure','tests/glasswater.mjs'],

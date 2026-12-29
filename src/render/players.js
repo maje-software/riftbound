@@ -1,4 +1,5 @@
 // Player models, teammate overlays, rings.
+import { mantle } from './mantle.js';
 import { liftOf } from '../world/air.js';
 import { wingSigil } from '../player/appearance.js';
 import { DEATH_DURATION, DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
@@ -37,22 +38,6 @@ export function drawOrigin(ride) {
       }
     }
   }
-  if (a.guardUntil > t) {
-    ctx.strokeStyle = '#e8cc8d88';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, -3, 26, 23, 0, 0, 6.283);
-    ctx.stroke();
-  }
-  if (a.barrier > 0 && a.barrierUntil > t) {
-    ctx.fillStyle = '#7fd4ff22';
-    ctx.strokeStyle = '#a8e6ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, -12, 32, 37, 0, 0, 6.283);
-    ctx.fill();
-    ctx.stroke();
-  }
   if (a.bannerUntil > t) {
     ctx.strokeStyle = '#ffb36b';
     ctx.lineWidth = 1.5;
@@ -77,6 +62,7 @@ export function drawOrigin(ride) {
   const sigil = a.wingSigil ?? wingSigil(curSlot.progress);
   const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
   const act = castPose(a, t);
+  if (!death) mantle(ctx, a, t, frontSettings.quality === 'low');
   if (!state.dead) spellWake(ctx, a, act, frontSettings.quality === 'low');
   paintHero(ctx, a, t, bladePose().angle, state.dead, act, wings, frontSettings.quality === 'low', ride);
   ctx.restore();

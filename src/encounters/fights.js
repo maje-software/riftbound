@@ -10,7 +10,7 @@ import { watchFight } from './watch.js';
 import { disputeFight } from './disputes.js';
 import { wyrmFight } from './wyrm.js';
 import { roadFight } from './roadwatch.js';
-import { starlessFight, tideFight } from './tide.js';
+import { navalFight, starlessFight, tideFight } from './tide.js';
 import { belfryFight } from './belfry.js';
 import { warrenFight } from './warren.js';
 import { ancientFight } from './ancient.js';
@@ -71,6 +71,7 @@ export function fights() {
     musterFight,
     watchFight,
     tideFight,
+    navalFight,
     starlessFight,
     worksFight,
     wyrmFight,

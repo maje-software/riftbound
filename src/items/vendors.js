@@ -28,6 +28,8 @@ const tonic = (id, cost) => ({
 });
 const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   equipSlot: slot,
+  stats,
+  lore,
   set,
   name,
   desc: `${rarity} · ${slot === 'cloak' ? 'Cloak · ' : ''}${statLine(stats)}`,

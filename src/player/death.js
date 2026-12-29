@@ -126,6 +126,8 @@ export function returnStone() {
 // What the last fight left behind for the recap of the next death, and the stances that belonged to it.
 function clearCombatNotes() {
   curSlot.lastHits = [];
+  player.embers = player.chainUntil = player.rushUntil = 0;
+  player.rushSpent = null;
   curSlot.blockedCast = null;
   player.parryUntil = player.riposteUntil = player.ambushRest = 0;
 }

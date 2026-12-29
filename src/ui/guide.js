@@ -1,4 +1,5 @@
 // The guide (H): what the currencies are for, the factions, the gods, mounts, shops, rare beasts, the raid, the keys.
+import { bossTactics, fieldTactics } from './counterplay.js';
 import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
 import { CLASS_DEFS } from '../player/classes.js';
 import { keyHtml as key } from './bindings.js';
@@ -58,6 +59,10 @@ const PAGES = {
           ' to return or ' +
           key('reveal') +
           ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
+      ) +
+      article(
+        'Ember Rush',
+        'Defeat three enemies with less than six seconds between kills. Golden sparks track the chain. When the wings ignite, cast a secondary ability within six seconds. It costs no Ember and recovers in half the usual time.',
       ) +
       article(
         'The western road',
@@ -179,7 +184,11 @@ const PAGES = {
       ) +
       article(
         'Crossing the sea',
-        `Open the atlas with ${key('m')} to see both shores, then board the Sunfin at Saltwind or Bellhaven. Move your pointer to the screen edge to scout. Press ${key(' ')} to return to your hero.`,
+        `Open the atlas with ${key('m')} to see both shores, then board the Sunfin at Saltwind or Bellhaven. Use ${key(' ')} to follow the buoys or steer manually. Use ${key('e')} to land at an open bank, then return to the same spot to sail again. Press ${key('3')} to change colours or upgrade your hull, cannons and sails.`,
+      ) +
+      article(
+        'Taking a pirate ship',
+        `Sail west of Saltwind to find the Black Pennant. Hold ${key('j')} to fire and steer out of red circles. Close on a smoking wreck and press ${key('e')} to board. Use ${key('j')} to slash and ${key('shift')} to dodge. Clear the deck and open the chest at the bow with ${key('e')}. Retreat with ${key('2')}.`,
       ),
   ],
   places: [
@@ -442,6 +451,18 @@ const PAGES = {
       );
     },
   ],
+  field: [
+    'Enemy attacks',
+    () =>
+      '<p>A bright edge travels across each warning. It reaches the rim as the strike lands. A stun interrupts the windup. Archers strafe and alternate single shots with fans of arrows.</p>' +
+      Array.from(fieldTactics, ([name, tip]) => article(name, tip)).join(''),
+  ],
+  attacks: [
+    'Boss attacks',
+    () =>
+      '<p>Once wounded, many bosses mix these attacks into their usual moves. The same pattern never follows itself. Watch for a faster rhythm at 65% and 30% health.</p>' +
+      Array.from(bossTactics, ([name, tip]) => article(name, tip)).join(''),
+  ],
   raid: [
     'The raid',
     () =>
@@ -579,7 +600,7 @@ const PAGES = {
           )
           .join('') +
         (progress().titles?.length ? `<h3>Your titles</h3><p>${progress().titles.join(' · ')}</p>` : '') +
-        `<p>Fountains, wells, graves, statues and ducks: press ${key('e')} and see what happens.</p>`
+        `<p>Try ${key('e')} at fountains, graves, statues and even ducks.</p>`
       );
     },
   ],
@@ -587,6 +608,57 @@ const PAGES = {
 let page = 'basics';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
-  `<nav class="guideTabs">${Object.entries(PAGES)
+  `<input id="guideSearch" type="search" placeholder="Search every guide chapter…" aria-label="Search every guide chapter"><div id="foundPages" hidden></div><nav class="guideTabs">${Object.entries(
+    PAGES,
+  )
     .map(([id, [title]]) => `<button data-guide="${id}" class="${id === page ? 'on' : ''}">${title}</button>`)
     .join('')}</nav><div class="guidePage">${PAGES[page][1]()}</div>`;
+// Search only content the character can already see. Keep actions on their own page.
+const indexes = new WeakMap();
+const guideRows = 'article, tr, li, p';
+function guideLine(el) {
+  if (el.matches('article')) return Array.from(el.querySelectorAll('b,p'), (n) => n.textContent.trim()).join(' · ');
+  if (el.matches('tr')) return Array.from(el.cells, (n) => n.textContent.trim()).join(' · ');
+  return el.textContent.trim();
+}
+export function searchGuide(input) {
+  const term = input.value.trim().toLowerCase(),
+    results = document.getElementById('foundPages');
+  results.hidden = !term;
+  results.replaceChildren();
+  if (!term) return;
+  if (!indexes.has(input)) {
+    const index = [];
+    const template = document.createElement('template');
+    for (const [id, [title, render]] of Object.entries(PAGES)) {
+      template.innerHTML = render();
+      const entries = Array.from(template.content.querySelectorAll(guideRows), guideLine);
+      index.push({ id, title, entries });
+    }
+    indexes.set(input, index);
+  }
+  for (const { id, title, entries } of indexes.get(input)) {
+    const line = entries.find((t) => t.toLowerCase().includes(term));
+    if (!line && !title.toLowerCase().includes(term)) continue;
+    const button = document.createElement('button');
+    button.dataset.guide = id;
+    const head = document.createElement('b');
+    head.textContent = title;
+    button.append(head);
+    if (line) {
+      button.dataset.match = entries.indexOf(line);
+      const offset = Math.max(0, line.toLowerCase().indexOf(term) - 35);
+      button.append((offset ? '…' : '') + line.slice(offset, offset + 108) + (line.length > offset + 108 ? '…' : ''));
+    }
+    results.append(button);
+  }
+  if (!results.childElementCount) results.textContent = 'No matching chapters.';
+}
+
+export function showGuideMatch(index) {
+  if (index == null) return;
+  const row = document.querySelector('.guidePage')?.querySelectorAll(guideRows)[Number(index)];
+  if (!row) return;
+  row.classList.add('guideMatch');
+  row.scrollIntoView({ block: 'center' });
+}

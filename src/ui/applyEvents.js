@@ -19,7 +19,7 @@ import { fillBar, setHudNextAt, showToast, updateSkillHud } from './hud.js';
 import { showCard } from './pauseMenu.js';
 import {
   activePanel,
-  itemHoverTip,
+  hideTooltip,
   merchantPanel,
   renderBag,
   renderGear,
@@ -125,19 +125,30 @@ function applyUiChange(what) {
     if (activePanel === 'bagPanel') stale.add(renderBag); // it is drawn anew whenever it opens
   } else if (what === 'gear') stale.add(renderGear);
   else if (what === 'skills') updateSkillHud();
-  else if (what === 'hideTooltip') itemHoverTip.style.display = 'none';
+  else if (what === 'hideTooltip') hideTooltip();
   else if (what === 'openShop') {
     closeDialogue();
+    playSfx('folio');
     renderShop();
     merchantPanel.style.display = 'grid';
   } else if (what === 'shop') renderShop();
-  else if (what === 'closeShop') merchantPanel.style.display = 'none';
-  else if (what === 'talentWait') renderTalentStatus();
+  else if (what === 'closeShop') {
+    playSfx('clasp');
+    merchantPanel.style.display = 'none';
+    hideTooltip();
+  } else if (what === 'talentWait') renderTalentStatus();
   else if (what === 'talents' || what === 'openTalents') {
     renderTalents();
-    if (what === 'openTalents') document.getElementById('talents').style.display = 'grid';
-  } else if (what === 'closeTalents') document.getElementById('talents').style.display = 'none';
-  else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
+    if (what === 'openTalents') {
+      playSfx('folio');
+      document.getElementById('talentcard').scrollTop = 0;
+      document.getElementById('talents').style.display = 'grid';
+    }
+  } else if (what === 'closeTalents') {
+    playSfx('clasp');
+    hideTooltip();
+    document.getElementById('talents').style.display = 'none';
+  } else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
   else if (what === 'frontClose') closeFrontPanel(false);
 }
 function onDeath() {
@@ -150,7 +161,7 @@ function onDeath() {
   document.getElementById('toast').classList.remove('show');
   document.getElementById('hud').style.visibility = '';
   for (const id of ['bagPanel', 'characterPanel', 'talents']) document.getElementById(id).style.display = 'none';
-  itemHoverTip.style.display = 'none';
+  hideTooltip();
 }
 function onRespawn() {
   clearGore();

@@ -97,7 +97,7 @@ const WALL_COLORS = ['#d9c7a2', '#c9b69a', '#d3bda6', '#cdb892'],
     ['#8a6d43', '#684f2f'],
     ['#6f4a78', '#523358'],
   ];
-import { cottage, chimneySmoke, flueOf } from './hamlets.js';
+import { cottage, tradeLights, chimneySmoke, flueOf } from './hamlets.js';
 import { bigPicture } from './bigPicture.js';
 import { outlines } from '../world/wards.js';
 function innSign(g, y) {
@@ -116,7 +116,7 @@ function paintHouse(g, b, n) {
   g.save();
   g.translate(b.x - CITY.x, b.y - CITY.y);
   if (isCottage(b, n)) {
-    cottage(g, w, h, n, (n + b.roof + 1) % 6);
+    cottage(g, w, h, b.kind === 'inn' ? 0 : n, (n + b.roof + 1) % 6);
     if (b.kind === 'inn') innSign(g, -front);
     g.restore();
     return;
@@ -456,6 +456,10 @@ export function drawCity() {
     ctx.fill();
   }
   if (inView(fountain.x, fountain.y, fountain.r + 40)) drawFountain();
+  own.forEach((b, i) => {
+    if (!GRAND.includes(b.kind) && b.kind !== 'stall' && isCottage(b, i) && inView(b.x, b.y, b.h + 40))
+      tradeLights(ctx, b, b.kind === 'inn' ? 0 : i, t);
+  });
   for (const [x, y, seed] of flues) if (inView(x + 8, y - 30, 45)) chimneySmoke(ctx, x, y, seed, t);
   for (const [dx, dy] of LANTERNS) if (inView(CITY.x + dx, CITY.y + dy, 130)) drawLantern(CITY.x + dx, CITY.y + dy, dx);
   // Banners on the gate towers

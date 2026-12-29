@@ -12,14 +12,16 @@ try {
   const failures = await page.evaluate(async () => {
     const { NET } = await import('/src/core/session.js');
     const state = await import('/src/core/state.js');
-    const { asPlayer, slots, pickups, projectiles, stormZones } = state;
+    const { state: clock, asPlayer, slots, pickups, projectiles, stormZones } = state;
     const { forEachParticipant, ownerOf } = await import('/src/core/party.js');
     const { DUNGEON_BOUNDS } = await import('/src/core/constants.js');
     const { netHostReceive, netHostPeerLeft } = await import('/src/net/host.js');
     const { worldRevision } = await import('/src/net/joinSeed.js');
+    const { chasms, overChasm } = await import('/src/world/chasms.js');
     const { setSupport } = await import('/src/world/elevation.js');
     const { mage } = await import('/src/player/abilities/mage.js');
-    const { poison } = await import('/src/player/strike.js');
+    const { poison, strike } = await import('/src/player/strike.js');
+    const { rawCooldown, statTotals } = await import('/src/player/progress.js');
     const { endScreen } = await import('/src/player/death.js');
     const { openDen } = await import('/src/encounters/den.js');
     const { beginFarewell, ancient, ancientFight, SCENE } = await import('/src/encounters/ancient.js');
@@ -95,11 +97,36 @@ try {
     step(66);
     check([bolt, venom, meteor].every((e) => e.hp === 0) && guest.avatar.xp > xp, 'connected attacks must still work');
 
+    // Three different delayed kills belong to the reconnected mage. Send casts through the host action queue.
+    const hero = guest.avatar,
+      waits = guest.sim.skillCooldowns,
+      until = hero.rushUntil;
+    const request = (slot) => {
+      netHostReceive({ k: 'act', a: { type: 'cast', slot } }, 3);
+      step(1);
+    };
+    check(until > clock.time && !host.avatar.rushUntil && !host.avatar.embers, 'guest kills credited to the wrong player');
+    waits[3] = 1;
+    request(3);
+    request(99);
+    check(hero.rushUntil === until && !hero.barrier, 'blocked or invalid cast consumed Ember Rush');
+    hero.energy = 0;
+    request(4);
+    check(hero.rushUntil === until && !waits[4], 'guest Blink without a predicted endpoint consumed Ember Rush');
+    const expected = asPlayer(guest, () => rawCooldown(1) / 2 - (1 + statTotals().haste / 100) / 60);
+    hero.energy = 0;
+    request(1);
+    check(!hero.rushUntil && Math.abs(waits[1] - expected) < 1e-6, 'zero-Ember cast did not halve recovery');
+    hero.energy = 0;
+    request(2);
+    check(!waits[2], 'Ember Rush gave a second free cast');
+
     // Nearby in coordinates but across the wall between the Covenant and the Maw.
     const gate = { x: DUNGEON_BOUNDS.left + 400, y: DUNGEON_BOUNDS.bottom - 10 };
     moveGuest(gate.x, gate.y + 220);
     check(!participants(gate).length, 'participation across instances');
     moveGuest(5996, 6814);
+    check(!chasms.some((c) => overChasm(c, x, y, D.den.r)), 'a ravine cuts through the Matriarch encounter');
     D.teleport(x, y + 120);
     openDen();
     beginFarewell({ x, y, face: 0 }, []);
@@ -131,6 +158,19 @@ try {
       check(guest.progress.skyborne && guest.progress.bosses.includes('matriarch'), 'nearby survivor missed victory');
       check(!host.progress.skyborne && !host.progress.bosses.includes('matriarch'), 'downed fighter gained victory');
     }
+
+    // Let the reward expire in simulated time after the time-sensitive last-survivor scenario.
+    asPlayer(guest, () => {
+      for (let i = 0; i < 3; i++) strike(target(x + 90, y + i * 30), 10, 0);
+    });
+    check(Math.abs(hero.rushUntil - clock.time - 6) < 1e-6, 'second chain did not grant six seconds');
+    step(361);
+    hero.energy = 0;
+    request(1);
+    check(!waits[1], 'expired Ember Rush still granted a free cast');
+    hero.energy = 100;
+    request(1);
+    check(waits[1] > expected && hero.energy < 100, 'normal cost and recovery did not resume after expiry');
     return problems;
   });
   assert.deepEqual([...errors, ...failures], []);

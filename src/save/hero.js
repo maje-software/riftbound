@@ -55,6 +55,7 @@ function checkpoint() {
 // Never accept raw coordinates from a file or resume inside a live encounter.
 export function restoreCheckpoint(key) {
   if (player.voyage) player.voyage = null;
+  if (player.moored) player.moored = null;
   const w =
     key === 'saltwind-dock'
       ? { ...port, name: 'Saltwind' }

@@ -1,5 +1,6 @@
 // Local outfitting preview. Only a confirmed, validated livery is sent through the player's action queue.
-import { player, state, localSlot } from '../core/state.js';
+import { upgrades, price, rank, boardable } from '../world/privateers.js';
+import { player, state, localSlot, lootState } from '../core/state.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { onSurface } from '../render/canvas.js';
 import { schemes, badges, swatch, colour } from '../render/liveries.js';
@@ -20,12 +21,35 @@ function refresh() {
   }
   schemes.forEach((_, i) => (panel.querySelector('#tone' + i).textContent = colour(design, i)[0]));
 }
+let lastRefit = '';
+function refit() {
+  const p = localSlot.progress;
+  const key = [lootState.coins, ...upgrades.map((_, i) => rank(p, i))].join('/');
+  if (lastRefit === key) return;
+  lastRefit = key;
+  panel.querySelector('.refit small').textContent = 'Permanent upgrades · ' + lootState.coins + ' gold';
+  upgrades.forEach((o, i) => {
+    const b = panel.querySelector('[data-upgrade="' + i + '"]'),
+      level = rank(p, i),
+      cost = price(p, i);
+    b.disabled = level === 3 || cost > lootState.coins;
+    b.innerHTML =
+      '<strong>' +
+      o.name +
+      ' · ' +
+      level +
+      '/3</strong><span>' +
+      (level === 3 ? 'Fully upgraded' : o.bonus + ' · ' + cost + ' gold') +
+      '</span>';
+  });
+}
 function preview() {
   if (!panel.open) return;
-  if (!player.voyage || player.voyage.swim || state.dead) {
+  if (!player.voyage || player.voyage.swim || player.voyage.board || state.dead) {
     panel.close();
     return;
   }
+  refit();
   const g = canvas.getContext('2d'),
     t = performance.now() * 0.001;
   g.clearRect(0, 0, canvas.width, canvas.height);
@@ -46,7 +70,7 @@ function preview() {
   requestAnimationFrame(preview);
 }
 export function shipwright() {
-  if (!player.voyage || player.voyage.swim || panel?.open) return;
+  if (!player.voyage || player.voyage.swim || player.voyage.board || panel?.open) return;
   if (!panel) {
     panel = document.createElement('dialog');
     panel.id = 'shipwright';
@@ -85,13 +109,16 @@ export function shipwright() {
             '</div></div>',
         )
         .join('') +
-      '</div></section><footer><button data-original>Original</button><button data-save>Apply design</button></footer>';
+      '</div></section><div class="refit"><small></small><div>' +
+      upgrades.map((_, i) => '<button data-upgrade="' + i + '"></button>').join('') +
+      '</div></div><footer><button data-original>Original</button><button data-save>Apply design</button></footer>';
     canvas = panel.querySelector('canvas');
     document.body.append(panel);
     panel.onclick = (e) => {
       const el = e.target.closest('button');
       if (!el) return;
       const d = el.dataset;
+      if ('upgrade' in d) queueAction({ type: 'helm', upgrade: +d.upgrade, level: rank(localSlot.progress, +d.upgrade) });
       if ('close' in d) panel.close();
       if ('original' in d) design = 0;
       if ('tone' in d) {
@@ -114,11 +141,18 @@ export function shipwright() {
   preview();
 }
 const landKeys = [
+  ['j', 'Cannon'],
   ['e', 'Swim / dock'],
   ['2', 'Overboard'],
   [' ', 'Pilot'],
   ['shift', 'Full sail'],
   ['3', 'Shipwright'],
+];
+const boardKeys = [
+  ['j', 'Slash'],
+  ['shift', 'Dodge'],
+  ['e', 'Loot'],
+  ['2', 'Retreat'],
 ];
 const swimKeys = [
   ['j', 'Lance'],
@@ -157,13 +191,13 @@ export function deckHud() {
       else queueAction({ type: 'cast', slot: +k - 1 });
     };
   }
-  const next = v && !state.dead ? (v.swim ? 'swim' : 'sail') : '';
+  const next = v && !state.dead ? (v.board ? 'board' : v.swim ? 'swim' : 'sail') : '';
   if (next !== mode) {
     mode = next;
     tools.parentElement.classList.toggle('atSea', !!mode);
     tools.hidden = !mode;
     if (mode)
-      tools.innerHTML = (v.swim ? swimKeys : landKeys)
+      tools.innerHTML = (v.board ? boardKeys : v.swim ? swimKeys : landKeys)
         .map(([k, n]) => '<button data-command="' + k + '"><kbd>' + keyHtml(k) + '</kbd><span>' + n + '</span></button>')
         .join('');
   }
@@ -173,6 +207,14 @@ export function deckHud() {
     b.querySelector('span').textContent = time > 0 ? time.toFixed(1) + ' s' : name;
     b.classList.toggle('charging', time > 0);
   };
+  if (v.board) {
+    show('shift', 'Dodge', v.board.cool - state.time);
+    return;
+  }
+  if (!v.swim) {
+    show('j', 'Cannon', v.reloadGun - state.time);
+    show('e', boardable(player) ? 'Board' : boardable(player, true) ? 'Occupied' : v.land ? 'Land' : 'Swim / dock');
+  } else show('2', 'Ship', v.repairAt - state.time);
   show(' ', v.swim ? (v.auto > 0 || (!v.auto && v.metres > 0.5) ? 'Surface' : 'Dive') : v.helm ? 'Manual' : 'Pilot');
   show('shift', v.swim ? 'Surge' : 'Full sail', v.cool);
   if (v.swim) show('1', 'Pulse', v.resonate - state.time);

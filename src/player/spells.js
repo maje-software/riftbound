@@ -1,4 +1,5 @@
 // Casting the five abilities and their projectiles.
+import { rushReady, spendRush } from './rush.js';
 import { elementHit } from '../combat/elements.js';
 import { pickedSite, scenery as sites, chop } from '../world/breakables.js';
 import { bladeHit, markTarget, shadowstalker } from './abilities/shadowstalker.js';
@@ -66,7 +67,8 @@ export function cast(index = 0, moved = null) {
     power = spellPower();
   if (!player.originLocked && curSlot.remote) player.originLocked = true;
   if (isHemo() && !prepareBlood(i)) return;
-  const cost = sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
+  const empowered = rushReady(i);
+  const cost = empowered ? 0 : sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
   function blocked(reason, notify = true) {
     // Call back a guest who has already moved: the host saw the target step out of reach, or refused the cost.
     if (curSlot.remote && moved) player.tp = (player.tp || 0) + 1;
@@ -75,6 +77,9 @@ export function cast(index = 0, moved = null) {
   }
   if (state.skillCooldowns[i] > 0) return blocked('Recovering', false);
   if (player.energy < cost) return blocked('Low Ember', false);
+  // The kill that lit Rush may still be in flight. A guest that could not start Blink
+  // sent no endpoint. Keep the charge so the next press can actually move them.
+  if (empowered && i === 4 && origin === 'mage' && curSlot.remote && !moved) return blocked('Blink again', false);
   const range = castRange(origin, i, tal),
     at = range ? aimPoint(range) : null;
   if (at && !canReach(player, at)) return blocked('TERRAIN BLOCKS THE CAST');
@@ -101,7 +106,8 @@ export function cast(index = 0, moved = null) {
     }
   }
   state.selectedSkill = i;
-  state.skillCooldowns[i] = rawCooldown(i);
+  state.skillCooldowns[i] = rawCooldown(i) * (empowered ? 0.5 : 1);
+  if (empowered) spendRush();
   player.energy -= cost;
   if (!rush && (i !== 0 || !['shadowstalker', 'warrior'].includes(origin))) cue(i);
   beginCast();

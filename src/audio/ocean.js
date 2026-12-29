@@ -35,6 +35,28 @@ export function seaSound(a, key, at = a.ac.currentTime, bus = 'fx') {
   const ping = (f, end, d, v, delay = 0, type = 'sine', attack) => voice(a, at + delay, d, v, bus, f, end, type, attack);
   const air = (f, end, d, v, delay = 0, attack = 0.03, q) => voice(a, at + delay, d, v, bus, f, end, 'wind', attack, q);
   switch (key) {
+    case 'sea-cannon':
+      air(2100, 140, 0.38, 0.83, 0, 0.006);
+      air(270, 46, 1.43, 0.88, 0.02, 0.061);
+      ping(165, 29, 0.76, 0.23, 0, 'triangle', 0.008);
+      ping(87, 35, 1.08, 0.18, 0.025);
+      air(430, 83, 0.86, 0.34, 0.26, 0.18);
+      break;
+    case 'sea-break':
+      for (let i = 0; i < 6; i++) air(3100 - i * 370, 180, 0.28, 0.41, i * 0.045, 0.004);
+      ping(103, 31, 0.69, 0.18, 0, 'triangle');
+      air(1100, 145, 1, 0.62, 0.17, 0.09);
+      break;
+    case 'sea-grapple':
+      air(970, 2100, 0.43, 0.45);
+      for (let i = 0; i < 6; i++) ping(870 + i * 151, 142, 0.135, 0.05, i * 0.06, 'triangle');
+      ping(225, 48, 0.36, 0.18, 0.28, 'triangle');
+      break;
+    case 'sea-steel':
+      air(2500, 900, 0.25, 0.52);
+      ping(1730, 1430, 0.32, 0.047);
+      ping(2150, 1935, 0.18, 0.04, 0.012);
+      break;
     case 'sea-keel':
       ping(92, 39, 0.47, 0.13, 0, 'triangle');
       air(240, 73, 0.64, 0.65);

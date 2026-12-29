@@ -1,6 +1,7 @@
 // Saltwind Passage on the joined atlas. Boat and swimming motion are integrated on the host.
 import { port, dock, cay } from './tide.js';
 import { address, chartPoint, range, lagoon, hulk, wet, swimDepth } from './soundings.js';
+import { boardable, ready, lootable } from './privateers.js';
 import { clearPilot, guide } from './pilot.js';
 export { address, chartPoint, range, lagoon, inReef } from './soundings.js';
 export const shrine = { x: lagoon.x, y: lagoon.y, name: 'The Sunken City of Nacre' };
@@ -45,6 +46,7 @@ const steering = (v, dx, dy, speed, tau, dt) => {
   }
 };
 export function depart(a, from, westbound, style = 0) {
+  a.moored = null;
   a.voyage = {
     westbound,
     style: Number.isInteger(style) && style >= 0 && style < 4096 ? style : 0,
@@ -72,6 +74,7 @@ export function plunge(a) {
   const v = a.voyage;
   v.anchor = { ...chartPoint(a), heading: v.heading };
   v.swim = true;
+  v.volley = null;
   clearPilot(v);
   v.helm = false;
   v.vx = v.vy = v.cool = v.boost = 0;
@@ -85,6 +88,7 @@ export function reboard(a) {
   v.deep = v.swim = false;
   v.auto = v.metres = v.vz = v.depth = v.vx = v.vy = v.cool = v.boost = 0;
   v.heading = v.anchor.heading;
+  v.land = null;
   v.anchor = null;
 }
 export function helmAction(a, burst) {
@@ -117,7 +121,7 @@ export function nextBuoy(p, westbound) {
 }
 export function bearing(a) {
   const v = a.voyage;
-  if (v.swim) return v.anchor || chartPoint(v.shore);
+  if (v.swim) return v.anchor || chartPoint(v.shore || (v.westbound ? home : haven));
   return v.buoy || nextBuoy(chartPoint(a), v.westbound);
 }
 export function steer(a, keys, dt) {
@@ -134,7 +138,7 @@ export function steer(a, keys, dt) {
   v.cool = Math.max(0, v.cool - dt);
   v.boost = Math.max(0, v.boost - dt);
   const dive = v.swim;
-  let speed = dive ? (v.boost ? 726 : 315) : v.boost ? 1650 : 915;
+  let speed = dive ? (v.boost ? 726 : 315) : (v.boost ? 1650 : 915) * (1 + (v.canvas || 0) * 0.08);
   if (v.helm) {
     const goal = v.westbound ? endWest : home;
     const buoy = guide(v, p, nextBuoy(p, v.westbound));
@@ -201,6 +205,7 @@ export function steer(a, keys, dt) {
 export function oceanUse(a, p) {
   const v = a.voyage;
   if (!v) {
+    if (a.moored && range(a, a.moored) < 115) return 'returnShip';
     if (range(a, home.land) < 119) return 'home';
     if (range(a, haven.land) < 120) return 'haven';
     if (range(a, pirate.land) < 122) return 'pirate';
@@ -210,7 +215,11 @@ export function oceanUse(a, p) {
   }
   const q = chartPoint(a);
   if (!v.swim) {
+    if (v.board) return 'deck';
+    if (boardable(a)) return 'grapple';
+    if (boardable(a, true)) return 'occupied';
     if (mooring(a)) return 'dock';
+    if (v.land) return 'ashore';
     return 'swim';
   }
   if (v.metres < 0.6) {
@@ -229,6 +238,18 @@ export function oceanHint(a, p) {
   const action = oceanUse(a, p),
     v = a.voyage;
   switch (action) {
+    case 'deck':
+      return lootable(v.board)
+        ? 'E · PLUNDER THE STRONGBOX'
+        : ready(v.board)
+          ? 'REACH THE CHEST AT THE BOW'
+          : 'WASD · MOVE    /    J · SLASH    /    SHIFT · DODGE';
+    case 'occupied':
+      return 'ALLY BOARDING    /    2 · SWIM';
+    case 'grapple':
+      return 'E · BOARD ' + boardable(a).name.toUpperCase();
+    case 'returnShip':
+      return 'E · RETURN TO THE SUNFIN';
     case 'home':
     case 'haven':
     case 'pirate':
@@ -240,12 +261,12 @@ export function oceanHint(a, p) {
     case 'dock':
       return 'E · LAND AT ' + mooring(a).name.toUpperCase() + '   /   WASD · SAIL';
     case 'ashore':
-      return 'E · CLIMB ASHORE';
+      return v.swim ? 'E · CLIMB ASHORE' : 'E · LAND HERE    /    2 · SWIM';
     case 'salvage':
       return 'E · RECOVER THE CAPTAIN’S STRONGBOX';
     case 'swim':
       if (v.runAground) return 'SHALLOWS · TURN OR PRESS E TO SWIM';
-      return v.helm ? 'E · SWIM    /    WASD · TAKE THE HELM' : 'E · SWIM    /    SPACE · PILOT    /    3 · SHIPWRIGHT';
+      return v.helm ? 'E · SWIM    /    WASD · TAKE THE HELM' : 'J · CANNONS    /    E · SWIM    /    3 · SHIPWRIGHT';
     case 'board':
       return 'E · BOARD SUNFIN   /   SPACE · DIVE';
     case 'temple':

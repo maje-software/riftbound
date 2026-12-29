@@ -31,6 +31,7 @@ import { clockmaker, foundryGate } from '../encounters/works.draw.js';
 // ground: the floor of the fight · above: its warnings and blows, over the ground of every fight. Both lie under everyone and
 //   are laid over the hills with the ground; those of a rigid fight are drawn after that and raise themselves.
 // mob(e): its enemies (reach: how far they stick out) · front: over everyone; it raises itself · screen: over the view
+import { navalView } from './naval.js';
 import { oceanCombat } from './abyssFauna.js';
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
@@ -44,6 +45,7 @@ export function encounterArt() {
     nocturne: { rigid:true, ground: drawBurrows, mob: drawNightCreature, reach: 135 },
     refuges: { rigid:true, ground: refugeGates, mob: refugeKeeper, reach: 280 },
     disputes: { mob: disputeSoldier, reach: 145 },
+    privateers: { sailing: navalView },
     starless: { submerged: oceanCombat },
     tide: { mob: tideMob, reach: 200 },
     wyrm: { ground: drawDens, mob: dragon, reach: 540 },

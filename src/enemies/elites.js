@@ -1,5 +1,6 @@
 // Elite enemies: one brain for everything in enemies/roster.js. They warn with a shape on the ground (combat/shapes.js),
 // then strike hard. Also: their rewards, and how the guards of a city fight soldiers.
+import { tickReckonings, resetReckonings } from '../encounters/reckoning.js';
 import { safeStride } from '../encounters/muster.js';
 import { auraPulses, clearPulses, tickPulses } from './auras.js';
 import { canReach, groundPoint, sees, spaceDistance } from '../combat/altitude.js';
@@ -504,6 +505,7 @@ export const eliteFight = {
   busy: () => false,
   reset() {
     clearShapes();
+    resetReckonings();
     clearPulses(enemies);
     winding.clear();
     for (const e of enemies)
@@ -521,6 +523,7 @@ export const eliteFight = {
   update(dt) {
     watchPlayers(dt);
     dropBlows();
+    tickReckonings(awake(), shape, clearShapes);
     tickShapes(dt);
   },
   owns: (e) => e.kind === 'elite',

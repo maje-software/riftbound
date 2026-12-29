@@ -6,7 +6,7 @@ export const greatCuts = [
   ['forest', [17580, 6780, 1440, 950, 0], 'The Stag Leap'],
   ['cinder', [23760, 33420, 2310, 1480, 0], 'The Broken Anvil'],
   ['glass', [53640, 25860, 1280, 740, 1], 'The Nightspan'],
-  ['pale', [39180, 17580, 1840, 1160, 1], 'White Silence'],
+  ['pale', [40590, 20840, 1840, 1160, 1], 'White Silence'], // south of the Matriarch's den and its quest sites
   ['glass', [58980, 10800, 1260, 770, 0], 'Prism Stair'],
   ['shadow', [24180, 22440, 1470, 1220, 1], 'Hanging Lanterns'],
 ];

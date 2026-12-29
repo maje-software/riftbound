@@ -319,7 +319,7 @@
 .skill-slot b{color:#ffe08a;min-height:12px;flex:1;font-size:9px;line-height:1.25;letter-spacing:0;display:grid;place-items:center;overflow-wrap:normal}
 .skill-slot span{font-size:9px;color:#b9cddd;margin-top:3px}
 .skill-slot small{font-size:8px;color:#8cebe0;margin-top:3px}
-.skill-slot .cooldown-shade{position:absolute;inset:0;margin:0;background:#06080c9c;transform:scaleY(0);transform-origin:top;pointer-events:none}
+.skill-slot .cooldown-shade{position:absolute;inset:0;margin:0;pointer-events:none}
 .skill-slot .cooldown-number{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font-size:21px;font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 2px 4px #000;pointer-events:none}
 .skill-slot.cooling b,.skill-slot.no-energy b{color:#adb3b9}
 .skill-slot.ready{border-color:#6cb58d}
@@ -584,20 +584,23 @@
 @media(max-width:700px) and (max-height:750px){
   #hud:has(#sworn:not([hidden])) #partyFrames .partyMember{display:flex;align-items:baseline;gap:8px;margin-top:1px!important}
 }
-#netBadge{left:18px!important;bottom:180px!important;transform:none!important;padding:4px 9px!important;font-size:10px!important}
-body:not(.playing) #netBadge{z-index:31;bottom:8px!important;left:auto!important;right:8px}
+#netBadge{position:fixed;left:18px;bottom:180px;z-index:4;pointer-events:none;padding:5px 10px;font:700 13px/1.35 var(--label);color:#cfe6f5;background:var(--lapis);border-color:#937448;box-shadow:var(--gilt-edge);max-width:calc(100vw - 16px)}
+#netBadge:before{content:'';display:inline-block;width:7px;height:7px;background:#7bf2cc;box-shadow:0 0 6px #55efbc88;transform:rotate(45deg);margin:0 8px 1px 0}
+#netBadge.lost{border-color:#e88652;color:#ffd6b8}
+#netBadge.lost:before{background:#ff884c;box-shadow:none}
+body:not(.playing) #netBadge{z-index:31;bottom:8px;left:auto;right:8px}
 @media(max-width:700px){
-  #netBadge{bottom:188px!important;left:7px!important;font-size:9px!important}
-  body.playing #netBadge{top:calc(100% - 381px)!important;bottom:auto!important}
+  #netBadge{left:7px;font-size:11px}
+  body.playing #netBadge{top:calc(100% - 381px);bottom:auto}
 }
 @media(min-width:701px) and (max-height:610px){
-  #netBadge{bottom:164px!important}
+  #netBadge{bottom:164px}
 }
 @media(max-width:700px) and (max-height:750px){
-  body.playing #netBadge{top:calc(100% - 363px)!important}
+  body.playing #netBadge{top:calc(100% - 363px)}
 }
 @media(max-width:700px) and (max-height:671px){
-  body.playing #netBadge{top:calc(100% - 338px)!important}
+  body.playing #netBadge{top:calc(100% - 338px)}
 }
 #netLost{display:none;position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);padding:16px 26px;font:bold 17px system-ui;letter-spacing:.06em;color:#ffe09a;text-align:center;pointer-events:none;z-index:32}
 

@@ -6,7 +6,7 @@ import { refugeAt } from '../world/refuges.js';
 import { isNight } from '../world/day.js';
 import { pocketAt } from '../core/constants.js';
 import { emit, burst } from '../core/events.js';
-import { sees, spaceDistance } from '../combat/altitude.js';
+import { sees, spaceDistance, heightOf } from '../combat/altitude.js';
 import { isTrial, setSupport, stepSupport } from '../world/elevation.js';
 import { depth } from '../world/umbrage.js';
 import { regionAt } from '../world/regions.js';
@@ -203,6 +203,8 @@ function standDown(en) {
   cancelBlow(en);
   leavePack(en);
   en.ai.nextBlow = 0;
+  en.ai.signatureAt = 0;
+  en.ai.volleyNumber = 0;
 }
 // Idle, hunting, on the way home: the same for every kind.
 function notice(en, d) {
@@ -234,36 +236,82 @@ function patrol(en, dt) {
   if (pd < 12) en.patrolIndex = (en.patrolIndex + 1) % en.patrol.length;
   else steerMob(en, ((wp.x - en.x) / pd) * step, ((wp.y - en.y) / pd) * step);
 }
+// A briar archer splits its second shot, a bone archer threads a fast needle between two slower arrows.
+// Rift weavers alternate a narrow shot and a five-way fan. The locked sight lines travel with the enemy.
+const volleys = {
+  archer: { spread: 0.24, pairs: 1, speed: 265 },
+  skeletonArcher: { spread: 0.17, pairs: 1, speed: 325 },
+  demonArcher: { spread: 0.22, pairs: 2, speed: 300 },
+};
 function loose(en) {
-  const run = Math.hypot(player.x - en.x, player.y - en.y) || 1,
-    v = en.kind === 'skeletonArcher' ? 245 : 210;
+  const aim = en.volleyAim,
+    target = aim || player;
+  const dx = target.x - en.x,
+    dy = target.y - en.y,
+    run = Math.hypot(dx, dy) || 1,
+    face = Math.atan2(dy, dx),
+    pairs = aim?.pairs || 0;
   emit({ type: 'sfx', name: 'enemyAttack', x: en.x, y: en.y, kind: en.kind });
-  enemyShots.push(
-    enemyShot(
-      {
-        x: en.x,
-        y: en.y,
-        vx: ((player.x - en.x) / run) * v,
-        vy: ((player.y - en.y) / run) * v,
-        life: 2.4,
-        r: en.rare ? 7 : 6,
-        damage: baseDamage(en),
-      },
-      en,
-      player,
-    ),
-  );
+  for (let i = -pairs; i <= pairs; i++) {
+    const angle = face + i * (aim?.spread || 0),
+      speed = aim ? aim.speed * (i ? 0.78 : 1) : en.kind === 'skeletonArcher' ? 245 : 210;
+    const shot = {
+      x: en.x,
+      y: en.y,
+      vx: (i ? Math.cos(angle) : dx / run) * speed,
+      vy: (i ? Math.sin(angle) : dy / run) * speed,
+      life: 2.4,
+      r: en.rare ? 7 : 6,
+      damage: i ? Math.round(baseDamage(en) * 0.75) : baseDamage(en),
+    };
+    if (aim) shot.fletching = en.kind;
+    enemyShots.push(enemyShot(shot, en, target));
+  }
+  if (aim) {
+    en.volleyAim = null;
+    en.ai.volleyNumber = (en.ai.volleyNumber || 0) + 1;
+  }
   en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
-  en.shotAt = state.time; // for its drawing
+  en.shotAt = state.time;
 }
-// An archer keeps its distance, closing when it cannot reach the player from here.
 function shootFrom(en, d, dt, step) {
+  if (en.volleyAim) {
+    if (state.time >= en.volleyAim.at) loose(en);
+    return;
+  }
   en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
-  if (d >= en.range + 90 || !sees(en, player, 'shot')) {
-    return chase(en, player, step);
+  if (d >= en.range + 90 || !sees(en, player, 'shot')) return chase(en, player, step);
+  const profile = !en.boss && !en.quest && !en.dungeonBoss && volleys[en.kind];
+  if (profile) {
+    const split = (en.ai.volleyNumber || 0) % 2,
+      wind = split ? 0.66 : 0.44;
+    if (en.shotCd <= wind) {
+      en.shotCd = 0;
+      en.volleyAim = {
+        x: player.x,
+        y: player.y,
+        z: heightOf(player),
+        wind,
+        at: state.time + wind,
+        pairs: split * profile.pairs,
+        spread: profile.spread,
+        speed: profile.speed,
+      };
+      return;
+    }
   }
   if (d > en.range * 1.08) chase(en, player, step);
-  else if (d < en.range * 0.72) steerMob(en, ((en.x - player.x) / (d || 1)) * step, ((en.y - player.y) / (d || 1)) * step);
+  else if (profile) {
+    const face = Math.atan2(player.y - en.y, player.x - en.x);
+    const side = (en.ai.volleyNumber || 0) % 2 ? 1 : -1,
+      radial = Math.max(-1, Math.min(1, (d - en.range * 0.79) / 76));
+    const scale = step / Math.hypot(radial, 0.64);
+    steerMob(
+      en,
+      (Math.cos(face) * radial - Math.sin(face) * side * 0.64) * scale,
+      (Math.sin(face) * radial + Math.cos(face) * side * 0.64) * scale,
+    );
+  } else if (d < en.range * 0.72) steerMob(en, ((en.x - player.x) / (d || 1)) * step, ((en.y - player.y) / (d || 1)) * step);
   if (en.shotCd <= 0) loose(en);
 }
 function hunt(en, d, dt) {
@@ -279,16 +327,16 @@ function hunt(en, d, dt) {
     return;
   }
   if (en.range) {
-    if (!beginBlow(en, d)) shootFrom(en, d, dt, step);
+    if (en.volleyAim || !beginBlow(en, d)) shootFrom(en, d, dt, step);
     return;
   }
-  if (flank(en, d, step, chase) || beginBlow(en, d)) return;
+  if (flank(en, d, step, chase) || beginBlow(en, d, !en.quest && !en.boss && !en.dungeonBoss)) return;
   if (d > en.r + player.r + (en.kind === 'bandit' ? 15 : 8)) chase(en, player, step);
 }
 export function updateMob(en, dt) {
   gauge(en);
   if (en.hp <= 0) {
-    if (en.blow) cancelBlow(en);
+    cancelBlow(en);
     leavePack(en);
     return comeBack(en, dt);
   }
@@ -297,7 +345,7 @@ export function updateMob(en, dt) {
   if ((en.kind === 'bandit' && resting(en)) || roosts(en, d)) return;
   notice(en, d);
   if (en.ai.state === 'return') {
-    if (en.blow) cancelBlow(en);
+    cancelBlow(en);
     leavePack(en);
     walkHome(en, dt);
   } else if (en.ai.state === 'combat') hunt(en, d, dt);

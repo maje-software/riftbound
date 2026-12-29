@@ -2,7 +2,7 @@
 // All coordinates are relative to a building’s front step, including the live lights.
 import { light as halo } from './gradients.js';
 const kits = new WeakMap(); // 2D context -> the tools that paint on it
-function atelier(g) {
+export function atelier(g) {
   let kit = kits.get(g);
   if (!kit) kits.set(g, (kit = toolsFor(g)));
   return kit;
@@ -84,10 +84,203 @@ const slates = [
   ['#242838', '#17444a', '#246764', '#549585', '#a7cca0'],
   ['#282337', '#423859', '#696088', '#888ab8', '#bac1e3'],
 ];
+// A deep shopfront, a kiln, a brass orrery, and a steep-gabled guildhall.
+// The flue is always at the same place as the small timber cottages.
+function tradeHouse(g, kind, roof) {
+  const { block, tile, line, oval, light, window, flowers, ink, honey } = atelier(g);
+  const [edge, shade, base, lit, high] = slates[roof];
+  const half = (paint) => {
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      paint(s);
+      g.restore();
+    }
+  };
+  // Each course has a different pitch and an exposed lip.
+  function course(y, top, bottom, i) {
+    tile(
+      i === 0 ? shade : base,
+      [-top, y - 13, top, y - 13, bottom, y, bottom - 13, y + 2, 0, y + 5, -bottom + 12, y + 2, -bottom, y],
+      edge,
+    );
+    tile('#160f293e', [top * 0.43, y - 12, top, y - 12, bottom, y, bottom * 0.45, y + 3], null);
+    const n = Math.ceil(bottom / 7);
+    for (let j = 1; j < n; j++) {
+      const k = ((j + (i % 2) * 0.45) * 2) / n - 1;
+      line(edge, 1.2, k * top, y - 11, k * bottom, y + 4 - 4 * Math.abs(k));
+      if (j % 3 !== 0) line(lit, 2, k * top + 2, y - 8, k * bottom + 2, y + 2 - 4 * Math.abs(k));
+    }
+    line(i === 3 ? high : lit, 1.7, -bottom + 2, y, 0, y + 4, bottom - 2, y);
+  }
+  function gable(x, y, w, h) {
+    tile('#dda463', [x - w, y, x - w, y - 13, x, y - h, x + w, y - 13, x + w, y]);
+    line(ink, 10, x - w - 4, y - 9, x, y - h - 5, x + w + 4, y - 9);
+    line(base, 6, x - w - 4, y - 10, x, y - h - 6, x + w + 4, y - 10);
+    line(high, 1.7, x - w - 4, y - 13, x, y - h - 9, x + w + 4, y - 13);
+    block(x - 2, y - h + 3, 4, h - 5, '#814031', null);
+    window(x, y - 13, 0.96);
+  }
+  function lantern(x, y) {
+    line(ink, 2, x, y - 12, x, y);
+    tile('#953822', [x - 7, y - 2, x, y - 7, x + 7, y - 2, x + 4, y + 11, x - 4, y + 11]);
+    block(x - 3, y, 6, 8, '#fff5aa', null);
+    light(x, y + 4, 23);
+  }
+  oval(4, 1, 70, 13, '#21142d6b');
+  oval(0, -2, 57, 9, '#191024bd');
+  // Stone foundations, half timbering and an inset oak door.
+  block(-53, -60, 105, 58, '#b67444');
+  block(-51, -47, 100, 32, '#efb86b', null);
+  for (let j = 0; j < 8; j++) {
+    const x = -55 + 14 * j;
+    block(x, -11, 14, 11, ['#756071', '#795b56', '#877078'][j % 3]);
+    line('#c79674', 1.8, x + 1, -9, x + 10, -9);
+  }
+  half(() => {
+    line('#69322c', 5, 24, -46, 50, -9);
+    for (const x of [17, 48]) {
+      block(x - 2, -53, 6, 49, '#66312b');
+      line('#ba7741', 1.6, x, -42, x, -9);
+    }
+    window(33, -28, 1.05);
+  });
+  oval(0, -21, 16, 16, ink);
+  block(-16, -21, 32, 20, ink, null);
+  oval(0, -20, 12, 12, '#975132');
+  block(-12, -21, 24, 19, '#7e3d2e', null);
+  for (const x of [-6, 0, 6]) line('#492333', 1.5, x, -28, x, -3);
+  for (const y of [-18, -7]) line(ink, 3, -12, y, -5, y);
+  oval(7, -13, 2.3, 2.3, honey);
+  tile('#90654c', [-16, -5, 16, -5, 21, 3, -21, 3]);
+  line('#ffca76', 2, -17, -3, 17, -3);
+  block(23, -111, 17, 52, '#814139');
+  for (let i = 0; i < 6; i++) {
+    block(24, -106 + i * 7, 14, 6, i % 2 ? '#bf714a' : '#ac573c', '#603533');
+    line('#804036', 1.3, 30 + (i % 2) * 4, -106 + i * 7, 30 + (i % 2) * 4, -100 + i * 7);
+  }
+  block(20, -116, 23, 9, '#633238');
+  line('#f8ad66', 2, 21, -114, 41, -114);
+  if (kind === 1) {
+    // Open masonry hearth, iron jaws, a shoeing anvil and tools in a rack.
+    block(-56, -48, 63, 47, '#654657');
+    for (let j = 0; j < 4; j++)
+      for (let k = 0; k < 4; k++) block(-55 + k * 15, -45 + j * 11, 15, 10, (j + k) % 2 ? '#8c5751' : '#9b6560', '#452637');
+    oval(-25, -17, 22, 21, '#301c2b');
+    block(-47, -19, 44, 17, '#301c2b', null);
+    for (let i = 0; i < 5; i++) {
+      const x = -44 + i * 8;
+      tile('#f8601a', [x, -6, x + 2, -15, x + 5, -22 - (i % 3) * 5, x + 9, -7], null);
+      block(x, -11, 7, 5, '#ffdf5d', null);
+    }
+    block(-53, -7, 57, 6, '#322131');
+    light(-23, -15, 38, '#ff6312');
+    for (let j = 0; j < 3; j++) {
+      const x = 13 + j * 10;
+      line(ink, 5, x, -35, x + 4, -6);
+      line('#c9915e', 2, x, -34, x + 4, -6);
+      block(x - 5, -37 + j * 3, 11, 6, '#958da1');
+    }
+    block(17, -12, 31, 16, '#643728');
+    tile('#423d56', [9, -22, 46, -22, 46, -15, 38, -14, 42, -7, 20, -7, 24, -15, 16, -16]);
+    line('#c2d4e0', 3, 11, -21, 45, -21);
+    for (let i = 0; i < 3; i++) course(-48 - i * 10, 54 - i * 8, 63 - i * 8, i);
+    gable(-23, -56, 19, 33);
+    lantern(48, -32);
+  } else if (kind === 3) {
+    // The lensmaker's round copper roof and brass fins.
+    oval(-4, -54, 50, 40, edge);
+    for (let i = 4; i >= 0; i--) {
+      const w = Math.sqrt(1 - (i * 0.19) ** 2) * 59;
+      const u = Math.sqrt(1 - ((i + 1) * 0.19) ** 2) * 59;
+      course(-48 - i * 9, u, w, i);
+    }
+    for (const x of [-49, -26, 26, 49]) {
+      const y = -47 + 4 * (1 - Math.abs(x) / 50);
+      line(edge, 4, x, y, x * 0.82, -73, x * 0.28, -92);
+      line('#efb461', 2, x, y, x * 0.82, -73, x * 0.28, -92);
+    }
+    block(-7, -108, 14, 16, '#765038');
+    oval(0, -107, 14, 13, honey);
+    oval(0, -107, 11, 10, '#342747');
+    line('#ffb854', 2, -15, -103, 15, -111);
+    tile('#adffec', [0, -119, 6, -109, 0, -99, -6, -109], null);
+    light(0, -109, 22, '#75feec');
+    flowers(35, -5);
+    flowers(-34, -5);
+    lantern(-53, -35);
+    lantern(53, -35);
+  } else if (kind === 4) {
+    // Oilcloth canopy and the fruit merchant's trays.
+    for (let i = 0; i < 4; i++) course(-55 - i * 10, 50 - i * 7, 59 - i * 7, i);
+    gable(-14, -64, 20, 32);
+    for (let i = 0; i < 10; i++) {
+      const x = -60 + i * 12,
+        c = i % 2 ? '#e7c380' : lit;
+      tile(c, [x * 0.9, -54, (x + 12) * 0.9, -54, x + 12, -37, x + 12, -30, x + 6, -27, x, -30, x, -37], edge, 1);
+      line(i % 2 ? '#fff1bf' : high, 2, x + 1, -37, x + 11, -37);
+    }
+    half(() => {
+      block(53, -35, 4, 34, '#874133');
+      block(18, -14, 39, 15, '#7b452c');
+      for (let i = 0; i < 8; i++) oval(22 + i * 4, -15 - (i % 3) * 2, 3.6, 4, i % 3 ? '#d43c31' : '#ffc540');
+      line('#f5a14b', 3, 19, -12, 57, -12);
+    });
+    lantern(0, -25);
+  } else {
+    // A projecting upper floor with carved ends and a heraldic board.
+    block(-57, -80, 114, 35, '#dfa467');
+    half(() => {
+      window(35, -60, 1.08);
+      block(50, -73, 5, 31, '#69362e');
+    });
+    for (let i = 0; i < 3; i++) course(-75 - i * 9, 49 - i * 11, 62 - i * 11, i);
+    gable(-5, -48, 26, 59);
+    block(-61, -49, 122, 7, '#622f2d');
+    line('#f3b96b', 2, -60, -48, 60, -48);
+    half(() => {
+      line(ink, 5, 21, -27, 46, -44);
+      line('#965934', 3, 21, -27, 46, -44);
+      lantern(54, -34);
+      flowers(34, -7);
+    });
+    tile('#af263b', [-14, -47, 12, -47, 9, -31, -1, -24, -12, -31]);
+    tile('#ffd77e', [-1, -45, 5, -36, -1, -29, -7, -36], null);
+  }
+}
+export function tradeLights(g, b, index, t) {
+  const kind = b.trade === 'smith' ? 1 : index % 6;
+  if (kind === 2 || kind === 5 || b.trade === 'longhouse') return;
+  g.save();
+  g.translate(b.x, b.y);
+  g.scale(b.w / 128, b.h / 108);
+  if (kind === 1) {
+    const beat = t * 5 + index;
+    halo(g, -24, -15, 29 + Math.sin(beat) * 5, '#ff6a169f');
+    for (let j = 0; j < 8; j++) {
+      const u = (t * 0.65 + j * 0.37) % 1;
+      g.globalAlpha = 1 - u;
+      g.fillStyle = j % 2 ? '#fff78a' : '#ff9634';
+      g.fillRect(-26 + Math.sin(j * 34 + u * 6) * (8 + u * 10), -11 - u * 36, 1.5, 2.3);
+    }
+  } else if (kind === 3) {
+    const a = t * 1.3 + index;
+    halo(g, Math.cos(a) * 15, -107 + Math.sin(a) * 6, 12, '#9bfffded');
+    g.fillStyle = '#c4fff7';
+    g.fillRect(Math.cos(a) * 15 - 1.3, -108 + Math.sin(a) * 6, 2.6, 2.6);
+  } else halo(g, kind === 4 ? 0 : 54, kind === 4 ? -21 : -30, 22 + Math.sin(t * 3 + index) * 3, '#ffad357c');
+  g.restore();
+}
+
 export function cottage(g, w, h, i, roof = 0) {
   g.save();
   g.scale(w / 128, h / 108);
   g.lineCap = g.lineJoin = 'round';
+  if (![2, 5].includes(i % 6)) {
+    tradeHouse(g, i % 6, roof % slates.length);
+    g.restore();
+    return;
+  }
   const { block, tile, line, oval, light, window, flowers, ink, honey } = atelier(g);
   const variant = i % 4,
     [base, shade, main, lit, glint] = slates[roof % slates.length],

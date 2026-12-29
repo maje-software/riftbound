@@ -1,4 +1,6 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
+import { armament, healthStrip, quiver } from './wildSteel.js';
+import { wounds } from './gore.js';
 import { reeks, STENCH_RADIUS } from '../enemies/stench.js';
 import { battleKit, plume } from './bestiary.js';
 import { drawAmbush, drawBandit, drawSignal } from './skirmish.js';
@@ -46,7 +48,11 @@ function marauder(e, a) {
     type = e.kind + (bow ? ' bow' : '') + (e.rare ? ' rare' : '');
   const t = a.tide,
     attack = (e.ai ? e.ai.state === 'combat' : e.shotCd > 0) && !e.stun;
-  const draw = bow && attack ? Math.max(0, 1 - (e.shotCd ?? 1) / 0.57) : 0,
+  const draw = e.volleyAim
+      ? Math.max(0, Math.min(1, 1 - (e.volleyAim.at - state.time) / e.volleyAim.wind))
+      : bow && attack
+        ? Math.max(0, 1 - (e.shotCd ?? 1) / 0.57)
+        : 0,
     since = state.time - (e.shotAt ?? -9), // the last arrow
     kick = bow && attack && since >= 0 ? Math.max(0, 1 - since / 0.18) : 0;
   if (bow && !e.blow) {
@@ -60,6 +66,7 @@ function marauder(e, a) {
   const armor = undead ? '#4d7b90' : fiend ? '#632f69' : bow ? '#547249' : '#684152';
   const flesh = () => gradient(-5, -10, 6, 22, high, skin, undead ? '#6d5670' : fiend ? '#471e46' : bow ? '#34483b' : '#6a2d35');
   boots(a, undead ? '#64748b' : '#59343a', bronze);
+  if (bow) quiver(e, a);
   if (fiend)
     for (const side of [-1, 1]) {
       ctx.save();
@@ -103,7 +110,10 @@ function marauder(e, a) {
       line(bronze, 1.4, [-17, -10], [-11, -9], [-6, -11]);
     }
   });
-  if (!bow) weapon(a, undead ? eye : bronze, !undead);
+  if (!bow) {
+    if (undead || fiend || e.kind === 'brute' || e.kind === 'rareBrute') armament(e, a);
+    else weapon(a, bronze, true);
+  }
   ctx.save();
   ctx.translate(1 + 2 * a.strike, -21 + a.breath * 0.6);
   ctx.rotate(-0.18 * a.wind + 0.16 * a.strike - 0.42 * a.turn - 0.1 * a.hit + 0.07 * Math.sin(t * 1.8) * (1 - a.walk));
@@ -142,7 +152,20 @@ function marauder(e, a) {
   });
   if (bow && !undead && !fiend && e.kind !== 'cityPatrol') plume(a, false);
   ctx.restore();
-  if (bow) longbow(a, e.blow ? 0 : draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
+  ctx.save();
+  ctx.translate(-7, -7);
+  wounds(e);
+  ctx.restore();
+  if (bow) {
+    const target = e.volleyAim || (e.duty === 'flank' ? e.order : null);
+    if (target) {
+      const pitch = Math.atan2(target.y - e.y + (e.z || 0) - (target.z || 0), Math.abs(target.x - e.x));
+      ctx.translate(0, -11);
+      ctx.rotate(pitch * draw);
+      ctx.translate(0, 11);
+    }
+    longbow(a, e.blow ? 0 : draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
+  }
 }
 
 export function drawCompanionWolf(m, at, a) {
@@ -185,12 +208,24 @@ export function drawWildling(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.scale(s * a.facing, s);
+  if (animal && e.blow?.signature) {
+    const leap = Math.max(0, (a.wind - 0.66) / 0.34),
+      push = Math.max(leap, a.strike);
+    ctx.translate(
+      (push * 19 - a.wind * 4) * Math.abs(Math.cos(e.blow.face)),
+      push * 14 * Math.sin(e.blow.face) - Math.sin(leap * Math.PI) * 10,
+    );
+    ctx.rotate(-0.12 * a.wind + 0.23 * a.strike);
+  }
   ctx.translate(0, a.sleep * 2.55);
   ctx.scale(1 + 0.085 * a.sleep, 1 - 0.23 * a.sleep);
   ctx.lineJoin = ctx.lineCap = 'round';
   if (animal) beast(e, a);
-  else if (e.kind === 'bandit') drawBandit(e, a);
-  else marauder(e, a);
+  else if (e.kind === 'bandit') {
+    drawBandit(e, a);
+    ctx.translate(-5, -5);
+    wounds(e);
+  } else marauder(e, a);
   ctx.restore();
   if (a.sleep > 0.04) {
     ctx.save();
@@ -212,12 +247,8 @@ export function drawWildling(e) {
     }
     ctx.restore();
   }
-  const y = e.y - r * (animal ? 2.72 : e.kind?.startsWith('demon') ? 3.18 : 2.9),
-    bar = e.rare || e.sami ? '#ecad44' : '#e44c55';
-  ctx.fillStyle = '#190e1c';
-  ctx.fillRect(e.x - r - 1, y - 1, 2 * r + 2, 5);
-  ctx.fillStyle = bar;
-  ctx.fillRect(e.x - r, y, 2 * r * Math.min(1, e.hp / e.max), 3);
+  const y = e.y - r * (animal ? 2.75 : e.kind?.startsWith('demon') ? 3.54 : 3.23);
+  healthStrip(e, y, r);
   if (e.kind === 'bandit') drawSignal(e, y);
   if (e.rare || e.sami) {
     ctx.save();

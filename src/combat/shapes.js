@@ -1,8 +1,9 @@
 // Warning shapes on the ground that hit a moment later: circles, rings, cones, lines, sweeping beams, waves. Used by elite
 // enemies (enemies/elites.js) and the Cleansing Maw (encounters/maw.js). Drawn by render/shapes.js.
+import { withinGate, nearBlade } from './encirclement.js';
 import { leaps } from '../world/air.js';
 import { canReach } from './altitude.js';
-import { advanceMark, groundWave, hitOnce, spawnHazard } from './hazards.js';
+import { advanceMark, alreadyHit, groundWave, hitOnce, spawnHazard } from './hazards.js';
 import { forEachHittable } from '../core/party.js';
 import { player } from '../core/state.js';
 import { unreachable } from '../player/flight.js';
@@ -13,6 +14,7 @@ import { hurtPlayer } from '../player/damage.js';
 //   cone    a, w, r                 direction, half the angle    · line  a, len, half
 //   beam    a, spin, len, half, lasts    a line that turns while it burns
 //   wave    speed, width, until, gaps [angles], gap     a ring that runs outwards; gap = half the size of an opening
+//   blades  count, radius, reach, spin, lasts           · gate  span, half, reach, offset, drift, gap, lasts
 //   pool    r, lasts                burns whoever stands in it
 // pierce: a dash does not save you from it. lowPulse: a jump does. owner: an enemy's eid; its shapes vanish with it.
 // warns: whoever stands in it sees a personal warning just before it strikes (drawDanger in render/shapes.js).
@@ -27,20 +29,29 @@ export const clearShapes = (test = () => true) => {
 };
 export const FLASH = 0.16, // how long a blow can hit
   AFTERGLOW = 0.3; // how long a shape stays to be seen after that
+const sweeps = (s) => s.kind === 'gate' || s.kind === 'blades';
 export const shapeLife = (s) =>
   s.delay +
-  (s.kind === 'wave' ? (s.until - (s.from || 0)) / s.speed : s.kind === 'beam' || s.kind === 'pool' ? s.lasts : FLASH) +
+  (s.kind === 'wave'
+    ? (s.until - (s.from || 0)) / s.speed
+    : s.kind === 'beam' || s.kind === 'pool' || sweeps(s)
+      ? s.lasts
+      : FLASH) +
   AFTERGLOW;
 export const waveRadius = (s) => (s.from || 0) + Math.max(0, s.age - s.delay) * s.speed;
-export const beamAngle = (s) => s.a + s.spin * Math.max(0, s.age - s.delay);
+export const beamAngle = (s, age = s.age) => s.a + s.spin * Math.max(0, age - s.delay);
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Is a circle of radius r at (x, y) inside the shape right now?
-export function touches(s, x, y, r) {
+export function touches(s, x, y, r, age = s.age) {
   const dx = x - s.x,
     dy = y - s.y,
     d = Math.hypot(dx, dy);
   switch (s.kind) {
+    case 'gate':
+      return withinGate(s, dx, dy, r, age);
+    case 'blades':
+      return nearBlade(s, dx, dy, r, age);
     case 'circle':
     case 'pool':
       return d < s.r + r * 0.6;
@@ -50,7 +61,7 @@ export function touches(s, x, y, r) {
       return d < s.r + r * 0.6 && (d < r * 1.5 || Math.abs(turn(Math.atan2(dy, dx) - s.a)) < s.w + (r * 0.5) / d);
     case 'line':
     case 'beam': {
-      const a = s.kind === 'beam' ? beamAngle(s) : s.a,
+      const a = s.kind === 'beam' ? beamAngle(s, age) : s.a,
         along = dx * Math.cos(a) + dy * Math.sin(a);
       return along > -r * 0.5 && along < s.len + r * 0.5 && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < s.half + r * 0.6;
     }
@@ -78,7 +89,7 @@ export function tickShapes(dt) {
       continue;
     }
     const at = s.age - s.delay,
-      lasting = s.kind === 'beam' || s.kind === 'pool' || s.kind === 'wave';
+      lasting = sweeps(s) || s.kind === 'beam' || s.kind === 'pool' || s.kind === 'wave';
     if (at < 0 || (!lasting && at > FLASH) || (lasting && at > shapeLife(s) - s.delay - AFTERGLOW) || (!s.damage && !s.share))
       continue;
     forEachHittable(() => {
@@ -100,8 +111,20 @@ export function incomingShape() {
   if (player.hp <= 0 || unreachable()) return null;
   let warning = null;
   for (const s of shapes) {
-    if (!s.warns || (!s.damage && !s.share)) continue;
+    if (!s.warns || (s.reckoning && (s.age < 0 || alreadyHit(s))) || (!s.damage && !s.share)) continue;
     let left = s.delay - s.age;
+    if (sweeps(s) || (s.reckoning && s.kind === 'beam')) {
+      // Moving traps only count down over a hero whose current position the blade or wall will actually cross.
+      const dx = player.x - s.x,
+        dy = player.y - s.y,
+        end = Math.min(0.85, left + s.lasts);
+      if (left > 0.85 || end < 0 || Math.abs(dx) > 730 || Math.abs(dy) > 730) continue;
+      for (left = Math.max(0, left); left <= end; left += 0.035)
+        if (touches(s, player.x, player.y, player.r, s.age + left)) break;
+      if (left > end || (warning && warning.left <= left) || !canReach(s, player, s.kind === 'beam' ? 'spell' : 'area')) continue;
+      warning = { shape: s, left };
+      continue;
+    }
     if (s.kind === 'wave') {
       if (!s.speed) continue;
       const from = s.from || 0,

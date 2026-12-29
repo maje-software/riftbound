@@ -1,6 +1,7 @@
 // How the playable classes' shots look in flight: the mage's arcane comet, the necromancer's howling soul-skull, the
 // warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines
 // and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
+import { hostileArrow } from './wildSteel.js';
 import { enchantedShot, weaponLight } from './weaponEffects.js';
 import { moonKnife } from './shadowArts.js';
 import { state } from '../core/state.js';
@@ -404,6 +405,11 @@ export function drawHostileShot(p, lift = 0) {
   ctx.save();
   ctx.translate(p.x, p.y - lift);
   ctx.rotate(Math.atan2(p.vy - (p.vz || 0), p.vx));
+  if (p.fletching) {
+    hostileArrow(p.fletching, r, t);
+    ctx.restore();
+    return;
+  }
   const length = Math.min(6 * r, Math.hypot(p.vx, p.vy - (p.vz || 0)) * 0.1);
   ctx.globalAlpha = 0.6;
   ctx.fillStyle = c;

@@ -1,5 +1,5 @@
 // How Emberwatch looks: thatched cottages, the palisade and its watchtowers, the campfire, smoke and lantern light.
-import { chimneySmoke, cottage as paintHome, flueOf } from './hamlets.js';
+import { atelier, tradeLights, chimneySmoke, cottage as paintHome, flueOf } from './hamlets.js';
 import { state } from '../core/state.js';
 import { EMBERWATCH, banditCamps, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
 import { ctx, inView } from './canvas.js';
@@ -26,54 +26,15 @@ function bakeCottage(c, i) {
   const { w, h, trade } = c;
   if (!trade) paintHome(g, w, h, i, [2, 4, 0, 1, 3, 2][i % 6]);
   else if (trade === 'longhouse') {
-    paintHome(g, w, h * 0.84, i, 4);
-    for (const m of [-1, 1]) {
+    paintHome(g, w * 0.77, h, 0, 4);
+    for (const side of [-1, 1]) {
       g.save();
-      g.translate(m * w * 0.336, 4);
-      paintHome(g, w * 0.31, h * 0.62, i + 3, 0);
+      g.translate(side * w * 0.36, 4);
+      paintHome(g, w * 0.3, h * 0.55, 2, 1);
       g.restore();
     }
-    g.save();
-    g.translate(0, -h * 0.42);
-    paintHome(g, w * 0.32, h * 0.55, i + 1, 1);
-    g.restore();
-    g.fillStyle = '#51251e';
-    g.fillRect(-23, -h * 0.54, 46, h * 0.34);
-    poly(
-      g,
-      [
-        [-19, -h * 0.51],
-        [19, -h * 0.51],
-        [19, -h * 0.26],
-        [0, -h * 0.21],
-        [-19, -h * 0.26],
-      ],
-      '#a93821',
-    );
-    poly(
-      g,
-      [
-        [0, -h * 0.29],
-        [-12, -h * 0.36],
-        [4, -h * 0.48],
-        [4, -h * 0.4],
-        [11, -h * 0.4],
-      ],
-      '#ffe492',
-    );
-  } else if (trade === 'smith') {
-    g.fillStyle = '#362132';
-    g.fillRect(w * 0.15, -h, 31, h * 0.69);
-    g.fillStyle = '#b77144';
-    g.fillRect(w * 0.15 + 3, -h + 3, 19, h * 0.55);
-    paintHome(g, w, h * 0.72, i, 5);
-    g.fillStyle = '#2c1e2c';
-    g.fillRect(-w * 0.45, -h * 0.31, w * 0.376, h * 0.31);
-    for (let k = 0; k < 8; k++) {
-      g.fillStyle = k % 2 ? '#fb7b1c' : '#ffcf43';
-      g.fillRect(-w * 0.43 + k * w * 0.043, -h * 0.19 + (k % 3) * 3, w * 0.03, h * 0.14);
-    }
-  } else paintHome(g, w, h, i, (i + 3) % 6);
+  } else if (trade === 'smith') paintHome(g, w, h, 1, 5);
+  else paintHome(g, w, h, i, (i + 3) % 6);
   return finishSprite();
 }
 // As high as the feet have to be to clear it (`vault`, world/emberwatch.js), its point included.
@@ -100,60 +61,85 @@ function bakeStake(high) {
   return finishSprite();
 }
 function bakeTower() {
-  const g = startSprite();
-  for (const s of [-1, 1])
-    poly(
-      g,
-      [
-        [s * 18 - 4, 0],
-        [s * 18 + 4, 0],
-        [s * 14 + 3, -86],
-        [s * 14 - 3, -86],
-      ],
-      '#7a5432',
-      ink,
-      1.4,
-    );
-  g.strokeStyle = '#5a3a1e';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(-16, -20);
-  g.lineTo(16, -60);
-  g.moveTo(16, -20);
-  g.lineTo(-16, -60);
-  g.stroke();
-  poly(
-    g,
-    [
-      [-26, -84],
-      [26, -84],
-      [24, -100],
-      [-24, -100],
-    ],
-    '#8a6238',
-    ink,
-    1.6,
-  );
-  poly(
-    g,
-    [
-      [-30, -100],
-      [0, -124],
-      [30, -100],
-    ],
-    '#b8904a',
-    ink,
-    1.6,
-  );
+  const g = startSprite('brush'),
+    { tile, oval, block, line, honey } = atelier(g);
+  g.lineJoin = 'round';
+  oval(3, -1, 32, 8, '#1c122777');
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    tile('#704137', [14, 1, 10, -88, 19, -87, 23, 1]);
+    line('#cf8242', 2, 16, -4, 13, -78);
+    tile('#524558', [11, -2, 13, -12, 23, -14, 27, 0, 18, 3]);
+    tile('#a99a8e', [11, -2, 13, -12, 18, -9, 18, 3], null);
+    line(ink, 7, 19, -20, -16, -63);
+    line('#9e5835', 4, 19, -20, -16, -63);
+    block(10, -27, 14, 6, '#563144');
+    oval(17, -24, 1.6, 1.6, honey);
+    g.restore();
+  }
+  for (let i = 0; i < 6; i++) block(-11, -73 + i * 9, 22, 3, '#9c623e');
+  block(-22, -104, 44, 27, '#352438');
+  block(10, -98, 8, 13, '#ffc652');
+  block(12, -95, 3, 8, '#fffabb', null);
+  for (let i = 0; i < 7; i++) {
+    const x = i * 8 - 28;
+    block(x, -84, 8, 16, i % 2 ? '#95502e' : '#ba7445');
+    line('#eb9f53', 1.5, x + 2, -83, x + 2, -71);
+  }
+  for (const y of [-86, -72]) {
+    block(-31, y, 62, 6, '#633731');
+    line('#d79a55', 1.7, -30, y + 1, 29, y + 1);
+  }
+  tile('#a6263e', [-11, -86, 11, -86, 9, -62, 0, -54, -9, -62]);
+  tile('#f1ae4c', [-7, -72, 0, -83, 7, -72, 0, -61], null);
+  tile('#fff8ab', [-3, -72, 0, -78, 3, -72, 0, -66], null);
+  // Tiled conical canopy with a gilt ridgeline.
+  for (let i = 0; i < 3; i++) {
+    const y = -101 - i * 8,
+      w = 35 - i * 11;
+    tile(i === 0 ? '#285066' : '#336b7d', [-w, y, -w + 12, y - 11, w - 12, y - 11, w, y, 0, y + 4]);
+    tile('#120d2959', [0, y + 4, 0, y - 11, w - 12, y - 11, w, y], null);
+    line('#a3e6c7', 1.25, -w + 2, y, 0, y + 4, w - 3, y);
+    for (let x = -w + 7; x < w; x += 7) line('#193553', 1.4, x, y + 2, x * 0.6, y - 8);
+  }
+  tile('#c78940', [0, -139, 6, -126, 0, -123, -6, -126]);
+  line('#ffe892', 1.8, -1, -133, -3, -127, 0, -126);
+  return finishSprite();
+}
+let hearth;
+function bakeHearth() {
+  const g = startSprite('brush'),
+    { tile, line, oval } = atelier(g);
+  g.lineJoin = 'round';
+  oval(0, 1, 34, 17, '#1a0e20a6');
+  oval(0, -2, 28, 14, '#501325');
+  for (let j = 0; j < 12; j++) {
+    const a = (j * Math.PI) / 6;
+    g.save();
+    g.translate(28 * Math.cos(a), 13 * Math.sin(a));
+    tile(j % 3 ? '#5e4b52' : '#805f55', [-7, -2, -2, -7, 6, -5, 8, 1, 3, 5, -5, 4], ink, 1.2);
+    tile('#cb9771', [-7, -2, -2, -7, 6, -5, 3, -2, -3, 0], null);
+    line('#ffbb66', 1.2, -3, -6, 4, -5);
+    g.restore();
+  }
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    tile('#673131', [-22, 3, 14, -11, 19, -4, -15, 11, -21, 10]);
+    line('#f35522', 2, -18, 3, -1, -2, 3, -5, 13, -8);
+    oval(-19, 7, 4, 4, '#cf7646');
+    oval(-19, 7, 2, 2, '#73342e');
+    g.restore();
+  }
   return finishSprite();
 }
 let art = null;
 function bake() {
   return {
-    cottages: new Map(cottages.map((c, i) => [c, bakeCottage(c, i)])),
+    cottages: new Map(cottages.map((c, i) => [c, { sprite: bakeCottage(c, i), index: i }])),
     stakes: new Map([...new Set(stakes.map((o) => o.h))].map((h) => [h, bakeStake(h)])),
     tower: bakeTower(),
-    smoking: new Map(cottages.flatMap((c, i) => (c.smoke ? [[c, i]] : []))),
   };
 }
 // Ground: a trodden yard of earth around the fire.
@@ -173,32 +159,21 @@ function drawFire(point) {
   const { x, y } = point,
     t = state.time;
   light(ctx, x, y - 10, 150 + Math.sin(t * 7) * 8, '#ffb24a66', 1, 0.027);
-  // Stones and logs.
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 6.283;
-    ctx.fillStyle = i % 2 ? '#6e6a66' : '#85807a';
+  drawSprite((hearth ??= bakeHearth()), x, y);
+  light(ctx, x, y - 5, 37, '#ff5417b0');
+  for (let i = 0; i < 7; i++) {
+    const side = i % 2 ? -1 : 1,
+      pulse = Math.sin(t * (8 + i * 0.63) + i * 3.6),
+      lean = Math.cos(t * 5 + i * 2) * 5,
+      h = i === 0 ? 42 + pulse * 6 : 32 - i * 3 + pulse * 4,
+      w = i === 0 ? 13 : 8,
+      u = x + side * (i === 0 ? 0 : (7 - i) * 2.4);
+    ctx.fillStyle = i === 0 ? '#ec3822' : i < 3 ? '#ff651e' : i < 5 ? '#ffaf25' : '#fff7aa';
     ctx.beginPath();
-    ctx.ellipse(x + Math.cos(a) * 26, y + Math.sin(a) * 13, 8, 5.5, a, 0, 6.283);
-    ctx.fill();
-  }
-  ctx.strokeStyle = '#4a2e18';
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - 16, y + 4);
-  ctx.lineTo(x + 14, y - 6);
-  ctx.moveTo(x - 14, y - 6);
-  ctx.lineTo(x + 16, y + 4);
-  ctx.stroke();
-  // Flames: three tongues that lick and flicker.
-  for (let i = 0; i < 3; i++) {
-    const f = Math.sin(t * (9 + i) + i * 2) * 3,
-      h = 30 - i * 7 + Math.sin(t * 13 + i) * 4;
-    ctx.fillStyle = ['#ff6a2a', '#ffa83c', '#ffe58a'][i];
-    ctx.beginPath();
-    ctx.moveTo(x - 13 + i * 4, y - 2);
-    ctx.quadraticCurveTo(x - 6 + f, y - h * 0.6, x + f * 0.6, y - h);
-    ctx.quadraticCurveTo(x + 6 + f, y - h * 0.6, x + 13 - i * 4, y - 2);
+    ctx.moveTo(u - w, y);
+    ctx.bezierCurveTo(u - w - 4, y - h * 0.45, u + lean + 2, y - h * 0.55, u + lean - 3, y - h);
+    ctx.bezierCurveTo(u + lean + 3, y - h * 0.75, u + w + 6, y - h * 0.26, u + w, y);
+    ctx.quadraticCurveTo(u, y + 5, u - w, y);
     ctx.fill();
   }
   // Sparks rising.
@@ -217,11 +192,16 @@ export function drawEmberwatch() {
 // depth-sorted pass (render/depth.js), so a tree in front of a cottage covers it and one behind it doesn't.
 export function setupEmberwatchLooks() {
   const cottage = (c) => {
-      drawSprite(art.cottages.get(c), c.x, c.y);
-      if (art.smoking.has(c)) chimneySmoke(ctx, ...flueOf(c), art.smoking.get(c), state.time);
+      const { sprite, index } = art.cottages.get(c);
+      drawSprite(sprite, c.x, c.y);
+      tradeLights(ctx, c, index, state.time);
+      if (c.smoke) chimneySmoke(ctx, ...flueOf(c), index, state.time);
     },
     stake = (o) => drawSprite(art.stakes.get(o.h), o.x, o.y),
-    tower = (o) => drawSprite(art.tower, o.x, o.y);
+    tower = (o) => {
+      drawSprite(art.tower, o.x, o.y);
+      light(ctx, o.x + 14, o.y - 91, 24 + Math.sin(state.time * 4 + o.y) * 3, '#ffb24499');
+    };
   depthSource((add) => {
     for (const site of banditCamps)
       if (inView(site.x, site.y, 330)) add(site.y + (site.fort ? 170 : 50), hideout, site, liftOf(site));

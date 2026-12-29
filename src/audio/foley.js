@@ -448,6 +448,25 @@ function sample(ac, key) {
     case 'ultimate':
       anthem();
       break;
+    case 'windup':
+      // Short warnings only. Interrupting a technique must never leave a scheduled impact.
+      if (type === 'crush') {
+        debris(0, 6, 0.52, 0.75, 0.28);
+        mode(0.02, 0.62, 54, 149, 0.27, 0.12, 3.6);
+        air(0.13, 0.51, 188, 1260, 1.2, 0.16);
+      } else if (type === 'lance') {
+        debris(0, 4, 1.72, 0.63, 0.13);
+        ring(0.08, 806, 0.32, 0.67);
+        ring(0.18, 995, 0.24, 0.42);
+      } else if (type === 'scythe') {
+        ring(0.01, 342, 0.53, 0.6);
+        mode(0.03, 0.53, 162, 78, 0.23, 0.053);
+        air(0.02, 0.51, 2800, 340, 0.98, 0.11);
+      } else {
+        roar(0, 1.47, 0.61, 0.29);
+        swoosh(0.14, 1.28, 0.67, 0.23);
+      }
+      break;
     case 'enemyAttack':
     case 'enemyHit':
       if (name === 'enemyAttack') swoosh(0, 0.68, 1, 0.299);
@@ -716,6 +735,7 @@ const volume = {
   shatter: 0.71,
   crackle: 0.34,
   ignite: 0.64,
+  windup: 0.59,
   enemyAttack: 0.59,
   enemyHit: 0.49,
   kill: 0.47,
@@ -730,6 +750,7 @@ const interval = {
   footstep: 0.074,
   impact: 0.059,
   hit: 0.079,
+  windup: 0.12,
   enemyAttack: 0.091,
   enemyHit: 0.09,
   kill: 0.12,

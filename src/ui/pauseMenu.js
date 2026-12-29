@@ -1,9 +1,11 @@
 // The pause menu: the title card with other buttons. In a game for one the world stops behind it, in co-op it goes on.
 import { addRecapButton } from './recap.js';
 import { openPausedOptions } from './frontierPanel.js';
-import { initAudio } from '../audio/audio.js';
+import { initAudio, playSfx } from '../audio/audio.js';
+import { safe } from './html.js';
+import { classOf } from '../player/origins.js';
 import { NET } from '../core/session.js';
-import { slots, state } from '../core/state.js';
+import { localSlot, player, lootState, slots, state } from '../core/state.js';
 import { saveProblem } from '../save/archive.js';
 import { saveCampaign } from '../save/campaign.js';
 
@@ -22,8 +24,9 @@ export function openPauseMenu() {
     runs = state.started;
   overlay.classList.add('paused');
   showCard(true);
+  playSfx('clasp');
   document.getElementById('card').innerHTML =
-    `<div class="eyebrow">${runs ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1>` +
+    `<div class="eyebrow">${runs ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><div class="saveHero"><b>${safe(localSlot.name)}</b><small>Level ${player.level} ${classOf().name} &nbsp; · &nbsp; ${lootState.coins} gold</small></div>` +
     `<p>${runs ? 'Your party is still in the world.' : 'Autosave every 15 seconds · Export in Options'}</p>` +
     '<button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>' +
     (NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : '') +
@@ -36,6 +39,7 @@ export function openPauseMenu() {
     overlay.classList.remove('paused');
     showCard(false);
     initAudio();
+    playSfx('folio');
   });
   on('pauseOptions', openPausedOptions);
   on('quickSave', ({ currentTarget: save }) => {

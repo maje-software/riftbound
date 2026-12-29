@@ -154,8 +154,6 @@ const chalice =
   p('M10 8H54Q51 33 37 37V47L49 54V58H15V54L27 47V37Q13 34 10 8Z', gold) +
   p('M15 16H49Q44 33 32 33Q18 30 15 16Z') +
   line('M12 10H51', light, 2);
-const explosion = blast + at(34, 28, 0.8, hammer, 156);
-const gate = pair(at(14, 32, 0.65, tomb)) + at(32, 35, 0.78, skull) + at(32, 10, 0.38, crown);
 const starburst = repeat(3, (i) => at(32, 32, 0.94, line('M9 49Q-4 34 40 17Q68 13 49 40Q22 64 9 49', pale, 2), 60 * i)) + spark;
 const plague = at(22, 18, 0.56, skull) + at(41, 42, 0.87, wave);
 const soul =
@@ -165,24 +163,162 @@ const soul =
 const shell = shield + at(32, 30, 0.54, drop);
 const reservoir = pair(at(16, 20, 0.48, drop)) + at(32, 36, 0.85, chalice);
 const stream = wave + at(15, 22, 0.48, drop) + at(49, 48, 0.35, drop);
-const bond = chain + pair(at(11, 11, 0.35, drop));
 const arc = at(32, 33, 1, wave, 25) + at(34, 30, 0.76, blade);
 const frenzy = heart + at(33, 32, 0.89, bolt);
 const giant = pair(at(17, 29, 0.63, skull)) + at(32, 36, 0.78, hood);
-const mark = at(32, 32, 0.98, skull) + line('M14 14L50 50M50 14L14 50', '#f24765', 5);
 const vanish = at(29, 32, 0.85, hood) + at(42, 39, 0.81, wave);
 const nest = pair(at(17, 30, 0.63, wolf)) + at(32, 37, 0.72, wolf);
 const briar = pair(at(19, 33, 0.72, leaf, -34)) + at(32, 25, 0.75, arrow, -45);
-const rush = pair(at(14, 21, 0.43, bolt)) + at(32, 34, 0.8, shield);
 const talons = at(31, 31, 1.04, wings) + at(32, 26, 0.67, claws, 20) + at(32, 13, 0.58, bolt);
+// Each plate reads as an action, even at hotbar scale. Metallic edges catch the spell's backlight.
+const flare = (x, y, k) => at(x, y, k, spark);
+const cut = shade('M-5 52Q44 54 65 -2Q66 54 -5 61Z', 'url(#lit)') + shade('M-5 53Q41 54 64 4Q49 52 -5 57Z', light);
+const streaks = shade(
+  'M0 36L38 32L0 16L24 26L2 4L40 26L30 0L47 24L60 1L51 27L68 18L56 36L64 45L44 42L10 66L25 45L0 49Z',
+  'url(#lit)',
+);
+const cliff =
+  shade('M0 46L15 39L26 48L34 34L47 46L59 38L64 44V64H0Z', '#150f24') +
+  line('M2 48L15 41L25 49L20 54L27 65M56 64L41 53L45 48L36 40', gold, 2.4);
+const crash = streaks + cliff + at(31, 26, 0.94, hammer, 164) + flare(35, 39, 0.6);
+const pennant =
+  p('M11 63L14 15L8 14L18 0L25 13H21L17 63Z', gold) +
+  p('M19 12Q30 9 40 14T63 10L55 29L61 41Q47 48 38 43T17 42Z', '#b71b2a') +
+  shade('M19 13Q33 10 44 17L38 32L40 16ZM49 17L56 15L51 40L46 42Z', '#fc5834') +
+  line('M20 37Q30 35 42 40T56 39', '#ffbe4f', 2) +
+  shade('M23 20L33 23L38 15L41 25L51 21L38 36Z', light) +
+  line('M14 21L13 48', light);
+const bastion =
+  shade('M0 10L46 21L3 24L44 31L-4 40L27 42L7 58L61 39L53 18Z', 'url(#lit)') +
+  line('M-2 17L37 24M1 35L29 33M-4 55L38 42', pale, 3) +
+  at(41, 30, 0.94, shield, 16) +
+  at(42, 31, 0.63, bolt, 9);
+const warblade =
+  p('M20 45L23 10L32 -3L41 10L44 45Z', 'url(#steel)') +
+  shade('M32 1L38 12L40 41L32 40Z', '#485485') +
+  line('M26 29L29 10', white, 2.8) +
+  p('M9 34L22 36L32 31L44 36L55 34L45 47L22 47Z', gold) +
+  at(32, 40, 0.42, jewel);
+const arrowhead =
+  p('M-6 56L32 26L23 22L63 3L48 45L41 35L5 67Z', 'url(#steel)') +
+  shade('M62 5L39 30L48 39Z', '#435479') +
+  line('M0 61L54 12', light, 2.6) +
+  p('M8 40L27 35L33 43L23 57L22 46Z', gold) +
+  flare(43, 17, 0.33);
+const beast =
+  pair(
+    p('M32 17L24 15L6 3L10 24L2 36L11 35L6 45L20 42L32 59Z', '#564361') +
+      shade('M8 7L14 23L20 18ZM8 39L20 27L31 38L22 46L19 39Z', '#cca989') +
+      shade('M14 25L30 31L26 39L16 34Z', ink) +
+      line('M17 30L25 34', '#ffea79', 2.5),
+  ) +
+  shade('M30 25L40 42L35 52L29 52L22 43Z', light) +
+  p('M25 42L39 42L32 50Z', ink);
+const blizzard =
+  repeat(7, (i) =>
+    at(32, 32, 1, p('M27 17L32 0L36 16L32 30Z', 'url(#steel)', ink, 1) + shade('M32 5L32 25L35 16Z', '#2379cc'), (i * 360) / 7),
+  ) +
+  at(32, 32, 0.61, jewel) +
+  flare(32, 32, 0.45);
+const portal =
+  repeat(4, (i) =>
+    at(
+      32,
+      32,
+      1,
+      shade('M10 44Q-4 8 42 6Q13 15 20 36L26 14Q19 32 29 42Z', 'url(#lit)') + line('M12 31Q13 12 36 8', pale),
+      90 * i,
+    ),
+  ) +
+  orb(32, 32, 10, ink) +
+  flare(32, 32, 0.44);
+const reaper =
+  p('M0 55Q8 24 6 4L18 16Q31 -1 46 15L56 5L54 35L64 60Z', ink) +
+  line('M6 41L11 13L19 23Q32 5 45 19L52 13L58 55', 'url(#lit)', 4) +
+  at(32, 33, 0.71, skull) +
+  at(32, 13, 0.52, crown);
+const night = orb(34, 29, 23, '#130d26', gold, 1.6) + at(31, 32, 0.91, moon) + at(34, 34, 0.82, knives) + flare(22, 23, 0.3);
+const starshield =
+  pair(p('M30 10L5 4L11 22L3 20L12 36L6 36L23 51Z', 'url(#steel)')) + at(32, 33, 0.95, shield) + flare(32, 31, 0.55);
+const hunt =
+  p('M8 4L23 15L32 3L40 14L55 4L47 30L33 41L17 33Z', gold) +
+  at(32, 37, 0.86, skull) +
+  pair(line('M13 29L27 36', '#ff352f', 3.6)) +
+  flare(33, 17, 0.34);
+const spirit =
+  pair(p('M29 58L9 40L15 37L2 21L16 24L9 5L26 16L30 31Z', 'url(#lit)')) +
+  at(32, 31, 0.74, hood) +
+  line('M24 34L29 37M36 37L41 34', '#af65ff', 3);
+const swirl = at(32, 32, 1, cut, 175) + cut;
 const set = {
-  warrior: [blade, explosion, flag, wings + at(32, 34, 0.69, heart), rush, blast + at(32, 22, 0.76, blade, 135), shield],
-  ranger: [arrow, rain, wolf, leaf, fan, talons, eye],
-  shadowstalker: [knives, vanish, daggerStar, frenzy, mark, moon + at(37, 32, 0.7, knives), hood],
-  mage: [boltOrb, snowflake, comet, shield + at(32, 30, 0.65, spark), vortex, starburst, scroll],
-  necromancer: [soul, tomb, giant, plague, chain + at(30, 30, 0.56, skull), gate, skull],
-  hemomancer: [drop, stream, shell, bond, reservoir, eclipse, heart],
+  warrior: [
+    at(32, 30, 1.11, blade, -5) + cut + flare(44, 37, 0.44),
+    crash,
+    pennant,
+    wings + at(32, 36, 0.76, heart) + flare(32, 33, 0.46),
+    bastion,
+    streaks + cliff + at(32, 26, 1, warblade, 180) + flare(32, 49, 0.6),
+    shield,
+  ],
+  ranger: [
+    arrowhead,
+    at(33, 32, 1.2, rain) + flare(32, 44, 0.34),
+    beast,
+    at(30, 30, 0.95, leaf, -8) + cut + at(38, 29, 0.74, cross),
+    at(32, 33, 1.12, fan) + flare(31, 13, 0.42),
+    talons,
+    eye,
+  ],
+  shadowstalker: [
+    at(32, 32, 1.15, knives) + flare(32, 31, 0.53),
+    vanish,
+    at(32, 32, 1.12, daggerStar) + flare(32, 32, 0.38),
+    frenzy + at(32, 32, 0.87, cut, 21),
+    hunt,
+    night,
+    hood,
+  ],
+  mage: [
+    at(33, 30, 1.1, boltOrb) + flare(39, 24, 0.72),
+    blizzard,
+    comet + flare(24, 37, 0.43),
+    starshield,
+    portal,
+    swirl + starburst,
+    scroll,
+  ],
+  necromancer: [soul, at(32, 31, 0.93, tomb) + cliff, giant, plague + cut, spirit, reaper, skull],
+  hemomancer: [
+    swirl + at(32, 32, 0.9, drop) + flare(26, 34, 0.37),
+    stream + flare(47, 14, 0.48),
+    shell,
+    pair(at(15, 22, 0.58, heart)) + at(32, 38, 0.82, chain, -45),
+    reservoir + flare(31, 23, 0.45),
+    eclipse + at(38, 27, 0.54, drop),
+    heart,
+  ],
 };
+function actionScene(art, i, c, trim) {
+  const ultimate = i === 5;
+  const rays = repeat(17, (j) =>
+    at(32, 35, 1, shade('M29 26L' + (21 + (j % 3) * 6) + ' -14L36 -8Z', j % 3 ? '#07061a57' : '#fff7d338'), j * 137.51),
+  );
+  const flecks = repeat(22, (j) =>
+    orb(1 + ((j * 29) % 63), 1 + ((j * j * 11) % 63), j % 4 ? 0.67 : 1.2, j % 3 ? '#fff7c7bd' : c),
+  );
+  const corners = pair(shade('M0 53L1 63L12 64L5 60ZM3 56L10 61L5 56Z', ultimate ? gold : trim));
+  return (
+    '<rect width="64" height="64" fill="url(#rim)"/>' +
+    rays +
+    orb(32, 32, 23, 'none', '#ffffed38', 1.5) +
+    flecks +
+    at(32, 34, 1.02, art) +
+    shade('M0 0H64L0 19Z', '#fffbd21c') +
+    line('M1 61V1H61', '#fff8d25c', 1.5) +
+    corners +
+    flare(9, 13, 0.21)
+  );
+}
 // Trade goods use the same lit enamel, outlines and race-specific trim as equipment.
 function flask(mark, style = 0) {
   const glass = [
@@ -450,6 +586,33 @@ const accents = {
 };
 export function miniature(i, id, tint, trim, body, badge) {
   const art = special[i] || set[id]?.[i] || shield;
+  const action =
+    !badge &&
+    (typeof i === 'number' ||
+      [
+        'gun',
+        'crossbow',
+        'bulletRain',
+        'boltRain',
+        'arms',
+        'fury',
+        'guardian',
+        'death',
+        'legion',
+        'blood',
+        'arcane',
+        'fire',
+        'frost',
+        'assassination',
+        'subtlety',
+        'duelist',
+        'pulse',
+        'aegis',
+        'covenant',
+        'marksmanship',
+        'beastmastery',
+        'survival',
+      ].includes(i));
   const c = tint || accents[id]?.[i] || '#b686dd';
   const gem = body === 'female' ? 'M7 2L13 8L7 16L2 8Z' : 'M1 2H14L13 11L7 15L2 11Z';
   const shine = repeat(7, (j) => shade('M0 50L' + (j * 10 - 1) + ' 0H' + (j * 10 + 6) + 'Z', j % 2 ? '#fff9ed17' : '#180f271f'));
@@ -469,15 +632,18 @@ export function miniature(i, id, tint, trim, body, badge) {
     white +
     '"/><stop offset=".55" stop-color="' +
     pale +
-    '"/><stop offset="1" stop-color="#445278"/></linearGradient></defs><rect width="64" height="64" fill="url(#rim)"/>' +
-    (inventory
-      ? shade('M0 0H64V64H0Z', '#0c0a1b44') +
-        repeat(16, (j) => orb(32 + Math.cos(j * 2.4) * 26, 32 + Math.sin(j * 2.4) * 26, j % 3 ? 0.46 : 0.85, '#fff8df96'))
-      : shine + stars) +
-    at(32, 32, inventory ? 0.89 : 0.94, art) +
-    line('M1 61V2H61', '#fff8d25c', 1.5) +
-    line('M1 63H63V1', '#110d2090', 2) +
-    (inventory ? line('M2 2H62V62H2Z', c, 0.8) + corners : trimMark) +
+    '"/><stop offset="1" stop-color="#445278"/></linearGradient></defs>' +
+    (action
+      ? actionScene(art, i, c, trim)
+      : '<rect width="64" height="64" fill="url(#rim)"/>' +
+        (inventory
+          ? shade('M0 0H64V64H0Z', '#0c0a1b44') +
+            repeat(16, (j) => orb(32 + Math.cos(j * 2.4) * 26, 32 + Math.sin(j * 2.4) * 26, j % 3 ? 0.46 : 0.85, '#fff8df96'))
+          : shine + stars) +
+        at(32, 32, inventory ? 0.89 : 0.94, art) +
+        line('M1 61V2H61', '#fff8d25c', 1.5) +
+        line('M1 63H63V1', '#110d2090', 2) +
+        (inventory ? line('M2 2H62V62H2Z', c, 0.8) + corners : trimMark)) +
     '</svg>'
   );
 }

@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { playSfx } from '../audio/audio.js';
 import { cycleLength, cycleLengths, phase, setCycle, setHour } from '../world/day.js';
 import { saveProblem } from '../save/archive.js';
 import { showToast as notifySave } from './hud.js';
@@ -24,9 +25,10 @@ import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { discovered, discoveries } from '../world/discoveries.js';
 import { refreshDispatches } from './dispatches.js';
-import { guideHtml, setGuidePage } from './guide.js';
+import { engraving } from './engraving.js';
+import { showGuideMatch, searchGuide, guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
-import { waitingForMenu, activePanel, togglePanel } from './panels.js';
+import { hideTooltip, waitingForMenu, activePanel, togglePanel } from './panels.js';
 import { debugLink, mountDebug, refreshDebug } from './debugMenu.js';
 import { safe } from './html.js';
 
@@ -44,7 +46,9 @@ const TABS = { map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', setti
 function labelTabs() {
   for (const t of frontPanel.querySelectorAll('nav [data-tab]')) {
     const { tab } = t.dataset;
-    t.textContent = (tabNames[tab] || tab.toUpperCase()) + ' · ' + prettyKey(TABS[tab]);
+    t.innerHTML = engraving(tab) + (tabNames[tab] || tab.toUpperCase()) + '<kbd>' + keyHtml(TABS[tab]) + '</kbd>';
+    if (tab === frontTab) t.setAttribute('aria-current', 'page');
+    else t.removeAttribute('aria-current');
   }
 }
 let pausedOptions = false;
@@ -131,12 +135,18 @@ export function openFrontPanel(tab) {
     clearInput();
     queueAction({ type: 'menuPause', open: true });
   }
+  if (tab !== frontTab) {
+    playSfx('folio');
+    frontPanel.querySelector('section').scrollTop = 0;
+  }
   frontTab = tab;
   frontPanel.style.display = 'grid';
   renderFrontPanel();
 }
 export function closeFrontPanel(send = true) {
   if (!frontTab) return;
+  hideTooltip();
+  playSfx('clasp');
   frontTab = null;
   cancelCapture();
   frontPanel.style.display = 'none';
@@ -151,6 +161,8 @@ export function closeFrontPanel(send = true) {
 }
 export function renderFrontPanel() {
   if (!frontTab) return;
+  hideTooltip();
+  frontPanel.dataset.view = frontTab;
   for (const b of frontPanel.querySelectorAll('button[data-tab]')) b.classList.toggle('active', b.dataset.tab === frontTab);
   const el = document.getElementById('frontContent'),
     p = progress(),
@@ -232,10 +244,12 @@ export function renderFrontPanel() {
   labelTabs();
   if (frontTab === 'settings')
     el.innerHTML =
+      '<div class="optionJump"><button data-jump=".optionsGrid">Sound &amp; display</button><button data-jump="#keyChoices">Controls</button><button data-jump="#saveChoices">Campaign saves</button></div>' +
       (pausedOptions ? '' : debugLink()) +
       optionsHtml() +
+      '<div id="keyChoices">' +
       bindingList(classOf().names) +
-      `<button data-resetbind="1">RESET KEYS</button><hr><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Import here to replace this character. Import on the title screen to add a separate character.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
+      `<button data-resetbind="1">RESET KEYS</button></div><h3 id="saveChoices">Campaign saves</h3><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Import here to replace this character. Import on the title screen to add a separate character.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (frontTab === 'debug') refreshDebug();
@@ -279,7 +293,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">SOVEREIGNS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel" role="dialog" aria-labelledby="frontTitle"><header><div><div class="kicker">RIFTBOUND</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -287,6 +301,10 @@ export function setupFrontierPanel() {
     if (b.hasAttribute('data-debug-open')) {
       openFrontPanel('debug');
       frontPanel.querySelector('section').scrollTop = 0;
+      return;
+    }
+    if (b.dataset.jump) {
+      frontPanel.querySelector(b.dataset.jump)?.scrollIntoView({ block: 'start' });
       return;
     }
     if (b.dataset.close) {
@@ -322,7 +340,9 @@ export function setupFrontierPanel() {
     }
     if (b.dataset.guide) {
       setGuidePage(b.dataset.guide);
+      frontPanel.querySelector('section').scrollTop = 0;
       renderFrontPanel();
+      showGuideMatch(b.dataset.match);
       return;
     }
     if (b.dataset.mount) {
@@ -330,6 +350,7 @@ export function setupFrontierPanel() {
       return;
     }
     if (b.dataset.shelf) {
+      frontPanel.querySelector('section').scrollTop = 0;
       setShelf(b.dataset.shelf);
       renderFrontPanel();
       return;
@@ -359,6 +380,7 @@ export function setupFrontierPanel() {
     if (b.dataset.resume && !loadCampaign()) document.getElementById('saveStatus').textContent='No valid local save yet.';
   });
   frontPanel.addEventListener('input', (e) => {
+    if (e.target.id === 'guideSearch') return searchGuide(e.target);
     if (e.target.hasAttribute('data-room-testing') && NET.role === 'host') {
       NET.testing = e.target.checked;
       if (!NET.testing) {
@@ -390,7 +412,7 @@ export function setupFrontierPanel() {
     'keydown',
     (e) => {
       const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e);
-      if (frontTab === 'debug' && e.target.matches?.('input,select') && k !== 'escape') {
+      if ((frontTab === 'debug' || frontTab === 'guide') && e.target.matches?.('input,select') && k !== 'escape') {
         e.stopImmediatePropagation();
         return;
       }

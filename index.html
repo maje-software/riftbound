@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./tapestry.css">
 <link rel="stylesheet" href="./ocean.css">
+<link rel="stylesheet" href="./src/ui/gilt.css">
+<link rel="stylesheet" href="./src/ui/folio.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -45,6 +47,7 @@
   </nav>
  </div>
  <div id="skillbar">
+ <div id="emberRush" hidden></div>
  <div id="classGauge" role="img" hidden><span></span><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><b></b></div>
  <button class="quick" id="quickHeal" data-tip="Healing potion · Restore 30 vitality" aria-label="Drink a healing potion">
  <svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="ruby" cx=".35" cy=".23" r=".8"><stop stop-color="#ff9976"/><stop offset=".4" stop-color="#ff2139"/><stop offset=".8" stop-color="#830835"/><stop offset="1" stop-color="#ec515d"/></radialGradient></defs><path fill="#e49644" stroke="#663310" stroke-width="2" d="M17 3H31L29 14H19Z"/><path fill="#482236" stroke="#f1c9a3" stroke-width="2" d="M18 10H30V16C49 27 37 44 28 44H20C9 44-1 25 18 16Z"/><path fill="url(#ruby)" d="M11 24Q20 20 26 23T37 23C43 35 33 42 26 42H22C12 42 7 31 11 24"/><path stroke="#ffe697" stroke-width="4" d="M15 10H33"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M18 20Q13 23 13 28"/></svg>

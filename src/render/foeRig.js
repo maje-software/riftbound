@@ -62,7 +62,15 @@ export function motion(e, look, target) {
   }
   // Interpolated frames sometimes repeat the last position. Keep a patrol's direction between ticks.
   const traveling = target && (e.ai?.state !== 'combat' || e.fleeing);
-  const facing = e.blow ? Math.cos(e.blow.face) : traveling ? (step > 0.1 ? dx / step : 0) : look;
+  const facing = e.blow
+    ? Math.cos(e.blow.face)
+    : e.volleyAim
+      ? e.volleyAim.x - e.x
+      : traveling
+        ? step > 0.1
+          ? dx / step
+          : 0
+        : look;
   if (Math.abs(facing) > 0.09) p.facing = Math.sign(facing);
   p.x = e.x;
   p.y = e.y;

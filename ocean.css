@@ -207,3 +207,30 @@
     max-width: 80vw;
   }
 }
+#shipwright .refit {
+  padding: 13px 0 18px;
+  border-block: 1px solid #a9c4c933;
+  margin-bottom: 16px;
+}
+#shipwright .refit div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+#shipwright .refit button {
+  display: grid;
+  gap: 5px;
+  letter-spacing: 0.035em;
+  font-size: 14px;
+  padding: 9px 3px;
+}
+#shipwright .refit button span {
+  color: #a6ede7;
+  font-size: 13px;
+}
+#shipwright .refit button:disabled {
+  cursor: default;
+  opacity: 0.67;
+  outline: none;
+}

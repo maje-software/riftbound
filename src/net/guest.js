@@ -48,6 +48,7 @@ import { charging } from '../player/onslaught.js';
 import { rawCooldown } from '../player/progress.js';
 import { mayCast } from '../player/ready.js';
 import { advanceProjectile } from '../player/spells.js';
+import { rushReady } from '../player/rush.js';
 import { costFactor } from '../player/talents.js';
 import { cam } from '../render/canvas.js';
 import { applyEvents } from '../ui/applyEvents.js';
@@ -393,11 +394,11 @@ function aimWorldNow() {
 // Charge and Blink move the hero at the press. The host is told where that led; it decides about everything else.
 function leap() {
   if (!classOf().leap || !mayCast() || charging()) return undefined;
-  if (state.skillCooldowns[4] > 0 || player.energy < skills[4].cost * costFactor(4)) return undefined;
+  if (state.skillCooldowns[4] > 0 || (!rushReady(4) && player.energy < skills[4].cost * costFactor(4))) return undefined;
   const { x, y } = player;
   abilityMove(Math.cos(player.face), Math.sin(player.face));
   if (!charging() && x === player.x && y === player.y) return undefined; // nobody to charge at
-  state.skillCooldowns[4] = rawCooldown(4);
+  state.skillCooldowns[4] = rawCooldown(4) * (rushReady(4) ? 0.5 : 1);
   return { x: player.x, y: player.y };
 }
 // Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.

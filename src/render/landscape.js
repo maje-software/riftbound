@@ -469,6 +469,23 @@ export function waystone(w, lit) {
     ctx.save();
     ctx.translate(0, y);
     glow(0, 0, 29, lit ? '#42ffcf' : '#bdd2f2', 0.64);
+    if (lit) {
+      ctx.strokeStyle = '#9cfff3';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) {
+        const a = state.time * 1.4 + (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 27, 12, -0.46, a, a + 1.56);
+        ctx.stroke();
+        ctx.save();
+        ctx.rotate(-0.46);
+        ctx.translate(Math.cos(a) * 27, Math.sin(a) * 12);
+        ctx.rotate(0.78);
+        ctx.fillStyle = '#fff2a3';
+        ctx.fillRect(-2, -2, 4, 4);
+        ctx.restore();
+      }
+    }
     for (const sign of [-1, 1]) {
       ctx.beginPath();
       ctx.moveTo(0, -20);
@@ -477,6 +494,19 @@ export function waystone(w, lit) {
       ctx.fillStyle = lit ? (sign > 0 ? '#0daeb5' : '#c2fffc') : sign > 0 ? '#8a8a94' : '#ffffff';
       ctx.fill();
     }
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(-6, 0);
+    ctx.closePath();
+    ctx.fillStyle = lit ? '#174669' : '#55546b';
+    ctx.fill();
+    ctx.strokeStyle = lit ? '#eaffd6' : '#ffe7ad';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = lit ? '#66fff9' : '#bbc0cf';
+    ctx.fillRect(-1, -5, 2, 8);
     ctx.restore();
   }
   plaque(w.name, 0, 43, lit ? '#a6ffec' : '#fff3de');

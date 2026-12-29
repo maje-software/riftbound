@@ -40,7 +40,8 @@ export function showNumber(n) {
 export function hitSparks(n, z) {
   const { x, hitY, angle, weapon, crit, fallen } = n,
     y = hitY - z - 12;
-  spill(n, z);
+  const sound = spill(n, z);
+  if (sound && Math.hypot(x - localSlot.avatar.x, hitY - localSlot.avatar.y) < 640) playSfx(sound);
   if (hits.length > 52) hits.shift();
   hits.push({
     x,

@@ -1,5 +1,5 @@
 // Real-time navigation on the same two shores as the atlas. The camera crosses the chart seam with the ship.
-import { ctx as g, cam, W, H } from './canvas.js';
+import { ctx as g, cam, W, H, liveCanvas, onSurface } from './canvas.js';
 import { player, state, localSlot, slots } from '../core/state.js';
 import { clamp, hash2 as random, terrainSmooth as smooth } from '../core/math.js';
 import { sunlight } from '../world/day.js';
@@ -197,6 +197,26 @@ function landmarks(p, t) {
     g.restore();
   }
 }
+// Both sides of the chart draw the same feathered edge, including moving schools and buoys.
+let overlap;
+export function westernWater() {
+  if (cam.x >= 340 || !player.voyage) return;
+  const w = Math.ceil(W),
+    h = Math.ceil(H);
+  if (overlap?.width !== w || overlap.height !== h) overlap = liveCanvas(w, h);
+  const c = overlap.getContext('2d');
+  c.save();
+  c.translate(-cam.x, -cam.y);
+  onSurface(c, () => water(cam.x, cam.y, state.time, chartPoint(player), player.voyage.depth));
+  const mask = c.createLinearGradient(0, 0, 340, 0);
+  mask.addColorStop(0, '#fff');
+  mask.addColorStop(1, '#fff0');
+  c.globalCompositeOperation = 'destination-in';
+  c.fillStyle = mask;
+  c.fillRect(cam.x, cam.y, w, h);
+  c.restore();
+  g.drawImage(overlap, cam.x, cam.y);
+}
 function water(left, top, t, p, depth) {
   const night = 1 - sunlight();
   const wash = smooth(0, 1, Math.min(1, 2.08 - inReef(p.x, p.y)));
@@ -316,12 +336,12 @@ export const atCay = (a) => range(a, cay) < 965;
 export function openPassage(a) {
   if (!a.voyage) return atCay(a);
   const p = chartPoint(a);
-  if (p.x >= 0) return p.x < 1520 && Math.abs(p.y - 10304) < 140;
+  if (p.x >= 0) return false;
   return p.y < 12240 || p.y > 26950 || p.x > -9600 || p.x < -29280;
 }
 // Keep the existing campaign positions in the simulation. Only the ocean painter uses atlas units.
 // The painters of heroes and combat come from the caller: actors.js already imports this module.
-export function drawPassage({ drawMember, drawParty, drawCombat }) {
+export function drawPassage({ drawMember, drawParty, drawCombat, drawContinuousGround, drawRelief }) {
   const p = chartPoint(player),
     sx = player.x - p.x,
     sy = player.y - p.y;
@@ -334,7 +354,7 @@ export function drawPassage({ drawMember, drawParty, drawCombat }) {
   g.save();
   g.translate(sx, sy);
   g.lineJoin = g.lineCap = 'round';
-  water(left, top, t, p, depth);
+  if (left + W <= 0) water(left, top, t, p, depth);
   const point = chartPoint(cay),
     nearCay = Math.abs(point.x - p.x) < W / 2 + 1220 && Math.abs(point.y - p.y) < H / 2 + 1100;
   if (nearCay) {
@@ -344,12 +364,20 @@ export function drawPassage({ drawMember, drawParty, drawCombat }) {
     if (v) plaque('CUTLASS CAY', 0, 309, gold);
     g.restore();
   }
-  if (left + W > 800 && Math.abs(p.y - 10304) < 1200) {
+  if (left + W > 0) {
     const oldX = cam.x,
       oldY = cam.y;
     try {
       cam.x = left;
       cam.y = top;
+      g.save();
+      g.beginPath();
+      g.rect(0, top, W, H);
+      g.clip();
+      drawContinuousGround();
+      drawRelief();
+      g.restore();
+      westernWater();
       drawHarbour(false);
     } finally {
       cam.x = oldX;

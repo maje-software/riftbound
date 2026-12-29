@@ -1,4 +1,5 @@
 // Cows, dogmonkeys and regular enemies.
+import { drawTechnique, healthStrip, warningRays } from './wildSteel.js';
 import { drawSwing } from './skirmish.js';
 import { drawRabbit } from './hares.js';
 import { drawWildling } from './wildlings.js';
@@ -340,14 +341,14 @@ function drawDogmonkey(e) {
   piece('M12 -1L18 0L17 4L14 3Z', ink, 0);
   piece('M4 4L8 4L7 10Z', ivory, 0.7);
   ctx.restore();
-  ctx.fillStyle = ink;
-  const barY = e.y - 56 - call * 10;
-  ctx.fillRect(e.x - 20, barY, 40, 5);
-  ctx.fillStyle = '#ff5279';
-  ctx.fillRect(e.x - 19, barY + 1, 38 * clamp(e.hp / e.max, 0, 1), 3);
+  healthStrip(e, e.y - 56 - call * 10, 19);
 }
 export function drawCreature(e) {
-  if (e.blow && !e.stun) drawSwing(e);
+  if (e.volleyAim && !e.stun) warningRays(e);
+  if (e.blow && !e.stun) {
+    if (e.blow.signature) drawTechnique(e);
+    else drawSwing(e);
+  }
   const art = encounterArt()[fightOf(e)?.id];
   if (art) {
     art.mob(e);

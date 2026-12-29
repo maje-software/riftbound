@@ -1,4 +1,6 @@
 // Everything a player can ask for (cast, dash, buy...): the queue, the table of actions and what holds each of them back.
+import { pay } from '../items/loot.js';
+import { fitShip, price, rank, upgrades } from '../world/privateers.js';
 import { helmAction } from '../world/navigation.js';
 import { recallCourt } from '../encounters/hemon.js';
 import { NET } from './session.js';
@@ -56,6 +58,35 @@ const ACTIONS = {
     run: (a) => {
       if (state.shopOpen || state.talentsPaused || state.dead || !player.voyage) return;
       const v = player.voyage;
+      if (a.upgrade !== undefined) {
+        const i = a.upgrade,
+          p = curSlot.progress;
+        if (
+          v.swim ||
+          v.board ||
+          !Number.isInteger(i) ||
+          i < 0 ||
+          i >= upgrades.length ||
+          rank(p, i) >= 3 ||
+          a.level !== rank(p, i)
+        )
+          return;
+        if (!pay({ coin: price(p, i) })) return toast('NOT ENOUGH GOLD');
+        p.shipRanks = upgrades.map((_, j) => rank(p, j) + Number(i === j));
+        fitShip(v, p);
+        gameSfx('sea-rig');
+        return;
+      }
+      if (v.board) {
+        if (a.fire) v.fire = true;
+        if (a.skill === 1) v.returning = true;
+        if (a.boost && !(v.board.cool > state.time)) {
+          v.board.dodge = state.time + 0.34;
+          v.board.cool = state.time + 1.38;
+          gameSfx('sea-surge');
+        }
+        return;
+      }
       if (a.style !== undefined) {
         if (!v.swim && Number.isInteger(a.style) && a.style >= 0 && a.style < 4096) {
           v.style = curSlot.progress.sunfin = a.style;
@@ -63,7 +94,7 @@ const ACTIONS = {
         }
       } else if (a.skill === 0 && v.swim) v.pulse = true;
       else if (a.skill === 1) v.launch = true;
-      else if (a.fire && v.swim) v.fire = true;
+      else if (a.fire) v.fire = true;
       else if (a.skill === undefined && !a.fire) {
         if (a.boost && v.cool <= 0) gameSfx(v.swim ? 'sea-surge' : 'sea-sail');
         // The discrete pilot toggle can arrive before the next steering sample with released keys.

@@ -3,6 +3,7 @@ import { oceanField, seaSound } from './ocean.js';
 import { breakers } from './surf.js';
 import { nightScore, evening } from './evening.js';
 import { prettyKey } from '../ui/bindings.js';
+import { accent } from './accents.js';
 import { playFoley, prepareFoley } from './foley.js';
 import { player, state, localSlot, slotById } from '../core/state.js';
 import { descentCue } from './descent.js';
@@ -176,6 +177,7 @@ export function playSfx(k, e = {}) {
     if (now - (heardAt.get(k) ?? -1) < 0.15) return;
     heardAt.set(k, now);
   }
+  if (accent(k, tone, noise)) return;
   if (k.startsWith('sea-')) return seaSound(audio, k);
   switch (k) {
     case 'archiveDoor':

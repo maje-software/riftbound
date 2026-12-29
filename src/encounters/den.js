@@ -5,6 +5,7 @@ import { alivePlayers, scaleFor } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 import { ahead } from './predict.js';
+import { denRecovery } from './reckoning.js';
 
 const roster = new Map();
 let factor = 1;
@@ -62,6 +63,7 @@ export function deserted(dt) {
 // Blows are meant for up to 150 health and grow with whoever has more.
 export const bulk = () => Math.max(1, player.max / 150);
 export function act(e, name, seconds) {
+  if (name === 'walk') denRecovery(e);
   e.act = name;
   e.actT = 0;
   e.actFor = seconds;

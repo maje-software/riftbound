@@ -4,9 +4,9 @@ import { auraPulses } from '../enemies/auras.js';
 import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
-import { voyager } from './passage.js';
+import { ship, voyager } from './passage.js';
 import { solidSection } from '../world/shafts.js';
-import { drawDanger } from './shapes.js';
+import { drawDanger, drawShapes } from './shapes.js';
 import { drawScenery } from './destruction.js';
 import { indexSites } from '../world/siteIndex.js';
 import { supplies } from '../world/breakables.js';
@@ -84,6 +84,7 @@ export function drawCombat(inView, { stains = true } = {}) {
     ctx.restore();
   }
   drawTracks(inView, stains);
+  drawShapes(inView, true, true); // Boss traps in every instance, including those with custom floor painters.
   for (const q of auraPulses) if (q.at > state.time && inView(q.x, q.y, 320)) curseSeal(q);
   // peaceful cattle grazing across the Sunlit Plains
   for (const cow of cows)
@@ -98,7 +99,14 @@ export function drawCombat(inView, { stains = true } = {}) {
   for (const en of frameEnemies())
     if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (en.kind === 'riftTitan' || en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400))) {
       const z = heightOf(en);
-      if (!inView(en.x, en.y - z, (en.r || 24) + (en.duty === 'flank' && en.order ? 330 : encounterArt()[fightOf(en)?.id]?.reach || 92))) continue;
+      const reach = en.volleyAim
+        ? 430
+        : en.blow?.signature
+          ? en.blow.reach
+          : en.duty === 'flank' && en.order
+            ? 330
+            : encounterArt()[fightOf(en)?.id]?.reach || 92;
+      if (!inView(en.x, en.y - z, (en.r || 24) + reach)) continue;
       ctx.save();
       ctx.translate(0, -z);
       if (en.practice) drawTarget(en);
@@ -245,6 +253,13 @@ function paintMember(s) {
 export function drawMember(s) {
   const a = s.avatar;
   if (a.voyage) return voyager(a);
+  const m = a.moored;
+  if (m && Math.abs(a.x - m.x) < W + 300 && Math.abs(a.y - m.y) < H + 300) {
+    ctx.save();
+    ctx.translate(m.at.x, m.at.y);
+    ship(state.time, m.heading, 0, 0, m.style);
+    ctx.restore();
+  }
   // A teammate deep in a shaft is hidden by the rock from either floor.
   if (a.dive && a.dive.name !== localSlot.avatar.dive?.name && solidSection(a.dive)) return;
   ctx.save();

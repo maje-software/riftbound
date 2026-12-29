@@ -1,5 +1,6 @@
 // Road pilgrims, dispatch runners, pack-mule trains and the traders at both kinds of wagon.
 import { ctx as g } from './canvas.js';
+import { light } from './gradients.js';
 import { line, lines, oval, shape } from './horses.js';
 import { beginFigure, part } from './parts.js';
 import { boots, piece, ink, gold, ivory } from './foeRig.js';
@@ -222,7 +223,7 @@ export function traderAtCart(x, y, kind) {
     f = (((t * 0.57) % 1) + 1) % 1,
     toss = Math.min(1, f / 0.51),
     bob = Math.sin(t * 2.9),
-    flick = Math.sin(toss * Math.PI),
+    flick = red ? Math.sin(toss * Math.PI) : 0.4 + 0.43 * Math.sin(t * 2.6),
     wrist = [14 + Math.sin(t * 3) * 1.6, -6 + bob - 5 * flick - 5 * near];
   g.save();
   g.lineJoin = g.lineCap = 'round';
@@ -233,7 +234,10 @@ export function traderAtCart(x, y, kind) {
     piece('M-9 -13L7 -14L13 8Q0 13 -14 8Z', coat);
     piece('M-11 -3L1 -6L-4 9L-13 8Z', shadow, 0);
     line(gold, 1.4, [-12, 6], [-2, 8], [11, 6]);
+    piece('M-6 -7L0 -8 6 -7 4 6 0 9 -5 6Z', shadow, 1, gold);
+    piece('M-2 4L0 1 2 4 0 7Z', gold, 0);
     line(ink, 4, [-10, -1], [9, -1]);
+    line('#a05935', 2, [-10, -1], [9, -1]);
   });
   g.translate(0, bob);
   g.rotate(0.054 * Math.sin(t * 1.5) + 0.06 * turn);
@@ -251,11 +255,27 @@ export function traderAtCart(x, y, kind) {
       piece('M-13 6Q-14 -9 -3 -12L8 -18L6 -10Q15 -2 10 7L0 11Z', coat);
       piece('M-10 4Q-11 -4 0 -8Q9 -4 8 5L0 9Z', ink, 1, gold);
       piece('M-9 -6L-2 -11L5 -15L-4 -7Z', '#ae87dd', 0);
+      piece('M-1 -9L5 -14 4 -9 10 -4 3 -7Z', '#b58aed', 0);
+      line('#d8affc', 1, [-12, 4], [-11, -2], [-8, -7]);
+      piece('M-4 -9L0 -14 4 -9 0 -5Z', gold, 1);
+      piece('M-2 -9L0 -12 2 -9 0 -7Z', '#72fede', 0);
+      for (const k of [-1, 1]) {
+        line(gold, 1.1, [k * 10, -2], [k * 11, 2]);
+        piece(k < 0 ? 'M-13 4L-11 1 -9 4 -11 8Z' : 'M13 4L11 1 9 4 11 8Z', '#82efff', 0.85);
+      }
     } else {
       piece('M-9 3Q-13 -11 0 -11Q12 -11 9 0L11 3L7 8L0 10L-8 6Z', warm);
       piece('M-12 -4Q-9 -15 0 -14L9 -8L11 -3L1 -6L-9 -1Z', coat);
       line(gold, 2, [-9, -4], [1, -8], [8, -6]);
-      piece('M-8 4L0 2L8 3L10 7L0 5L-8 8Z', '#643340', 1);
+      piece('M-9 -4Q-5 -8 4 -9L9 -6 2 -6Z', '#de6950', 0);
+      piece('M-5 -8Q-10 -16 -5 -19L0 -9Z', '#68b8b5', 1);
+      piece('M-7 -8L-4 -12 -1 -8 -4 -5Z', gold, 1);
+      piece('M-11 2Q-8 7 -3 3L1 3Q9 7 10 1Q13 9 4 8L1 6Q-11 12 -11 2Z', '#643340', 1);
+      line('#ab7454', 1.1, [-8, 6], [-5, 6], [-3, 5]);
+      oval(-3, 0, 4.1, 4, ink);
+      oval(-3, 0, 3.4, 3.3, gold);
+      oval(-3, 0, 2.7, 2.7, '#75b9b8');
+      line('#ffe49f', 1, [-7, 0], [-10, -1]);
       oval(-9, 4, 1.5, 2.8, gold);
     }
   });
@@ -273,6 +293,24 @@ export function traderAtCart(x, y, kind) {
     oval(0, -6, 2.3, 2.3, '#42cdae');
   });
   arm([8, -10], [12, -5], wrist, coat);
+  if (!red) {
+    // Vesper appraises a suspended stone. The outer stars turn on an ellipse around its equator.
+    g.translate(wrist[0] + 3 + 2 * near, wrist[1] - 11 - 2 * Math.sin(t * 2.1));
+    light(g, 0, 0, 20, '#4dbdff8c');
+    g.rotate(0.24 * Math.sin(t * 3));
+    part('vesper crystal', () => {
+      piece('M0 -8L5 -1 0 7 -5 -1Z', '#52eadd', 1.4);
+      piece('M0 -8L-5 -1 0 1Z', '#e5fff0', 0);
+      piece('M0 1L5 -1 0 7Z', '#4051bc', 0);
+      line('#98fdf8', 1, [-3, -1], [0, 1], [4, -1]);
+    });
+    for (let i = 0; i < 3; i++) {
+      const a = t * 3 + i * 2.094;
+      oval(Math.cos(a) * 8, Math.sin(a) * 4, 1, 1.2, ivory);
+    }
+    g.restore();
+    return;
+  }
   // Toss and catch at the same wrist anchor. The coin turns edge-on in the air.
   g.translate(...wrist);
   g.translate(5 * flick, -6 - 4 * toss * (1 - toss) * (21 + near * 4));

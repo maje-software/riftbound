@@ -1,4 +1,5 @@
 // Articulated wolves, foxes and cats. Tail bones carry the ember stream and fur as the animal turns and jumps.
+import { wounds } from './gore.js';
 import { ctx as g } from './canvas.js';
 import { ink, ivory, piece, gradient } from './foeRig.js';
 import { line, lines, oval, shape } from './horses.js';
@@ -362,6 +363,8 @@ export function beast(e, a) {
       mantle(kind, p);
     });
     livingMantle(kind, a, p);
+    g.translate(-6, -6);
+    wounds(e);
   });
   legs(kind, a, p, 1, hip);
   local(10 + head * 0.36, hip - 7 + a.breath * 0.44, 0.055 * a.sway, () =>

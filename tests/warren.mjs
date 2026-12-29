@@ -47,6 +47,24 @@ const r = await p.evaluate(async () => {
       warned = Math.max(warned, P.shapes?.filter((s) => s.warren).length || 0);
     }
     out.halls.push({ woke, warned, hurt: me.hp < hp0, stage: P.warren.stage });
+    // Two enrage casts on a wounded boss. Keep the stationary observer alive
+    // during this extra sequence, then restore the ordinary damage rules.
+    if (i === 0) {
+      const boss = bosses()[0],
+        inv = me.inv;
+      boss.hp = Math.floor(boss.max * 0.28);
+      me.inv = 16;
+      out.casts = [];
+      let last;
+      for (let frame = 0; frame < 720 && out.casts.length < 2; frame++) {
+        D.step(dt);
+        const mark = P.shapes.find((s) => s.reckoning && s.owner === boss.eid);
+        if (!mark || last === mark.label) continue;
+        last = mark.label;
+        out.casts.push({ name: last, warning: !!(mark.hid && mark.warns && mark.age < mark.delay) });
+      }
+      me.inv = inv;
+    }
     for (const e of bosses()) e.hp = 1;
     for (const e of bosses()) {
       D.teleport(e.x - 40, e.y);
@@ -58,6 +76,7 @@ const r = await p.evaluate(async () => {
       D.hold(false);
     }
     D.step(dt, 5);
+    if (i === 0) out.cleared = !P.shapes.some((s) => s.reckoning);
     out.halls[i].after = [P.warren.stage, P.warren.mode];
   }
   (await import('/tests/collect.mjs')).collect();
@@ -83,6 +102,8 @@ r.halls.forEach((h, i) => {
   check(h.hurt, `hall ${i + 1}: standing in the warnings did not hurt`);
   check(h.after[0] === i + 1, `hall ${i + 1}: not won (${h.after})`);
 });
+check(r.casts?.length === 2 && r.casts.every((c) => c.name && c.warning), 'expected two distinct, warned boss patterns');
+check(r.cleared, 'boss traps survived the end of the first hall');
 check(r.bag, 'no Kestrel’s Orrery after the last hall');
 check(r.boss, 'the Warren is not counted as beaten');
 check(r.out, 'E in the last hall did not take the player back up');

@@ -1,4 +1,5 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
+import { fleet, clearFleet, board, boardable, useBoard, leave, runFleet, fitShip } from '../world/privateers.js';
 import { hurtPlayer } from '../player/damage.js';
 import { abyss, sovereign, king, liveSea, clearDeep, strikes, joinDeep } from '../world/hadal.js';
 import {
@@ -318,6 +319,45 @@ export function useOcean() {
   const p = progress(),
     action = oceanUse(player, p);
   if (!action) return;
+  const v = player.voyage;
+  if (action === 'occupied' || (!v?.board && v?.plundered + 0.75 > state.time)) return;
+  if (action === 'returnShip') {
+    if (player.jumpT || player.alt || player.fallT) return toast('LAND BEFORE BOARDING');
+    const m = player.moored;
+    dismount();
+    backOnFeet();
+    state.moveTarget = null;
+    player.dash = 0;
+    depart(player, m.at, m.westbound, p.sunfin);
+    Object.assign(player.voyage, { shore: { x: m.x, y: m.y }, heading: m.heading, hull: m.hull, capacity: m.capacity });
+    curSlot.helmKeys = 0;
+    setSupport(player);
+    gameSfx('sea-rig');
+    return;
+  }
+  if (action === 'grapple') {
+    board(player, curSlot.id, boardable(player), state.time);
+    gameSfx('sea-grapple');
+    return;
+  }
+  if (action === 'deck') {
+    useBoard(v, curSlot.id, state.time, (e) => {
+      for (const s of slots) {
+        if (
+          s.sim.dead ||
+          (s !== curSlot && (!e.crew.includes(s.id) || !s.avatar.voyage || distance(chartPoint(s.avatar), e) > 1600))
+        )
+          continue;
+        asPlayer(s, () => {
+          const gold = grantCurrency('coin', 260 + (e.index % 3) * 80);
+          gainXp(48);
+          gameSfx('sea-treasure');
+          toast(e.name.toUpperCase() + ' · PLUNDERED · +' + gold + ' GOLD · 48 XP');
+        });
+      }
+    });
+    return;
+  }
   if (['home', 'haven', 'pirate'].includes(action)) {
     if (player.jumpT || player.alt || player.fallT) return toast('LAND ON THE PIER FIRST');
     const from = action === 'home' ? home : action === 'haven' ? haven : pirate;
@@ -346,6 +386,17 @@ export function useOcean() {
   }
   if (action === 'ashore') {
     const q = player.voyage.land;
+    if (!v.swim)
+      player.moored = {
+        style: v.style,
+        x: q.x,
+        y: q.y,
+        at: { x: player.x, y: player.y },
+        westbound: v.westbound,
+        heading: v.heading,
+        hull: v.hull,
+        capacity: v.capacity,
+      };
     teleportTo(q.x, q.y);
     gameSfx('sea-emerge');
     return;
@@ -398,12 +449,20 @@ function update(dt) {
         if (state.shopOpen || state.talentsPaused) return;
         const v = player.voyage;
         const keys = curSlot.remote ? curSlot.helmKeys || 0 : pilotKeys(state.input.keys);
+        if (v.board) {
+          if (v.returning) {
+            leave(v);
+            v.returning = false;
+          }
+          return;
+        }
         if (v.launch) {
           v.launch = false;
           if (!v.swim) leaveDeck();
           else {
             const q = chartPoint(player);
-            if (v.metres > 0.6) toast('SURFACE TO CALL THE SUNFIN');
+            if (v.repairAt > state.time) toast('SUNFIN UNDER REPAIR');
+            else if (v.metres > 0.6) toast('SURFACE TO CALL THE SUNFIN');
             else if (!wet(q.x, q.y, true)) toast('MOVE INTO DEEPER WATER TO CALL THE SUNFIN');
             else {
               v.anchor = { ...q, heading: v.heading };
@@ -412,6 +471,7 @@ function update(dt) {
             }
           }
         }
+        if (!v.swim) fitShip(v, progress());
         const prev = v.metres;
         const bump = !v.swim && !v.runAground && Math.hypot(v.vx, v.vy) > 310;
         const event = steer(player, keys, dt);
@@ -421,7 +481,7 @@ function update(dt) {
           if (prev >= 2 && v.metres < 2) gameSfx('sea-emerge');
           if (prev < 104 && v.metres >= 104) gameSfx('sea-deep');
           v.land = v.metres < 0.6 ? acrossBank(player, (q) => !collides(q.x, q.y, player.r)) || null : null;
-        }
+        } else v.land = acrossBank(player, (q) => !collides(q.x, q.y, player.r), true) || null;
         setSupport(player);
         if (event === 'blocked') toast('NO SAFE COURSE · STEER INTO OPEN WATER');
         if (event === 'arrived') toast('MOORING REACHED · PRESS E TO GO ASHORE');
@@ -760,5 +820,46 @@ export const starlessFight = {
       share: e.hp / e.max,
       angry: e.phase > 1,
     };
+  },
+};
+
+// Host-owned ship health is separate from each hero's HP. Only crew on deck can claim the hold.
+export const navalFight = {
+  id: 'privateers',
+  state: fleet,
+  busy: () => false,
+  reset: clearFleet,
+  update(dt) {
+    const party = [];
+    for (const s of slots) {
+      const a = s.avatar,
+        v = a.voyage;
+      if (s.sim.dead || !v || v.swim) continue;
+      const idle = s.sim.shopOpen || s.sim.talentsPaused;
+      const keys = idle ? 0 : s.remote ? s.helmKeys || 0 : pilotKeys(s.live.keys);
+      const fx = (key, line) =>
+        asPlayer(s, () => {
+          gameSfx(key);
+          if (line) toast(line);
+        });
+      party.push({
+        id: s.id,
+        v,
+        p: chartPoint(a),
+        keys,
+        fire: !idle && (v.fire || s.live.holdAttack || !!(keys & 64)),
+        fx,
+        sink() {
+          if (v.swim) return;
+          plunge(a);
+          v.anchor = null;
+          v.repairAt = state.time + 10;
+          v.hull = v.capacity * 0.5;
+          fx('sea-entry', 'SUNFIN WRECKED · CALL WITH 2 AFTER 10 SECONDS');
+        },
+      });
+      v.fire = false;
+    }
+    if (party.length || fleet.ships.length) runFleet(party, state.time, dt);
   },
 };

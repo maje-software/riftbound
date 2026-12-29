@@ -1,7 +1,7 @@
 // The player's forge shelves, recipe gates and a shared set summary for equipment and tooltips.
 import './armours.css';
 import { bag, gear, lootState, player } from '../core/state.js';
-import { canPay } from '../items/loot.js';
+import { canPay, goldPrice } from '../items/loot.js';
 import { costText } from '../items/shop.js';
 import {
   ENCHANT,
@@ -46,6 +46,13 @@ import { itemArt } from './icons.js';
 import { prettyKey } from './bindings.js';
 import { safe } from './html.js';
 
+// Keep references only for the visible shelf. Never put multiplayer item data in attributes.
+const inspections = [];
+export const forgeInspection = (i) => inspections[i];
+function inspectItem(item, mode, cost) {
+  const i = inspections.push({ item, mode, cost }) - 1;
+  return ' data-tooltip="' + safe(item.name) + '" data-forge-item="' + i + '"';
+}
 const shelves = {
   order: 'Class armour',
   weapon: 'Weapons',
@@ -119,6 +126,7 @@ export function forgeView(btn) {
     here = atForge(),
     id = player.classId,
     order = orders[id];
+  inspections.length = 0;
   const top =
     '<div class="forgeTabs">' +
     Object.entries(shelves)
@@ -132,8 +140,20 @@ export function forgeView(btn) {
     ' gold</b></div>';
   function card(it, detail, op, key, cost, lock = '', action = 'Forge') {
     const label = lock || (!here ? 'At forge' : !canPay(cost) ? 'Short on gold' : action);
+    const staticRecipe = ['order', 'great', 'masterwork'].includes(op);
+    const tip = staticRecipe
+      ? inspectItem(it, 'forge', goldPrice(cost))
+      : op === 'enchant'
+        ? inspectItem(it, 'enchant', goldPrice(cost))
+        : inspectItem(
+            { name: it.name, rarity: it.rarity, type: 'Rolled when forged', description: detail },
+            'forge',
+            goldPrice(cost),
+          );
     return (
-      '<article class="forgeItem"><div class="forgeGem">' +
+      '<article class="forgeItem"' +
+      tip +
+      '><div class="forgeGem">' +
       itemArt(it) +
       '</div><div><b style="color:' +
       (rarityColors[it.rarity] || '#efcf84') +
@@ -286,7 +306,9 @@ export function forgeView(btn) {
         .filter(canSalvage)
         .map(
           (it) =>
-            '<article class="forgeItem">' +
+            '<article class="forgeItem"' +
+            inspectItem(it, 'salvage') +
+            '>' +
             itemArt(it) +
             '<div><b>' +
             safe(it.name) +

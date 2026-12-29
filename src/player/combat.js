@@ -1,4 +1,5 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { claimEmber } from './rush.js';
 import { setPowers, legendaryPower, recovery } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
 import { wears } from '../items/loadout.js';
@@ -52,6 +53,7 @@ export function defeatEnemy(en) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
+    claimEmber(en);
     if (en.kind !== 'elite' && en.kind !== 'resident') countKill(en);
     en.respawn = respawnOf(en);
     const fight = fightOf(en);

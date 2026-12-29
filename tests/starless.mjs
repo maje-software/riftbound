@@ -58,6 +58,22 @@ try {
     D.teleport(home.land.x, home.land.y);
     tick(3);
     use();
+    const bank = rivers[1].points.find(
+      (pt) =>
+        pt.x > 3700 &&
+        sounding(pt.x, pt.y) === 12 &&
+        wet(pt.x, pt.y, true) &&
+        acrossBank(pt, (q) => !collides(q.x, q.y, a.r), true),
+    );
+    check(bank, 'No navigable river bank');
+    set({ x: bank.x, y: bank.y });
+    check(a.voyage.land, 'No landing offered');
+    use();
+    check(!a.voyage && a.moored && !collides(a.x, a.y, a.r), 'Unsafe boat landing');
+    D.render();
+    use();
+    check(a.voyage && !a.voyage.swim && a.x === bank.x && a.y === bank.y, 'Return to moored Sunfin');
+    set(home);
     D.act({ type: 'helm', style: 4031 });
     D.act({ type: 'helm', style: 4096 });
     move({ a: true }, 255);

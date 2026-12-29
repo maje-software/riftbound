@@ -118,12 +118,15 @@ const resetClock = () =>
     target: 0,
     next: 0,
   });
-function erase() {
+function clearMachines() {
   clearShapes((s) => s.helix);
   for (const e of active()) {
     e.hp = 0;
     e.rewarded = true;
   }
+}
+function erase() {
+  clearMachines();
   resetClock();
 }
 function saveAt(step) {
@@ -401,6 +404,9 @@ function trial(c, group, dt) {
     h.pulse = 6.5 - c.deck * 0.34;
   }
   if (h.beat < 22 || h.hits < (quotas[task] || 0) || active().length) return;
+  finishCycle(c);
+}
+function finishCycle(c) {
   sound('helix-shatter');
   burst(c.x, c.y, c.color, 34);
   if (++h.wave < 4) return trialWave(c);
@@ -576,12 +582,23 @@ function kill(e) {
   if (e.model === 6 && h.mode !== 'battle') return;
   const deck = e.model,
     district = deck % 2 === 1;
+  finishGuardian(deck, district, e);
+  for (const s of crew())
+    asPlayer(s, () => {
+      progress().helixDistrict = district;
+      progress().helixStep = deck === 6 ? 0 : district ? h.step : h.step + 1;
+      helixLoot(deck);
+      uiChanged('frontRefresh');
+    });
+}
+// The cinematic changes the world. Only a real kill above grants loot and records a clear.
+function finishGuardian(deck, district, pos) {
   erase();
   h.mode = deck === 6 ? 'fall' : district ? 'district' : 'lift';
   h.route = 0;
   h.alert = 4;
-  h.fallX = e.x;
-  h.fallY = e.y;
+  h.fallX = pos.x;
+  h.fallY = pos.y;
   sound('helix-collapse');
   if (deck !== 6) say('kill' + deck);
   else if (!h.unsealed) {
@@ -598,13 +615,38 @@ function kill(e) {
       });
     }
   }
-  for (const s of crew())
-    asPlayer(s, () => {
-      progress().helixDistrict = district;
-      progress().helixStep = deck === 6 ? 0 : district ? h.step : h.step + 1;
-      helixLoot(deck);
-      uiChanged('frontRefresh');
-    });
+}
+
+export function debugHelix({ id }) {
+  if (!state.started || state.dead || state.downed) return;
+  const report = (message) => emit({ type: 'ui', what: 'debugResult', message });
+  if (player.fallT || player.voyage || player.shaftUntil) return report('Finish travelling first.');
+  if (id === 'cycle') {
+    if (curSlot.remote) return report('Only the host can advance the raid.');
+    if (!aboard(player) || h.mode !== 'trial') return report('Enter an active Helix trial first.');
+    clearMachines();
+    finishCycle(roomAt());
+    if (h.mode === 'trial') return report('Cycle ' + h.wave + ' of 4 complete.');
+  } else if (id === 'ending') {
+    if (curSlot.remote) return report('Only the host can unlock the endgame.');
+    if (h.mode === 'fall' || h.mode === 'throne') return report('Wait for the cinematic to finish.');
+    if (encounterActive('helix')) return report('Finish the other encounter first.');
+    if (!aboard(player) && crew().length) return report('Join the active expedition first.');
+    if (h.mode === 'idle') reset();
+    Object.assign(h, { step: 20, shields: 0, locks: 0, caches: 0 });
+    move(checkpoint());
+    finishGuardian(6, false, roomAt());
+  } else if (id === 'rim') {
+    if (!h.unsealed || !vortex.ready) return report('Unlock the endgame first.');
+    if (inAudience(player) || (aboard(player) && h.mode === 'battle')) return report('Finish the encounter first.');
+    if (!aboard(player) && encounterActive('helix')) return report('Finish the other encounter first.');
+    const leaving = aboard(player);
+    teleportTo(vortex.x, vortex.y + vortex.ry + 76);
+    if (leaving && !crew().length) reset();
+    toast('THE UNMAKING · SOUTH RIM');
+  } else return;
+  state.talentsPaused = false;
+  uiChanged('frontClose');
 }
 export const helixFight = {
   id: 'helix',

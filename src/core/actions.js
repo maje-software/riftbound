@@ -139,7 +139,8 @@ const ACTIONS = {
   godMode: { run: () => toggleGodMode(), testing: true },
 };
 // Register after module loading so the action table needn't import the entire reward catalogue.
-export function setupDebugGrant(run) {
+export function setupDebugGrant(run, helix) {
+  ACTIONS.debugHelix = { run: helix, testing: true, travels: true };
   ACTIONS.debugGrant = { run, testing: true };
 }
 export const guestMay = (type) => !!ACTIONS[type] && !ACTIONS[type].own;

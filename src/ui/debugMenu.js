@@ -35,7 +35,7 @@ const normal = (text) => text.toLowerCase().replace(/[’']/g, '');
 const enabled = () => NET.role === 'solo' || NET.testing;
 const locked = 'The host must enable Room testing in Options.';
 export function debugLink() {
-  return `<div class="debugLink"><button data-debug-open>Debug menu</button><span>Spawn items, add gold or level up. Changes are saved.</span></div>`;
+  return `<div class="debugLink"><button data-debug-open>Debug menu</button><span>Test the Helix Engine, unlock the endgame or grant gear and levels. Changes are saved.</span></div>`;
 }
 export function refreshDebug(message) {
   const status = document.getElementById('debugStatus');
@@ -46,6 +46,7 @@ export function refreshDebug(message) {
     : locked;
   if (status.textContent !== text) status.textContent = text;
   const box = document.getElementById('debugTools');
+  for (const b of box.querySelectorAll('[data-helix="cycle"], [data-helix="ending"]')) b.disabled = NET.role === 'guest';
   if (box.disabled === allowed) box.disabled = !allowed;
   if (message) {
     document.getElementById('debugResult').textContent = message;
@@ -82,6 +83,13 @@ export function mountDebug(el) {
       aria-label="Target level" title="Level 1–${maxDebugLevel}. Changing level clears current XP. Lowering it removes excess talent ranks first.">
       <button type="submit">Set level</button></form>
     <output id="debugResult" aria-live="polite">Select an item to spawn it.</output></div>
+    <div class="debugActions debugHelix">
+      <strong>Helix Engine</strong>
+      <button data-helix="cycle" title="Skip one of four cycles in an active trial">Finish platform cycle</button>
+      <button data-helix="ending">Play ORISON finale &amp; unlock endgame</button>
+      <button data-helix="rim">Teleport to the Unmaking</button>
+      <small>Host controls the raid. The finale permanently opens the Rift for this campaign without granting loot.</small>
+    </div>
     <div class="debugSet"><select id="debugSet" aria-label="Tier set">${sets}</select>
     <button data-equip-set>Spawn &amp; equip set</button><button data-great-set>Equip 2H set</button></div>
     <div class="debugSearch"><input type="search" aria-label="Search items" placeholder="Search items, sets or sources…" maxlength="80">
@@ -156,7 +164,9 @@ export function mountDebug(el) {
   root.onclick = (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled || !enabled()) return;
-    if (button.hasAttribute('data-great-set')) {
+    if (button.dataset.helix) {
+      queueAction({ type: 'debugHelix', id: button.dataset.helix });
+    } else if (button.hasAttribute('data-great-set')) {
       queueAction({ type: 'debugGrant', id: 'equipGreatSet', set: root.querySelector('#debugSet').value });
     } else if (button.hasAttribute('data-equip-set')) {
       queueAction({ type: 'debugGrant', id: 'equipSet', set: root.querySelector('#debugSet').value });

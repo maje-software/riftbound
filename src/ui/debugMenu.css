@@ -36,6 +36,20 @@
   margin-left: auto;
   color: #98e8cc;
 }
+.debugHelix {
+  margin-top: 10px;
+  padding: 10px;
+  background: #23193588;
+  border: 1px solid #9461ba80;
+  border-radius: 5px;
+}
+.debugHelix strong {
+  color: #e5c1ff;
+}
+.debugHelix small {
+  flex-basis: 100%;
+  font-size: 13px;
+}
 .debugSearch {
   margin-top: 12px;
 }

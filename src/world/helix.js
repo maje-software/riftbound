@@ -24,7 +24,9 @@ export const helix = {
   timer: 0,
   pulse: 0,
   wave: 0,
-  beat: 0,
+  strength: 0,
+  reserves: 0,
+  remaining: 0,
   hits: 0,
   held: 0,
   speech: 0,
@@ -33,13 +35,11 @@ export const helix = {
   lift: 0,
   target: 0,
   next: 0,
-  charge: 0,
   phase: 0,
   morph: 0,
   alert: 0,
   fallX: 0,
   fallY: 0,
-  elapsed: 0,
   locks: 0,
   caches: 0,
   route: 0,
@@ -70,8 +70,11 @@ export function objective(c = roomAt()) {
   if (h.mode === 'district') return nextRelay();
   if (h.mode === 'cleared' || h.mode === 'lift') return elevator();
   if (h.mode === 'ready' || c.task === 'boss') return c;
-  if (c.task === 'escort')
-    return orbit(c, h.beat * 0.177 * (c.deck === 5 ? -1 : 1) + h.wave * 1.57, 302 + 90 * Math.sin(h.beat * 0.43));
+  if (c.task === 'escort') {
+    const turn = c.deck === 5 ? -1 : 1;
+    return orbit(c, ((h.wave + h.hits * turn) * Math.PI) / 2 + 0.53, h.hits % 2 ? 433 : 260);
+  }
+  if (c.task === 'circuit' && h.hits % 2) return c;
   if (c.task === 'key' && h.held) return c;
   return node(c, h.target);
 }
@@ -170,7 +173,7 @@ function districtFloor(x, y, r) {
   return !d.blocks.some(([a, b, w, h]) => u > a - r && v > b - r && u < a + w + r && v < b + h + r);
 }
 
-export const quotas = { key: 2, switch: 6, code: 4, circuit: 3 };
+export const quotas = { key: 2, switch: 6, code: 4, circuit: 6, escort: 4, hold: 1 };
 export function taskText() {
   const c = roomAt(),
     h = helix;
@@ -191,16 +194,15 @@ export function taskText() {
       return h.locks === 3 ? 'Take the district lift · E' : 'Shut down both relays · E';
     case 'trial': {
       const quota = quotas[c.task];
-      if (h.beat >= 22 && h.hits >= (quota || 0)) return 'Destroy the remaining machines';
+      if (h.hits >= quota) return 'Destroy remaining machines';
       const task = {
-        hold: 'Defend the lit pad',
+        hold: 'Capture the pad',
         key: h.held ? 'Deliver core to centre' : 'Collect the core',
-        circuit: 'Charge the lit pad',
+        circuit: h.hits % 2 ? 'Ground at centre' : 'Link the lit pad',
         code: 'Transmit on lit pad · E',
-        escort: 'Stay with the carrier',
+        escort: 'Chase the carrier',
         switch: 'Run through lit pads',
       }[c.task];
-      if (quota && h.hits >= quota) return 'Survive the surge';
       return task + (quota ? ' · ' + h.hits + '/' + quota : '');
     }
   }

@@ -30,6 +30,9 @@ import { drawParty, drawCombat } from './actors.js';
 import { throneCaption } from '../encounters/helixVoice.js';
 import { drawThrone, drawArms } from './orisonThrone.js';
 import { drawMech } from './helixMechs.js';
+import { helixSky } from './helixSky.js';
+import { beginArsenal, discharge } from './orisonWeapons.js';
+import { drawShapes } from './shapes.js';
 import { drawDistrict } from './helixDistrict.js';
 
 const { sin, cos, PI } = Math,
@@ -335,36 +338,38 @@ export function drawUplink() {
   });
 }
 // An elevator well running behind the decks. Machine traffic passes between distant towers.
-function abyss(c) {
-  const t = state.time;
-  at(cam.x, cam.y, 1, 0, () => {
-    box(-50, -50, W + 100, H + 100, fade(0, 0, 0, 1050, '#050816', '#101b3b', '#080c24'));
-    shine(W * 0.6, H * 0.53, 820, c + '3c');
-    for (let j = 0; j < 36; j++) {
-      const v = ((j % 3) + 1) * 0.13;
-      const x = ((((j * 349 - cam.x * v) % (W + 380)) + W + 380) % (W + 380)) - 190;
-      const y = ((((j * 571 - cam.y * v) % (H + 760)) + H + 760) % (H + 760)) - 370;
-      const w = 260 * v;
-      box(x, y, w, 720, '#050a1bc4');
-      box(x + 4, y + 2, w - 8, 4, '#50628a');
-      box(x + 8, y, 3, 720, c + '53');
-      for (let i = 0; i < 12; i++) {
-        box(x + 14, y + 32 * i + 14, w - 27, 4, '#31365a');
-        if ((j + i) % 4 === 0) box(x + 16, y + 32 * i + 14, w * 0.23, 4, c + '99');
-      }
-    }
-    for (let i = 0; i < 25; i++) {
-      const w = ((i % 4) + 1) * 14,
-        x = ((i * 143 + t * w * 4) % (W + 200)) - 100;
-      const y = (i * 131 + sin(i + t * 0.3) * 17) % H;
-      line(c + '7a', 2, x - w, y, x, y);
-      box(x, y - 2, 9, 4, bright);
-    }
-  });
+// Cut glass inspection panels into the cached floor, then lay the struts over the glass.
+function windows(r, k) {
+  radial(
+    12,
+    () => {
+      g.beginPath();
+      g.arc(0, 0, r * 0.88, -0.178, 0.178);
+      g.arc(0, 0, r * 0.737, 0.178, -0.178, true);
+      g.closePath();
+      g.save();
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = '#ffffffb0';
+      g.fill();
+      g.restore();
+      g.strokeStyle = ink;
+      g.lineWidth = 9;
+      g.stroke();
+      arc(r * 0.876, -0.175, 0.175, k + 'ae', 2);
+      arc(r * 0.741, -0.175, 0.175, '#a7b3c6a1', 3);
+      for (const angle of [-0.092, 0.092])
+        at(0, 0, 1, angle, () => {
+          line(ink, 10, r * 0.738, 0, r * 0.88, 0);
+          line('#8494ac', 3, r * 0.738, -3, r * 0.88, -3);
+        });
+    },
+    PI / 12,
+  );
 }
 function furniture(c) {
   const { r, color: k, deck: i } = c;
   chassis(r, k, i, c.index);
+  windows(r, k);
   const hue = k + 'bd';
   // Each factory has a different signature engraved on the floor.
   radial([6, 8, 3, 12, 7, 12, 3][i], (j) => {
@@ -539,7 +544,7 @@ function stations(c) {
     return beacon(elevator(), gold, h.mode === 'lift' ? 'NEXT DECK' : 'SKYREACH', 106);
   if (h.mode === 'ready') return beacon(c, c.color, c.name.toUpperCase(), 142);
   if (h.mode !== 'trial') return;
-  if (h.hits >= quotas[c.task] || (h.beat >= 22 && !quotas[c.task])) return;
+  if (h.hits >= quotas[c.task]) return;
   const escort = c.task === 'escort';
   if (!escort)
     for (let i = 0; i < 4; i++) {
@@ -551,13 +556,15 @@ function stations(c) {
     const runner = slots.find((s) => s.id === h.held)?.avatar;
     if (runner) at(runner.x, runner.y - 91 + sin(state.time * 4) * 6, 1, state.time * 2, () => lens(16, gold));
   }
-  beacon(
-    objective(),
-    gold,
-    escort ? 'CARRIER' : c.task === 'code' ? 'E  ·  TRANSMIT' : c.task === 'key' ? (h.held ? 'DEPOSIT' : 'CORE') : 'LINK',
-    escort ? 158 : 113,
-    c.task === 'circuit' ? h.charge / 2.4 : h.beat / 22,
-  );
+  const labels = {
+    escort: 'CARRIER',
+    hold: 'CAPTURE',
+    circuit: h.hits % 2 ? 'GROUND' : 'LINK',
+    code: 'E  ·  TRANSMIT',
+    key: h.held ? 'DEPOSIT' : 'CORE',
+    switch: 'SWITCH',
+  };
+  beacon(objective(), gold, labels[c.task], escort ? 158 : 113, h.hits / quotas[c.task]);
 }
 // The last burst uses the kill coordinates, so a retreating party can see the reactor fail behind them.
 function collapse(c) {
@@ -648,12 +655,12 @@ function consoleBar(c) {
   const w = Math.min(414, innerWidth * 0.6);
   if (w < 215) return;
   const title = h.mode === 'district' ? zone().name : c.title;
-  const n = Math.floor(h.elapsed);
-  const stamp = String(Math.floor(n / 60)).padStart(2, '0') + '·' + String(n % 60).padStart(2, '0');
+  const trial = h.mode === 'trial';
+  const stamp = trial ? 'CYCLE ' + (h.wave + 1) + ' / 4' : 'ROOM ' + (h.step + 1) + ' / 21';
   const k = h.purge > 0 ? red : c.color;
-  const text = taskText();
-  const line2 = h.mode === 'trial' ? ['CYCLE ' + (h.wave + 1) + '/4', Math.ceil(22 - h.beat) + 's', text].join('    ') : text;
-  at(cam.x + W / 2, cam.y + H - (innerHeight < 700 ? 218 : 248) / zoom, 1 / zoom, 0, () => {
+  const line2 = trial ? h.remaining + ' HOSTILES    ·    ' + taskText() : taskText();
+  const y = trial ? 88 / zoom : H - (innerHeight < 700 ? 218 : 248) / zoom;
+  at(cam.x + W / 2, cam.y + y, 1 / zoom, 0, () => {
     const half = w * 0.5;
     poly(
       [
@@ -675,7 +682,12 @@ function consoleBar(c) {
     g.font = '600 14px system-ui';
     g.fillStyle = bright;
     g.fillText(line2, 0, 12, w - 35);
-    const f = h.mode === 'trial' ? h.beat / 22 : h.purge > 0 ? h.purge / 5.4 : (h.step + (h.mode === 'cleared' ? 1 : 0)) / 21;
+    const f =
+      h.mode === 'trial'
+        ? (1 - h.remaining / Math.max(1, h.strength) + h.hits / quotas[c.task]) / 2
+        : h.purge > 0
+          ? h.purge / 5.4
+          : (h.step + (h.mode === 'cleared' ? 1 : 0)) / 21;
     box(-half + 15, 21, (w - 30) * f, 3, k);
   });
 }
@@ -758,7 +770,7 @@ export function drawHelix() {
   if (h.mode === 'fall') return drawLastTurn(h.timer);
   openView(g);
   const c = roomAt();
-  abyss(c.color);
+  helixSky(c);
   const trio = decks[c.deck];
   for (const o of trio) hall(o);
   for (const o of trio.slice(0, 2)) {
@@ -778,9 +790,13 @@ export function drawHelix() {
     g.restore();
     return;
   }
+  drawShapes(inView);
   stations(c);
   collapse(c);
+  const orison = h.mode === 'battle' && h.step === 20;
+  if (orison) beginArsenal();
   drawCombat(inView);
+  if (orison) discharge();
   drawParty();
   overlays(c);
   consoleBar(c);

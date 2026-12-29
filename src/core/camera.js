@@ -1,4 +1,5 @@
 // Where the camera stands for a player, and moving it there.
+import { enemies } from '../world/map.js';
 import { vortex, unravelSeconds } from '../world/vortex.js';
 import { inAudience, helix, roomAt, throneHeight } from '../world/helix.js';
 import { abyss } from '../world/hadal.js';
@@ -21,9 +22,8 @@ export function cameraRight() {
   if (player.x > FAR_ROOMS) return OVERWORLD_WIDTH + 24600;
   return pocketAt(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
 }
-// Two bosses are framed: Orun gets room for his raised arms on short windows, Hemon's court is held in the middle. How much
-// of each counts moves gently, once per frame, so that neither their arrival nor their fall shifts the picture in one jump.
-const framing = { titan: 0, court: 0 };
+// Ease the framing for Orun, Hemon and ORISON. Their upper bodies reach well above the target on the floor.
+const framing = { titan: 0, court: 0, orisonX: 0, orisonY: 0 };
 const giant = { x: 0, y: 0, z: 0 }; // where Orun was last drawn
 const towards = (value, goal, dt) => {
   const next = goal + (value - goal) * Math.exp(-3.2 * dt);
@@ -31,7 +31,16 @@ const towards = (value, goal, dt) => {
 };
 const orunStands = () => titan.mode === 'hunt' || titan.mode === 'roam';
 export function easeFraming(dt) {
-  const atCourt = pocketAt(player.x, player.y) === 'hemon';
+  const realm = pocketAt(player.x, player.y);
+  const atCourt = realm === 'hemon';
+  // Follow the upper chassis through dashes and keep the hero clear of the skill bar.
+  const mech =
+    realm === 'helix' &&
+    helix.mode === 'battle' &&
+    helix.step === 20 &&
+    enemies.findLast((e) => e.kind === 'helixMech' && e.model === 6 && e.hp > 0);
+  framing.orisonX = mech ? towards(framing.orisonX, clamp((mech.x - player.x) * 0.35, -W * 0.22, W * 0.22), dt) : 0;
+  framing.orisonY = mech ? towards(framing.orisonY, clamp((mech.y - player.y - 215) * 0.58 + 86, -H * 0.115, H * 0.22), dt) : 0;
   framing.titan = towards(framing.titan, orunStands() ? 1 : 0, dt);
   framing.court = atCourt ? towards(framing.court, audience() ? 1 : 0, dt) : 0;
 }
@@ -114,6 +123,10 @@ export function cameraFor(p) {
   const realm = p === player && pocketAt(p.x, p.y),
     hall = realm === 'hemon' ? hallAt(p) : palaces[courtSide(pocketAt(p.x, p.y))],
     view = hall ? hallView(p, hall) : openView(p, realm);
+  if (realm === 'helix' && helix.mode === 'battle' && helix.step === 20) {
+    view.x += framing.orisonX;
+    view.y += framing.orisonY;
+  }
   if (realm !== 'hemon' || !framing.court) return view;
   const middle = courtView(p);
   return { x: view.x + (middle.x - view.x) * framing.court, y: view.y + (middle.y - view.y) * framing.court };

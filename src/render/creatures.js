@@ -353,7 +353,7 @@ export function drawCreature(e) {
   if (art) {
     art.mob(e);
     if (e.kind === 'helixMech' && e.model !== 6) {
-      const rise = [195, 205, 178, 226, 177, 196, 320, 68, 78, 81, 127][e.model];
+      const rise = [213, 233, 208, 279, 210, 225, 320, 90, 109, 111, 127][e.model];
       healthStrip(e, e.y - rise, e.r);
     }
     return;

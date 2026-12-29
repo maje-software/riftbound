@@ -23,11 +23,11 @@ export function salvo(e, targets, cast, sound, reinforce) {
       y: at.y,
       kind,
       label,
-      delay,
+      delay: e.boss ? delay : delay * 0.82,
       color,
       school: color === gold ? 'kiln' : color === ice ? 'winter' : color === red ? 'archive' : 'void',
-      share: e.boss ? (fury ? 0.4 : 0.32) : 0.145,
       ...opts,
+      share: e.boss ? (opts.share ?? (fury ? 0.4 : 0.32)) * 1.15 : 0.19,
     });
   function line(at, dir, delay, label = 'Rail strike', width = 34) {
     fire(at, label, 'line', delay, red, { a: dir, len: e.boss ? 2150 : 1000, half: width });
@@ -85,14 +85,8 @@ export function salvo(e, targets, cast, sound, reinforce) {
     fire(c, 'Bunker buster', 'donut', 2.5, gold, { r0: 305, r: c.r + 80 });
     if (n % 2 === 0) jaws(p, aim, 1.5);
   }
-  function seraph() {
-    star(c, a, 4, 0.99, sign * 0.91);
-    ripple(e, 1.57, aim);
-    if (fury) saw(p, 2.35, 3);
-  }
   e.face = aim;
   e.flash = 0.65;
-  if (e.model === 6 && (e.phase >= 2 || n % 3 === 1)) sound('helix-arc');
   sound(e.boss ? (n % 2 ? 'helix-laser' : 'helix-slam') : 'helix-drone');
   switch (e.model) {
     case 0: {
@@ -145,18 +139,6 @@ export function salvo(e, targets, cast, sound, reinforce) {
         jaws(q, a, 2.05);
       }
       if (fury) ripple(c, 1.3, a);
-      break;
-    case 6:
-      if (e.phase === 0 || e.phase === 3) barrage();
-      if (e.phase === 1 || e.phase === 3) siege();
-      if (e.phase >= 2) seraph();
-      if (e.phase === 0) saw(e, 1.45, 5);
-      if (e.phase === 1) for (const q of targets) pool(q, 1.35);
-      if (e.phase === 3) {
-        if (simRng() < 0.5) jaws(c, a + 1.57, 2.45);
-        else star(orbit(c, a, 422), aim, 3, 2.4, -sign * 0.91);
-        if (e.critical) for (const q of targets) mark(q, 2.7, 250);
-      }
       break;
     case 7:
       if (gap(e, p) < 168) fire(e, 'Rivet punch', 'cone', 0.69, gold, { a: aim, w: 1.28, r: 182 });

@@ -404,7 +404,7 @@ const PAGES = {
       ) +
       article(
         'Climb seven decks',
-        `Each deck has two trials and a guardian. Follow the room objective to reach the next checkpoint. Press ${key('e')} at the lift to ascend or at the west evacuation beacon to leave.`,
+        `Each deck has two trials and a guardian. Each trial has four cycles. Complete the lit objective and destroy all machines, including reinforcements. The next cycle starts immediately. Press ${key('e')} at the lift to ascend or at the west evacuation beacon to leave.`,
       ) +
       article(
         'Beyond the guardian',

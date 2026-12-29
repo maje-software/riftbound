@@ -46,7 +46,7 @@ export function refreshDebug(message) {
     : locked;
   if (status.textContent !== text) status.textContent = text;
   const box = document.getElementById('debugTools');
-  for (const b of box.querySelectorAll('[data-helix="cycle"], [data-helix="ending"]')) b.disabled = NET.role === 'guest';
+  for (const b of box.querySelectorAll('[data-helix]:not([data-helix="rim"])')) b.disabled = NET.role === 'guest';
   if (box.disabled === allowed) box.disabled = !allowed;
   if (message) {
     document.getElementById('debugResult').textContent = message;
@@ -86,6 +86,7 @@ export function mountDebug(el) {
     <div class="debugActions debugHelix">
       <strong>Helix Engine</strong>
       <button data-helix="cycle" title="Skip one of four cycles in an active trial">Finish platform cycle</button>
+      <button data-helix="throne" title="Bring the raid to the west checkpoint outside ORISON’s pull range">Teleport to ORISON</button>
       <button data-helix="ending">Play ORISON finale &amp; unlock endgame</button>
       <button data-helix="rim">Teleport to the Unmaking</button>
       <small>Host controls the raid. The finale permanently opens the Rift for this campaign without granting loot.</small>

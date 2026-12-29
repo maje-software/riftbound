@@ -1,6 +1,39 @@
 // Helix Engine machinery. These run inside playSfx's duplicate suppression, channel and shared voice limit.
 export function helixSound(key, tone, noise) {
   switch (key) {
+    case 'helix-blade':
+      // A rising plasma edge cuts twice, with a shorter backstroke.
+      tone(255, 2750, 0.64, 0.072, 'triangle', 'fx', 0, 0.21);
+      noise(0.18, 0.23, 8600, 0.535);
+      tone(1950, 119, 0.22, 0.079, 'sawtooth', 'fx', 0.556, 0.004);
+      noise(0.15, 0.19, 6350, 0.69);
+      tone(2760, 225, 0.16, 0.075, 'triangle', 'fx', 0.711, 0.004);
+      break;
+    case 'helix-battery':
+      // Lock the breech, charge the rails, then stagger the two recoil kicks.
+      noise(0.18, 0.25, 1640);
+      tone(84, 789, 0.68, 0.057, 'sawtooth', 'fx', 0.19, 0.22);
+      noise(0.45, 0.32, 3920, 0.765);
+      tone(264, 34, 0.53, 0.15, 'sine', 'fx', 0.785, 0.005);
+      tone(335, 46, 0.46, 0.123, 'triangle', 'fx', 0.902, 0.005);
+      break;
+    case 'helix-feather':
+      // Air spills from the wings. An electrical snap carries into rolling thunder.
+      noise(0.69, 0.21, 1700);
+      tone(980, 2590, 0.5, 0.045, 'sine', 'fx', 0.18, 0.17);
+      noise(0.24, 0.32, 9500, 0.655);
+      tone(620, 59, 0.39, 0.084, 'triangle', 'fx', 0.678, 0.003);
+      noise(0.87, 0.37, 520, 0.752);
+      break;
+    case 'helix-overload':
+      // Transformer whine breaks into chatter just before the reactor vents.
+      tone(67, 590, 0.93, 0.089, 'triangle', 'fx', 0, 0.32);
+      tone(1250, 164, 0.112, 0.039, 'square', 'fx', 0.55, 0.003);
+      tone(1580, 92, 0.093, 0.042, 'square', 'fx', 0.732, 0.003);
+      noise(0.55, 0.36, 4950, 0.895);
+      tone(226, 31, 0.87, 0.172, 'sine', 'fx', 0.914, 0.006);
+      tone(473, 74, 0.52, 0.063, 'sawtooth', 'fx', 0.936, 0.008);
+      break;
     case 'helix-fracture':
       noise(0.16, 0.17, 6400);
       tone(1980, 860, 0.24, 0.064, 'triangle', 'fx', 0, 0.003);

@@ -97,7 +97,7 @@ export function drawCombat(inView, { stains = true } = {}) {
   // enemies
   // First the widest possible test (including airborne bosses), then the exact one for its fight.
   for (const en of frameEnemies())
-    if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (en.kind === 'riftTitan' || en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400))) {
+    if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (en.kind === 'helixMech' && en.model === 6 ? 720 : en.kind === 'riftTitan' || en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400))) {
       const z = heightOf(en);
       const reach = en.volleyAim
         ? 430

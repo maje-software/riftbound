@@ -41,7 +41,7 @@ export function encounterArt() {
     muster:residentArt,
     titan: { rigid:true, mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
     breach: { rigid:true, ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },
-    helix: { mob: drawMech, reach: 530 },
+    helix: { mob: drawMech, reach: 720 },
     hemon:{mob:drawCourtFoe,reach:470},
     archive: { mob: drawWitness, reach: 540 },
     nocturne: { rigid:true, ground: drawBurrows, mob: drawNightCreature, reach: 135 },

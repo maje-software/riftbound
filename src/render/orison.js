@@ -1,4 +1,6 @@
 // ORISON keeps one face and reactor as its legs, batteries and halo unfold between modes.
+import { muzzle } from './orisonWeapons.js';
+import { motion, chamber, reactorVent, shiftFrame, swordWake } from './orisonMotion.js';
 import { crown, current, sentry, singularity, dragon } from './orisonStorm.js';
 import { ctx as g } from './canvas.js';
 import { light, linear } from './gradients.js';
@@ -83,20 +85,37 @@ function plumage(c) {
   line(edge, 2, 'M13 10L52 7M78 -27L74 -20');
   diamond(37, -10, 14, 5, c, ink, 1.5);
 }
-function seraph({ t, k }, amount, trinity, c) {
+function seraph({ t, k, e }, amount, trinity, c) {
   if (amount < 0.01) return;
   g.save();
   g.globalAlpha *= amount;
   light(g, 0, -62, 183, c + '55');
   pair((s) => {
     for (let i = 4; i >= 0; i--) {
-      const a = -0.79 + i * 0.365 + 0.058 * sin(3 * t + i * 0.77) + 0.32 * k - 0.54 * (1 - amount);
-      const scale = (1.46 - 0.085 * i + 0.33 * trinity) * amount;
-      at(42 + 25 * trinity, -22 + 15 * i - 12 * sin(i), a, scale, 1.16, () => {
+      const f = motion(e, 2, i * 0.041 + (s === (e.pinion?.side || 1) ? 0 : 0.07));
+      const spread = (i - 2) * 0.1;
+      const beat = e.motorAt == null ? 0.058 : 0.15;
+      const fold = [-0.39, -0.72, -0.4, -0.67, -0.62, -0.54][f.pattern];
+      const a =
+        -0.79 +
+        i * 0.365 +
+        beat * sin(3.6 * t + i * 0.77) +
+        (fold - spread) * f.wind +
+        (0.58 + spread) * f.drive +
+        0.12 * k -
+        0.54 * (1 - amount);
+      const scale = (1.46 - 0.085 * i + 0.33 * trinity + 0.17 * f.wind + 0.19 * f.recoil) * amount;
+      at(42 + 25 * trinity + f.drive * 34, -22 + 15 * i - 12 * sin(i) - f.wind * 24, a, scale, 1.16, () => {
+        if (i === 2) muzzle(2, s, 174, -34);
         const tone = i % 2 && trinity > 0.1 ? ice : c;
         light(g, 117, -15, 83, tone + '75', 0.27);
         piece('quill' + tone, () => plumage(tone));
         if (i % 2 === 0) current(t, 52, -4, 179, -34, tone, s * 11 + i, 0.75 + k * 0.35);
+        if (f.power > 0.08) {
+          ray(52, -12, 178, -35, white + 'bb', f.power * 3.2);
+          flare(177, -35, 5 + f.power * 9, ice);
+          if (f.pulse > 0) at(178, -35, PI / 2, f.pulse, f.pulse, () => exhaust(0, 0, 1.84, ice, t, 1));
+        }
         if (i % 2 === 0) star(177, -34, 5 + 4 * sin(5 * t + i + s), white, t);
       });
     }
@@ -104,8 +123,19 @@ function seraph({ t, k }, amount, trinity, c) {
   g.restore();
 }
 function leg({ t, k, step, lift, e }, siege, fly, split, c, s) {
-  const x = 63 + 19 * (e.seated || 0) + siege * 31 + split * 40 + step * s * (1 - fly) * 7;
-  const y = 126 - 11 * (e.seated || 0) - siege * 35 + fly * 14 - 11 * Math.max(lift * s, 0) * (1 - fly) + 3 * sin(3 * t);
+  const stance = motion(e, 1);
+  const blade = motion(e, 0);
+  const x =
+    23 * stance.power + s * blade.recoil * 16 + 63 + 19 * (e.seated || 0) + siege * 31 + split * 40 + step * s * (1 - fly) * 7;
+  const y =
+    126 -
+    19 * stance.recoil -
+    26 * blade.wind * Math.max(s * blade.side, 0) -
+    11 * (e.seated || 0) -
+    siege * 35 +
+    fly * 14 -
+    11 * Math.max(lift * s, 0) * (1 - fly) +
+    3 * sin(3 * t);
   ray(18, 29, x, y, ink, 34);
   ray(18, 29, x, y, metal, 25);
   at(x, y, -0.18 + fly * 0.44 - siege * 0.16, 1.36 + siege * 0.35, 1.14 - 0.33 * siege, () => {
@@ -183,24 +213,35 @@ function rail(c) {
   diamond(0, -63, 4, 19, white);
 }
 const darkSteel = '#130d2a';
-function battery({ t, k }, amount, split, c, s) {
+function battery({ t, k, e }, amount, split, c, s) {
   if (amount < 0.01) return;
   const heat = amount * amount;
-  const x = 142 + 34 * split,
-    y = -61 + 18 * k + sin(t * 3 + s) * 6;
+  const f = motion(e, 1, e.battery?.side === s ? 0 : 0.128);
+  const open = [0.38, 0.62, 0.92, 1.24, 0.77, 0.37][f.pattern];
+  const x = 142 + 34 * split + 43 * f.wind - 22 * f.drive,
+    y = -61 + 18 * k + sin(t * 3 + s) * 6 - 37 * f.wind + 33 * f.recoil;
   ray(38, -23, x, y, ink, 28 * amount);
   ray(38, -23, x, y, gilt, 13 * amount);
-  at(x, y, 0.32 + 0.055 * sin(t * 2 + s) + k * 0.16, amount, amount, () => {
-    piece('crucible-rail' + c, () => rail(c));
-    for (let j = 0; j < 4; j++) {
-      const u = (t * 1.9 + j * 0.25) % 1;
-      dot(0, -141 - 62 * u, 26 - u * 12, 8 - u * 4, null, gold + '77', 3 * (1 - u));
-    }
-    light(g, 0, -135, 73 + 42 * k, c + 'c7');
-    star(0, -134, 19 + 21 * k, white, t);
-    if (k > 0.07) at(0, -134, 0, 2 * k, 2.2 * k, () => exhaust(0, 0, 1, c, t, k));
-    if (heat > 0.4) current(t, -33, -109, 29, -136, c, 12 + s, 0.79);
-  });
+  at(
+    x,
+    y,
+    0.32 + 0.055 * sin(t * 2 + s) + open * f.wind + 0.35 * f.drive,
+    amount,
+    amount * (1 + 0.27 * f.wind - 0.18 * f.drive),
+    () => {
+      muzzle(1, s, 0, -134);
+      chamber(f, t, c);
+      piece('crucible-rail' + c, () => rail(c));
+      for (let j = 0; j < 4; j++) {
+        const u = (t * 1.9 + j * 0.25) % 1;
+        dot(0, -141 - 62 * u, 26 - u * 12, 8 - u * 4, null, gold + '77', 3 * (1 - u));
+      }
+      light(g, 0, -135, 73 + 42 * k, c + 'c7');
+      star(0, -134, 19 + 21 * k, white, t);
+      if (k > 0.07) at(0, -134, 0, 2 * k, 2.2 * k, () => exhaust(0, 0, 1, c, t, k));
+      if (heat > 0.4) current(t, -33, -109, 29, -136, c, 12 + s, 0.79);
+    },
+  );
 }
 function vambrace(c) {
   p(metal, 'M-21 52L-42 20 -36 -24 -48 -51 -17 -48 2 -79 36 -58 44 -18 35 9 17 47Z', ink, 4);
@@ -224,37 +265,62 @@ function saber(c) {
   diamond(0, -76, 7, 18, c);
 }
 function fists({ k, t, e }, power, split, fly, c, s) {
-  const x = 115 + 36 * power + 44 * split + 13 * fly,
-    y = 41 + sin(2.6 * t + s) * 9 - 20 * fly - 37 * k;
-  const elbow = x - 21;
-  ray(42, -30, elbow, -16, ink, 42);
-  ray(42, -30, elbow, -16, edge, 31);
-  joint(elbow, -16, 20, c);
-  ray(elbow, -16, x, y, ink, 32);
-  at(x, y, -0.22 + 0.08 * sin(t * 2 + s), 1, 1, () => {
+  // Separate wrist drives let a second slash land while the first blade recovers.
+  const f = motion(e, 0, s === e.saber?.side ? 0 : [0.12, 0.31, 0.09, 0, 0.17, 0.28][e.saber?.pattern] || 0);
+  const salvo = motion(e, 1);
+  const feather = motion(e, 2);
+  const cross = [0.6, 0.95, 0.4, 0.31, 0.91, 0.82][f.pattern];
+  const pull = f.wind,
+    thrust = f.drive;
+  const x = 115 + 36 * power + 44 * split + 13 * fly + 41 * pull - 75 * cross * thrust + 41 * feather.wind - 27 * salvo.wind;
+  const y = 41 + sin(2.6 * t + s) * 9 - 20 * fly - 18 * k - 108 * pull + 24 * thrust - 90 * feather.wind + 35 * salvo.drive;
+  const elbow = x - 21 + 54 * thrust;
+  const ey = -16 - 55 * pull + 22 * thrust - 37 * feather.wind;
+  ray(42, -30, elbow, ey, ink, 42);
+  ray(42, -30, elbow, ey, edge, 31);
+  joint(elbow, ey, 20, c);
+  ray(elbow, ey, x, y, ink, 32);
+  ray(elbow, ey, x, y, metal, 21);
+  at(x, y, -0.22 + 0.08 * sin(t * 2 + s) - 0.55 * pull + 0.38 * thrust - 0.5 * feather.wind, 1, 1, () => {
     if (power > 0.04 && !e.seated)
-      at(4, 29, -0.55 + 0.115 * sin(t * 2 + s) - 1.41 * k, 1, power, () => {
-        piece('starblade' + c, () => saber(c));
-        const flareTone = fly > 0.45 ? ice : c;
-        current(t, 13, 35, 3, 180, flareTone, 8 + s, 0.92 + k * 0.5);
-        star(3, 180, 8 + 7 * k, white, t);
-        light(g, 5, 104, 100, flareTone + '66');
-      });
+      at(
+        4,
+        29,
+        -0.55 + 0.115 * sin(t * 2 + s) - 1.69 * pull + (0.76 + cross) * thrust - (e.motorAt == null ? 1.41 * k : 0),
+        1,
+        power,
+        () => {
+          muzzle(0, s, 4, 178);
+          swordWake(f, 186, c, t);
+          piece('starblade' + c, () => saber(c));
+          const flareTone = fly > 0.45 ? ice : c;
+          current(t, 13, 35, 3, 180, flareTone, 8 + s, 0.92 + k * 0.5);
+          star(3, 180, 8 + 7 * k, white, t);
+          light(g, 5, 104, 100, flareTone + '66');
+        },
+      );
     piece('storm-claw' + c, () => vambrace(c));
     if (k > 0.02) flare(0, -10, 12, c, k);
   });
-  at(84 + split * 24, -48 + sin(t * 3 + s) * 3, -0.13 * k, 1.15, 1.14, () => {
-    piece('sabre-guard' + c, () => {
-      p(metal, 'M-37 -10L-22 -47 34 -54 78 -78 65 -34 89 -12 37 21 12 12 -33 16Z', ink, 4);
-      p(blood(), 'M-31 -18L-17 -43 28 -48 74 -70 54 -28 30 -11 13 -23 -24 5Z');
-      p(paint(), 'M-20 -23L-8 -39 31 -39 64 -59 36 -22 6 -27 -23 3Z');
-      fill(white, 'M-9 -34L27 -34 53 -48 36 -34 7 -32 -12 -22Z');
-      p(gilt, 'M28 -4L58 -24 78 -13 40 8Z');
-      line(gold, 3, 'M34 -4L58 -19 68 -15');
-      joint(14, -8, 16, c);
-    });
-    light(g, 14, -8, 35, c + 'c8');
-  });
+  at(
+    84 + split * 24 + 16 * pull,
+    -48 + sin(t * 3 + s) * 3 - 20 * pull,
+    -0.13 * k - 0.41 * pull + 0.18 * thrust,
+    1.15,
+    1.14,
+    () => {
+      piece('sabre-guard' + c, () => {
+        p(metal, 'M-37 -10L-22 -47 34 -54 78 -78 65 -34 89 -12 37 21 12 12 -33 16Z', ink, 4);
+        p(blood(), 'M-31 -18L-17 -43 28 -48 74 -70 54 -28 30 -11 13 -23 -24 5Z');
+        p(paint(), 'M-20 -23L-8 -39 31 -39 64 -59 36 -22 6 -27 -23 3Z');
+        fill(white, 'M-9 -34L27 -34 53 -48 36 -34 7 -32 -12 -22Z');
+        p(gilt, 'M28 -4L58 -24 78 -13 40 8Z');
+        line(gold, 3, 'M34 -4L58 -19 68 -15');
+        joint(14, -8, 16, c);
+      });
+      light(g, 14, -8, 35, c + 'c8');
+    },
+  );
 }
 function glitch(t, power) {
   g.save();
@@ -269,7 +335,14 @@ function glitch(t, power) {
   g.restore();
 }
 export function orison(pose) {
-  const { e, t, k, look } = pose;
+  const { e, t, look } = pose;
+  const blade = motion(e, 0),
+    gun = motion(e, 1),
+    wing = motion(e, 2),
+    core = motion(e, 3);
+  const k = Math.max(pose.k, blade.power, gun.power, wing.power, core.power);
+  const live = e.motorAt != null;
+  pose = { ...pose, k };
   const phase = e.phase || 0,
     morph = e.morph > 0 ? Math.min(1, e.morph / (e.morphDuration || 3)) : 0;
   const split = sin(PI * morph);
@@ -280,11 +353,19 @@ export function orison(pose) {
     fly = mode([0, 0, 1, 1]),
     trinity = mode([0, 0, 0, 1]);
   const c = [crimson, '#ff9732', violet, pink][phase];
-  const y = -174 + 9 * (e.seated || 0) + 48 * siege * (1 - fly) - 34 * fly + 5 * sin(t * 3) - 16 * split;
+  const tilt = blade.side * (blade.wind * 0.19 - blade.drive * 0.23) - wing.side * wing.wind * 0.08;
+  const swivel = blade.side * (blade.drive * 41 - blade.wind * 18);
+  const rise = -38 * wing.wind + 37 * wing.recoil + 21 * gun.drive - 9 * gun.wind - 24 * blade.wind + 19 * blade.drive;
+  const y =
+    -174 + 9 * (e.seated || 0) + 48 * siege * (1 - fly) - 34 * fly + (live ? 10 + fly * 10 : 5) * sin(t * 3) - 16 * split + rise;
+  const arms = { ...pose, k: live ? blade.power : k },
+    rails = { ...pose, k: live ? gun.power : k },
+    quills = { ...pose, k: live ? wing.power : k };
   const boost = e.critical ? 1 : k;
   // Once the last restraints break the chassis sheds its weight in separate pieces.
   const rupture = e.rupture || 0;
-  at(0, y, 0, 1, 1, () => {
+  at(swivel, y, tilt, 1, 1, () => {
+    if (live) shiftFrame(t, morph, split, c);
     if (rupture) {
       g.save();
       g.translate(0, -460 * rupture);
@@ -297,37 +378,47 @@ export function orison(pose) {
       g.translate(0, 790 * rupture * rupture);
       g.rotate(rupture * 1.3);
     }
-    seraph(pose, fly, trinity, c);
+    seraph(quills, fly, trinity, c);
     if (rupture) g.restore();
     pair((s) => {
       if (rupture) {
         g.translate((390 + s * 66) * rupture, 530 * rupture ** 2 - (220 + s * 80) * rupture);
         g.rotate(rupture * (1.62 + s * 0.36));
       }
-      battery(pose, siege, split, trinity > 0.2 ? gold : c, s);
+      battery(rails, siege, split, trinity > 0.2 ? gold : c, s);
       leg(pose, siege * (1 - 0.74 * fly), fly, split, c, s);
       limb(pose, fly, siege, c, s);
-      if (trinity > 0.05) sentry(t, k, trinity, s, e.critical);
-      dragon(t, k, trinity, s, e.critical);
-      fists(pose, assault, split, fly, c, s);
+      if (trinity > 0.05) sentry(t, live ? wing.power : k, trinity, s, e.critical);
+      dragon(t, live ? gun.power : k, trinity, s, e.critical);
+      fists(arms, assault, split, fly, c, s);
       if (siege > 0.25 || split > 0.1 || k > 0.4) {
         current(t, 29, 7, 101 + split * 21, -56, s < 0 ? ice : c, s * 7, 0.9 + split * 0.5);
       }
     });
     at(0, -5, 0, 1.24 + 0.14 * siege, 1.33, () => piece('thorax' + c, () => breast(c)));
     singularity(t, k, c, trinity, split, e.critical);
-    at(look * 10, -79 + rupture * 29 + 11 * (e.seated || 0) - 23 * split - 4 * sin(2 * t) + k * 5, look * 0.055 - rupture * 0.58, 1.15, 1.15, () => {
-      piece('storm-crest' + c, () => crest(c));
-      piece('visor' + c, () => visor(c));
-      light(g, 0, 0, 51 + 28 * k, c + '7f', 0.42);
-      if (trinity > 0.1 || split > 0.1) {
-        pair((s) => {
-          const x = 71 + sin(6 * t + s) * 9;
-          current(t, 13, 0, x, -18 + sin(t * 7) * 6, ice, s * 26, 0.76);
-          flare(14, 0, 5, ice, 1.25);
-        });
-      }
-    });
+    muzzle(3, -1, 0, 13);
+    muzzle(3, 1, 0, 13);
+    reactorVent(core, t);
+    at(
+      look * 10,
+      -79 + rupture * 29 + 11 * (e.seated || 0) - 23 * split - 4 * sin(2 * t) + k * 5,
+      look * 0.055 - rupture * 0.58,
+      1.15,
+      1.15,
+      () => {
+        piece('storm-crest' + c, () => crest(c));
+        piece('visor' + c, () => visor(c));
+        light(g, 0, 0, 51 + 28 * k, c + '7f', 0.42);
+        if (trinity > 0.1 || split > 0.1) {
+          pair((s) => {
+            const x = 71 + sin(6 * t + s) * 9;
+            current(t, 13, 0, x, -18 + sin(t * 7) * 6, ice, s * 26, 0.76);
+            flare(14, 0, 5, ice, 1.25);
+          });
+        }
+      },
+    );
     if (split > 0.01 || trinity > 0.01) glitch(t, split + 0.22 * trinity);
   });
 }

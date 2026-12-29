@@ -103,7 +103,9 @@ Fly east and slightly south from Skyreach Sanctum with the Ancient One’s wings
 | Time Division | Rewind and Causal Loop | Janus | Mount Crucible |
 | God Machine | Last Firewall and Root Access | ORISON | Return to Skyreach |
 
-Each trial requires four 22-second cycles, the objective and destruction of the remaining guards. The timed cycles alone total 1,232 seconds on a fresh run. Carrier and defence clocks pause away from the objective. The other trials involve picking up and returning a core, hot switches, transmitting notes or charging relays.
+Each trial has four cycles. Complete the objective and defeat every machine to advance immediately. Chase the carrier through four locations, capture a defence pad, return cores, run through switches, transmit notes with E or link a relay and ground it at the centre. Once the objective is complete, its marker disappears while the party clears the remaining machines. A wipe resets the active room even if someone outside the raid is still alive.
+
+Solo cycles have 40 machines on decks 1–3, 60 on decks 4–6 and 80 on deck 7. Every pair of living raid members adds 20 machines per cycle. Reinforcements enter as the active group thins. The hostile count includes reserves. Clearing all 14 trials solo takes 3,040 machine kills before counting district patrols and bosses.
 
 The districts open to the east after their guardian falls. Explore the working railway, mechanical gardens and mountain switchbacks. Disable two relays in either order and take the lift as a group. Two caches per district grant personal first-find relics. The climb on Mount Crucible uses a projected slope, layered cliffs, parallax and walkable switchbacks on the same navigation plane. The west evacuation beacon returns a hero to Skyreach. Heroes retain the last checkpoint on re-entry. Clear ORISON to start a new expedition.
 

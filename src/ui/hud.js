@@ -268,6 +268,7 @@ function updateBossCard() {
   for (const f of fights()) bar ||= f.bar?.();
   bossCard.hidden = !bar;
   if (!bar) return;
+  bossCard.classList.toggle('helix', !!bar.helix);
   bossCard.classList.toggle('angry', !!bar.angry);
   bossCard.classList.toggle('spirit', !!bar.spirit);
   bossCard.querySelector('.kicker').textContent = bar.title;

@@ -1,7 +1,7 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
 import { drawBlades, drawGate, drawSeal } from './reckoning.js';
 import { beam, front } from './spellfront.js';
-import { AFTERGLOW, FLASH, incomingShape, beamAngle, shapes, waveRadius } from '../combat/shapes.js';
+import { AFTERGLOW, FLASH, incomingShape, beamAngle, shapes, waveRadius, sweepExtent } from '../combat/shapes.js';
 import { player, state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { ctx, zoom } from './canvas.js';
@@ -112,7 +112,7 @@ const PAINT = {
 export function drawShapes(inView, anchored = false, bosses = false) {
   for (const s of shapes) {
     if (!!s.reckoning !== bosses || (bosses && s.age < 0)) continue;
-    const reach = s.kind === 'gate' ? 655 : s.reach || s.r || s.len || s.until || 100;
+    const reach = s.kind === 'gate' || s.kind === 'blades' ? sweepExtent(s) : s.reach || s.r || s.len || s.until || 100;
     if (!inView(s.x, s.y, reach + 60)) continue;
     ctx.save();
     ctx.translate(s.x, s.y - (bosses ? s.z || 0 : anchored ? terrainZ(s.x, s.y) : 0));
@@ -143,7 +143,7 @@ export function drawDanger() {
       ctx.stroke();
     }
   }
-  if (s.reckoning) {
+  if (s.reckoning || s.emitter != null) {
     bossCountdown(s, left);
     ctx.restore();
     return;
@@ -191,7 +191,8 @@ function bossCountdown(s, left) {
   ctx.fillText(title, 5, 4);
   ctx.font = 'bold 11px sans-serif';
   ctx.fillStyle = col;
-  ctx.fillText(escapeCue[s.kind], 31 - w, 4);
+  const cue = s.emitter == null ? escapeCue[s.kind] : s.kind === 'blades' ? 'SAW' : s.kind.toUpperCase();
+  ctx.fillText(cue, 31 - w, 4, 39);
   ctx.fillStyle = urgent ? '#ffb092' : '#fff6d3';
   ctx.fillText(Math.max(0.1, left).toFixed(1) + 's', w - 25, 4);
 }

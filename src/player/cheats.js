@@ -3,6 +3,7 @@
 import { addDamageNumber, toast, uiChanged } from '../core/events.js';
 import { player, state } from '../core/state.js';
 import { canHit, defeatEnemy } from './combat.js';
+import { mechDamage } from '../world/helix.js';
 import { enemies } from '../world/map.js';
 
 const STRIKE_SHARE = 0.08,
@@ -17,21 +18,24 @@ function targetAt(x, y) {
   if (under) return under;
   return alive.filter((e) => Math.hypot(e.x - player.x, e.y - player.y) < 900).sort((a, b) => b.max - a.max)[0];
 }
-// Exactly 8% of max health: no crits, talents or damage-taken multipliers, so a test always knows what it did.
+// A fixed 8% strike still respects Helix transformations and the mandatory flight check.
 export function debugStrike(x, y) {
   if (state.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
   if ((player.debugStrikeAt || -99) + STRIKE_COOLDOWN > state.time) return;
   const t = targetAt(x, y);
   if (!t) return toast('DEBUG · NO TARGET');
   player.debugStrikeAt = state.time;
-  const dealt = Math.min(t.hp, (t.max || t.hp) * STRIKE_SHARE);
+  const max = t.max || t.hp;
+  const amount = Math.min(t.hp, max * STRIKE_SHARE);
+  const dealt = t.kind === 'helixMech' ? mechDamage(t, amount) : amount;
+  if (dealt <= 0) return toast('DEBUG · PHASE LOCKED');
   t.hp -= dealt;
   t.hit = 0.16;
   if (t.ai && t.ai.state !== 'combat') t.ai.state = 'combat';
   addDamageNumber({
     x: t.x,
     y: t.y - (t.r || 18) - 5,
-    text: `${Math.round(dealt)} (${Math.round(STRIKE_SHARE * 100)}%)`,
+    text: `${Math.round(dealt)} (${Math.round((dealt / max) * 100)}%)`,
     life: 0.8,
     max: 0.8,
     vy: -42,

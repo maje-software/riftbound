@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { ctx as g } from './canvas.js';
 import { light, linear } from './gradients.js';
 import { beginFigure } from './parts.js';
+import { strikeAge, strikePose, weaponFx, assembly } from './helixStrike.js';
 import { orison } from './orison.js';
 import {
   ink,
@@ -24,6 +25,7 @@ import {
   fill,
   line,
   ray,
+  arc,
   dot,
   diamond,
   star,
@@ -36,13 +38,31 @@ import {
 
 const { sin, cos, PI } = Math;
 
+// The swing reaches the target on the simulation's first impact. Follow-through outlasts the flash.
+// Derive every joint from the same clock so a guest can enter the animation partway through.
+function ease(u) {
+  const f = Math.max(0, Math.min(1, u));
+  return f * f * (3 - 2 * f);
+}
+function stroke(e) {
+  const age = strikeAge(e);
+  const swing = ease((age + 0.17) / 0.17);
+  const pull = e.strike ? ease((1 + age / e.strike.delay) * 1.35) * (1 - swing) : 0;
+  const drive = swing * (1 - ease((age - 0.06) / 0.52));
+  const sparks = age < 0 ? 0 : 1 - ease(age / 0.34);
+  return { age, pull, drive, sparks };
+}
+
 // Kestrel banks around the fuselage. The swept wings scissor forward as the guns cycle.
-function kestrel({ t, k, face }) {
-  at(0, -51 + sin(4 * t) * 5, 0, 1, 0.81, () =>
-    at(0, 0, face - PI / 2, 1, 1, () => {
+function kestrel({ e, t, k, face }) {
+  const { pull, drive, sparks } = stroke(e);
+  const boost = e.jet > 0 ? sin(PI * Math.min(1, e.jet / 0.48)) : 0;
+  const bank = sin(t * 3) * (0.16 + 0.31 * boost) * (1 - pull - drive);
+  at(0, -51 + sin(4 * t) * 9 - 20 * pull + 15 * drive, 0, 1, 0.81, () =>
+    at(0, 0, (e.jet > 0 ? e.heading : face) - PI / 2, 1, 1, () => {
       pair((s) => {
-        const sweep = sin(t * 2.4 + s) * 0.044 + k * 0.18;
-        at(23, -8, sweep, 1, 1, () => {
+        const sweep = sin(t * 2.4 + s) * 0.13 + pull * 0.88 - drive * 0.25 - boost * 0.45;
+        at(23, -8, sweep, 1 + bank * s, 1, () => {
           piece('foil', () => {
             p('#25345d', 'M-10 -26L68 -55 117 -74 99 -44 74 -31 59 -4 -8 40Z', ink, 3);
             p(edge, 'M2 -20L68 -47 116 -73 90 -39 44 -13 35 2 8 14Z');
@@ -58,9 +78,21 @@ function kestrel({ t, k, face }) {
             diamond(10, -1, 4, 6, gold, ink, 1.2);
           });
           light(g, 97, -60, 22, ice + '80');
-          if (k > 0.02) star(24, 38, 13 * k, gold, t);
+          // Suspended rail guns steer independently of the folding wing spars.
+          at(78, -24, -sweep + 0.23 * pull, 1, 1, () => {
+            at(0, 12 + 20 * pull - 11 * drive, 0, 1, 1, () => {
+              piece('kestrel-rail', () => {
+                p(metal, 'M-9 -16L9 -16 8 26 4 35 -4 35 -8 26Z');
+                line(ice, 3, 'M0 4L0 35');
+                line(edge, 2, 'M-6 23L-6 8 M6 23L6 8');
+              });
+              if (pull > 0) flare(0, 36, 10 * pull, ice);
+              if (sparks > 0) at(0, 35, PI, 1, 1, () => exhaust(0, 0, 1.5 * sparks, gold, t, 1));
+            });
+            joint(0, 0, 13, ice);
+          });
         });
-        exhaust(32, -52, 0.96, ice, t + s, k);
+        exhaust(32, -52, 0.96 + boost, ice, t + s, k + drive);
         piece('jet', () => {
           p(metal, 'M14 -11L19 -53 40 -55 49 -26 39 5 20 21Z');
           p('#cde6ef', 'M18 -42L22 -74 47 -97 37 -46 32 -35Z');
@@ -117,10 +149,12 @@ function foundryStack(t, k) {
     diamond(14 * sin(i * 11 + f * 4), -42 - 80 * f, 2.7 * (1 - f), 6 * (1 - f), i % 2 ? gold : fire);
   }
 }
-function molt({ t, k, look, step, lift }) {
-  const rise = sin(t * 3) * 2 - 5 * k;
+function molt({ e, t, k, look, step, lift }) {
+  const { pull, drive, sparks, age } = stroke(e);
+  const rise = sin(t * 3) * 5 - 19 * pull + 19 * drive;
+  const plant = pull + drive;
   pair((s) => {
-    at(39 + step * s * 5, -19 - Math.max(0, lift * s) * 13, 0.06, 1, 1, () =>
+    at(39 + step * s * 9 + 19 * plant, -19 - Math.max(0, lift * s) * 19 * (1 - plant), 0.06, 1, 1, () =>
       piece('molt-foot', () => {
         p(metal, 'M-23 -50L18 -49 30 8 15 22 -22 20 -26 5Z', ink, 4);
         p('#933433', 'M-24 -20L-16 -36 14 -32 23 -15 18 2 -21 -1Z');
@@ -135,10 +169,28 @@ function molt({ t, k, look, step, lift }) {
     pair((s) => {
       at(46, -40, 0.24 + sin(t * 2) * 0.04, 1, 1, () => foundryStack(t + s, k));
       at(75, -23, 0.48, 0.65, 0.7, () => foundryStack(t + s * 0.7, k));
-      const y = 22 + sin(3 * t + s) * 6 - k * (s > 0 ? 34 : -21);
-      ray(28, -8, 82, y, ink, 41);
-      ray(28, -8, 82, y, '#554152', 30);
-      at(87, y, -0.13 + 0.22 * k * s, 1, 1, () => {
+      const main = s === (e.casts % 2 ? 1 : -1);
+      const x = 89 + pull * (main ? 29 : 8) + drive * 35;
+      const y = 22 + sin(3 * t + s) * 10 * (1 - plant) - pull * (main ? 96 : 64) - 8 * drive;
+      const elbow = x + pull * 31 + 5;
+      for (const [color, width] of [
+        [ink, 34],
+        ['#554152', 26],
+        [gilt, 8],
+      ]) {
+        ray(39, -20, elbow, y - 38, color, width);
+        ray(elbow, y - 38, x, y, color, width);
+      }
+      joint(elbow, y - 38, 15, fire);
+      if (sparks > 0) {
+        for (let i = 0; i < 9; i++) {
+          const dir = (PI * (i + 0.5)) / 9;
+          const d = (age * 350 + 21) * (0.8 + 0.35 * sin(9 * i));
+          star(x + d * cos(dir), y + 56 - d * sin(dir) * 0.75 + age * age * 260, 9 * sparks, i % 2 ? fire : gold, i + age * 5);
+        }
+        flare(x, y + 54, 23 * sparks, fire);
+      }
+      at(x, y, -0.13 + 1.07 * pull + 0.13 * drive, 1, 1, () => {
         piece('maul', () => {
           p(metal, 'M-26 -29L23 -32 36 10 30 40 4 58 -25 45 -35 11Z', ink, 4);
           p('#ae3c31', 'M-27 -24L17 -29 34 -4 31 22 -6 35 -32 18Z');
@@ -181,11 +233,14 @@ function molt({ t, k, look, step, lift }) {
       fill('#ffba38', 'M-23 3Q-28 -9 -17 -27L-11 -13 0 -40 8 -17 19 -30 Q33 -3 12 10L-12 10Z');
       fill(white, 'M-13 5L-10 -11 -5 -4 0 -25 6 -7 13 -13 11 6Z');
     });
-    piece('grill', () => {
-      line(ink, 4, 'M-20 -6L-16 40M-7 -13L-6 44M7 -13L6 44M20 -6L16 40');
-      line('#8c362b', 1.4, 'M-19 -5L-15 39M-6 -13L-5 43M8 -13L7 43M21 -5L17 39');
-    });
-    at(look * 8, -43 + k * 4, 0, 1, 1, () =>
+    at(0, -27 * pull, 0, 1, 1, () =>
+      piece('grill', () => {
+        line(ink, 4, 'M-20 -6L-16 40M-7 -13L-6 44M7 -13L6 44M20 -6L16 40');
+        line('#8c362b', 1.4, 'M-19 -5L-15 39M-6 -13L-5 43M8 -13L7 43M21 -5L17 39');
+      }),
+    );
+    if (pull > 0) flare(0, 22, pull * 18, gold);
+    at(look * 8, -43 + 14 * drive, 0, 1, 1, () =>
       piece('molt-mask', () => {
         p('#7e3432', 'M-25 -9L-14 -24 14 -24 25 -9 19 14 0 23 -20 14Z', ink, 3);
         fill('#e26630', 'M-22 -9L-12 -21 13 -21 21 -10 10 -13 -5 -9Z');
@@ -196,7 +251,7 @@ function molt({ t, k, look, step, lift }) {
         line(ink, 2, 'M-6 12L-4 17M0 11L0 18M6 12L4 17');
       }),
     );
-    light(g, look * 8, -41 + k * 4, 35 + 20 * k, fire + '80', 0.36);
+    light(g, look * 8, -41 + 14 * drive, 35 + 20 * k, fire + '80', 0.36);
   });
 }
 
@@ -206,9 +261,12 @@ function twins({ t, k, look, e }) {
     c = moon ? ice : pink,
     high = moon ? '#d6f6fa' : '#ffdddd',
     enamel = moon ? '#3863ad' : '#a42461';
-  at(0, -81 + sin(4 * t) * 5, 0, moon ? -1 : 1, 1, () => {
+  const { pull, drive, sparks, age } = stroke(e);
+  const side = moon ? -1 : 1;
+  const lean = (drive * 0.36 - pull * 0.28) * side;
+  at((drive - pull) * 15 * side, -81 + sin(4 * t) * 9 - pull * 13 + drive * 7, lean, side, 1, () => {
     pair((s) => {
-      at(12, 14, -0.27 + s * 0.18 + sin(t * 3 + s) * 0.08, 1, 1, () =>
+      at(12, 14, -0.27 + s * (0.18 + 0.58 * drive) + sin(t * 3 + s) * 0.14, 1, 1, () =>
         piece('saber-leg' + c, () => {
           p(metal, 'M-10 -8L7 -13 13 19 7 46 -3 60 -7 31Z');
           p(high, 'M-8 19L5 14 14 18 6 41 -2 53Z');
@@ -217,7 +275,7 @@ function twins({ t, k, look, e }) {
           line(c, 2, 'M-2 50L-4 62');
         }),
       );
-      at(20, 4, -0.32 + 0.17 * sin(t * 4 + s), 1, 1, () =>
+      at(20, 4, -0.32 + 0.25 * sin(t * 4 + s) - 0.7 * drive, 1, 1, () =>
         piece('silk' + c, () => {
           p(enamel, 'M-15 7L3 -10 10 25 25 41 11 38 20 60 -9 32Z');
           fill(c, 'M1 19L5 27 14 35 9 33 15 48 7 37Z');
@@ -244,15 +302,16 @@ function twins({ t, k, look, e }) {
       diamond(0, -13, 3, 7, white);
     });
     for (const s of [-1, 1]) {
-      const x = s * (40 + 10 * k),
-        y = s === 1 ? 6 - 20 * k : 12 + 8 * k;
+      const x = s * (40 + 13 * pull + 33 * drive),
+        y = s === 1 ? 6 - 46 * pull + 11 * drive : 12 + 8 * pull - 37 * drive;
       ray(23 * s, -17, x, y, ink, 18);
       ray(23 * s, -17, x, y, edge, 11);
       if (s === 1)
-        at(x, y, 0.65 - 0.13 * sin(3 * t) + k * 1.85, 1, 1, () => {
+        at(x, y, 0.65 - 0.23 * sin(3 * t) - 0.71 * pull + (moon ? 0.72 : 1.57) * drive, 1, 1, () => {
           if (moon) {
+            const spread = 0.3 - 0.22 * pull + 0.41 * drive;
             for (let i = -2; i <= 2; i++)
-              at(0, 0, i * (0.32 + k * 0.18), 1, 1 - 0.08 * Math.abs(i), () =>
+              at(0, 0, i * spread, 1, 1 - 0.08 * Math.abs(i), () =>
                 piece('peacock', () => {
                   p('#305498', 'M0 -1L-13 -55 0 -91 13 -55Z');
                   fill(ice, 'M0 -9L-10 -55 0 -86Z');
@@ -260,7 +319,21 @@ function twins({ t, k, look, e }) {
                   diamond(0, -56, 3, 8, white);
                 }),
               );
+            if (drive > 0) arc(0, 0, 94, -PI / 2 - 2 * spread, -PI / 2 + 2 * spread, ice + 'b4', 5 * drive);
           } else {
+            if (age > -0.17 && age < 0.34) {
+              const sweep = age < 0 ? drive : sparks;
+              for (let j = 0; j < 4; j++)
+                arc(
+                  0,
+                  0,
+                  105 - 12 * j,
+                  -PI / 2 - (2.45 - j * 0.36) * sweep,
+                  -PI / 2,
+                  j === 0 ? white : pink + 'aa',
+                  sweep * (7 - j),
+                );
+            }
             piece('saber', () => {
               p(gold, 'M-5 21L-5 -8 -21 -20 0 -15 23 -22 5 -8 5 21Z');
               p('#c22c61', 'M-10 -15L-11 -70 6 -111 16 -58 9 -21 0 -9Z');
@@ -272,7 +345,7 @@ function twins({ t, k, look, e }) {
           }
         });
       else
-        at(x, y, 1 - 0.41 * k, 1, 1, () => {
+        at(x, y, 1 - 1.3 * pull + 1.1 * drive, 1, 1, () => {
           p(high, 'M-4 4L11 -31 0 -56 -9 -24Z');
           fill(c, 'M0 -49L7 -29 0 -4Z');
         });
@@ -296,14 +369,17 @@ function twins({ t, k, look, e }) {
 }
 
 const brass = () => linear(-9, 0, 10, 0, '#6b3845', '#f0af50', '#ffedac', '#b96d32', '#542341');
-function cantor({ t, k, look }) {
-  const y = -82 + sin(t * 2.8) * 3;
+function cantor({ e, t, k, look }) {
+  const { pull, drive, age } = stroke(e);
+  const y = -82 + sin(t * 2.8) * 9 - pull * 17 + drive * 16;
   at(0, y, 0, 1, 1, () => {
     pair((s) => {
       for (let i = 0; i < 4; i++) {
         const pulse = sin(t * 5 + i * 1.6 + s);
-        const h = 135 - 18 * i + pulse * 6 + k * (12 + i * 7);
-        at(28 + i * 20, 21, -0.035 - i * 0.043, 1, h / 100, () =>
+        const h = 135 - 18 * i + pulse * 14 + pull * (8 + i * 16) - drive * 25;
+        // The wind chest opens like a fan. Each pipe emits its own expanding sound wave.
+        const sweep = 0.075 + i * 0.12 + pull * 0.2 * (i + 1) + 0.05 * sin(t * 2 + s);
+        at(28 + i * 20, 21, sweep, 1, h / 100, () =>
           piece('pipe', () => {
             p(brass(), 'M-9 0L-9 -86 -13 -98 12 -98 9 -86 9 0Z');
             dot(0, -98, 13, 5, ink, gold, 2);
@@ -313,9 +389,32 @@ function cantor({ t, k, look }) {
             line(violet, 2, 'M-1 -68L-1 -55');
           }),
         );
-        if (k > 0.05) dot(29 + i * 20 + (0.035 + i * 0.043) * h, 19 - h, 13 + 9 * k, 5 + 3 * k, null, '#faccff99', 2);
+        const u = 28 + i * 20 + sin(sweep) * h,
+          v = 21 - cos(sweep) * h;
+        if (pull > 0) flare(u, v, pull * 9, violet);
+        const beat = (age - 0.055 * i) / 0.58;
+        if (beat >= 0 && beat < 1) {
+          at(u, v, sweep, 1, 1, () => {
+            g.globalAlpha *= 1 - beat;
+            dot(0, -beat * 83, 15 + beat * 38, 5 + beat * 12, null, '#ffe8ff', 4);
+            star(0, -beat * 48, 13 * (1 - beat), violet, t);
+          });
+        }
       }
-      at(74, -7, -0.24 - 0.3 * k, 1, 1, () =>
+      // The two arms conduct the downbeat and sweep wide as the pipes collapse.
+      const angle = 0.2 + 0.24 * sin(3 * t + s) - 0.92 * pull + 0.85 * drive;
+      at(47, 3, angle, 1, 1, () => {
+        ray(0, 0, 57, 0, ink, 13);
+        ray(0, 0, 57, 0, gilt, 6);
+        at(57, 0, -0.53 + 0.58 * sin(t * 2 + s) + 0.96 * pull - 0.55 * drive, 1, 1, () => {
+          ray(0, 15, 0, -75, ink, 8);
+          ray(0, 15, 0, -75, gold, 4);
+          diamond(0, -73, 7, 18, violet, ink);
+          star(0, -73, 6 + 6 * k, white, t * 3);
+        });
+        joint(57, 0, 10, gold);
+      });
+      at(65, -7, -0.24 - 0.65 * pull, 1, 1, () =>
         piece('buttress', () => {
           p('#542763', 'M-39 4L13 -26 36 -43 30 -5 16 11 10 44 -12 69 -13 23Z', ink, 3);
           p(gilt, 'M-21 1L35 -42 23 -6 -7 17Z');
@@ -327,7 +426,7 @@ function cantor({ t, k, look }) {
       );
       at(41, 39, PI, 0.7, 0.7, () => exhaust(0, 0, 0.63, violet, t + s, k));
     });
-    at(0, -6, 0.4 * sin(0.7 * t), 1, 1, () => {
+    at(0, -6, 0.4 * sin(0.7 * t) + 1.9 * pull - drive, 1, 1, () => {
       piece('rose-window', () => {
         dot(0, 0, 59, 59, '#2c163f', ink, 5);
         for (let i = 0; i < 12; i++) {
@@ -369,17 +468,18 @@ function cantor({ t, k, look }) {
 }
 
 // Eight legs plant in alternating groups. Two independent links solve each knee from its foot.
-function gardener({ t, k, look, step, lift }) {
-  const y = -66 + 3 * sin(3 * t) - 9 * k;
+function gardener({ e, t, k, look, step, lift }) {
+  const { pull, drive, age } = stroke(e);
+  const y = -66 + 7 * sin(3 * t) - 21 * pull + 14 * drive;
   function legs(front) {
     pair((s) => {
       for (let i = front ? 2 : 0; i < (front ? 4 : 2); i++) {
         const side = s * (i % 2 === 0 ? 1 : -1),
           stride = sin(t * 5 + i * 1.6 + s) * 0.28 + lift * side;
-        const x = [103, 143, 131, 84][i] + 13 * side * step;
-        const foot = -55 + i * 21 - 13 * Math.max(stride, 0);
-        const knee = x * 0.75 + 4 * sin(t * 3 + i),
-          h = y - 44 + 18 * i - 12 * stride - k * (i === 3 ? 29 : 5);
+        const x = [103, 143, 131, 84][i] + 17 * side * step + (i === 3 ? 67 : 18) * drive;
+        const foot = -55 + i * 21 - 18 * Math.max(stride, 0) - (i === 3 ? 84 : 0) * pull;
+        const knee = x * 0.75 + 8 * sin(t * 3 + i) + (i === 3 ? 35 * pull : 0),
+          h = y - 44 + 18 * i - 12 * stride - pull * (i === 3 ? 66 : 15);
         const a = Math.atan2(h - y, knee - 24);
         at(24, y, a, Math.hypot(h - y, knee - 24) / 60, 1, () =>
           piece('petiole', () => {
@@ -403,6 +503,27 @@ function gardener({ t, k, look, step, lift }) {
   }
   legs(false);
   at(0, y, 0, 1, 1, () => {
+    // The seed vault opens on six hinge plates, then expels the seed pods.
+    pair((side) => {
+      for (let i = 0; i < 3; i++) {
+        const bloom = pull + drive * 0.45;
+        const angle = 0.18 + i * 0.39 + 0.09 * sin(t * 3 + side + i) + (i - 0.68) * bloom * 0.44;
+        at(13, -21, angle, 1, 0.64 + bloom * 0.49, () => {
+          piece('vault-petal', () => {
+            p('#2e6e70', 'M0 0L-20 -52 -12 -87 0 -113 14 -83 21 -52Z', ink, 3);
+            fill('#90d495', 'M0 -15L-15 -55 0 -107Z');
+            line(jade, 3, 'M0 -10L1 -84');
+            diamond(0, -75, 7, 16, gold, ink);
+          });
+          if (age >= 0 && age < 0.63) {
+            const f = age / 0.63;
+            g.globalAlpha *= 1 - f;
+            ray(0, -82, 0, -82 - f * 112, jade + '9b', 5);
+            diamond(0, -82 - f * 112, 10, 17, white, jade);
+          }
+        });
+      }
+    });
     piece('carapace', () => {
       dot(0, -5, 67, 53, '#153444', ink, 4);
       dot(0, -21, 54, 54, '#20424a', ink, 3);
@@ -443,11 +564,15 @@ function gardener({ t, k, look, step, lift }) {
   legs(true);
 }
 
-function janus({ t, k, look }) {
-  const y = -87 + 5 * sin(t * 2.1);
+function janus({ e, t, k, look }) {
+  const { pull, drive, age } = stroke(e);
+  const y = -87 + 10 * sin(t * 2.1) - 11 * pull;
+  // Ratchet backwards, release, and complete exactly one revolution with no jump at recovery.
+  const rewind = -2.2 * pull + tau * ease((age + 0.08) / 0.67);
+  const open = pull + drive * 0.73;
   at(0, y, 0, 1, 1, () => {
-    dial(82, t * 0.4, gold, 'gear');
-    at(0, 0, -t * 0.24, 1, 1, () =>
+    dial(82 + 18 * open, t * 0.4 + rewind, gold, 'gear');
+    at(0, 0, -t * 0.24 - rewind, 1, 1, () =>
       piece('astrolabe', () => {
         dot(0, 0, 66, 66, '#1b1531', ink, 3);
         for (let i = 0; i < 12; i++) {
@@ -456,7 +581,7 @@ function janus({ t, k, look }) {
         }
       }),
     );
-    for (const angle of [(Math.floor(t) * PI) / 6 + 0.17 * sin(t * 6), -t * 2.5]) {
+    for (const angle of [(Math.floor(t) * PI) / 6 + 0.17 * sin(t * 6) + rewind, -t * 2.5 - rewind * 2]) {
       at(0, 0, angle, 1, 1, () => {
         p(gold, 'M0 18L-4 -52 0 -70 4 -52Z', ink, 1);
       });
@@ -464,7 +589,15 @@ function janus({ t, k, look }) {
     pair((s) => {
       const day = s > 0,
         c = day ? gold : ice;
-      at(74 + 10 * k, 11 + sin(3 * t + s) * 6 - 24 * k, s * 0.2, 1, 1, () =>
+      const turn = rewind * s;
+      const x = 78 + open * 54;
+      const y = 11 + sin(3 * t + s) * 16 - 38 * pull + 17 * drive;
+      if (open > 0.05) {
+        const sweep = s * (pull * 2.25 + drive * 2.6);
+        arc(0, 0, x, Math.min(0, sweep), Math.max(0, sweep), c + '96', 4);
+        diamond(cos(sweep) * x, sin(sweep) * x, 7, 13, c, ink);
+      }
+      at(x, y, s * 0.2 + turn, 1, 1, () =>
         piece('balance' + c, () => {
           p(day ? '#86452d' : '#243365', 'M-12 -21L15 -51 34 -18 25 -4 9 31 -5 43 -22 11Z', ink, 3.5);
           fill(day ? gilt : '#4562aa', 'M-8 -16L14 -47 27 -17 15 -21 1 12 -14 18Z');
@@ -479,24 +612,30 @@ function janus({ t, k, look }) {
           line(c, 3, 'M-7 5L3 39 11 15');
         }),
       );
-      at(2 + k * 10 + look * 4 * s, -15 + sin(2 * t + s) * 2, 0.025 * s, 1, 1, () =>
-        piece('janus' + c, () => {
-          p(day ? '#f9e8be' : '#393d72', 'M0 -47L22 -40 36 -19 33 -2 47 9 37 12 30 30 8 40 0 34Z', ink, 3);
-          fill(day ? '#ce8350' : '#20213f', 'M3 -37L17 -29 7 2 8 28 27 22 10 36 2 33Z');
-          p(ink, 'M10 -8L37 -19 28 -2 17 1Z');
-          line(c, 3, 'M16 -7L30 -12');
-          line(ink, 2, 'M23 15L35 16');
-          p(day ? gilt : edge, 'M4 -37L25 -46 43 -56 36 -28 8 -15Z');
-          line(c, 3, 'M10 -31L38 -47');
-        }),
+      at(
+        2 + open * 36 + look * 4 * s,
+        -15 + sin(2 * t + s) * 4 - pull * 15 * s,
+        0.025 * s - 0.28 * pull + drive * 0.28,
+        1,
+        1,
+        () =>
+          piece('janus' + c, () => {
+            p(day ? '#f9e8be' : '#393d72', 'M0 -47L22 -40 36 -19 33 -2 47 9 37 12 30 30 8 40 0 34Z', ink, 3);
+            fill(day ? '#ce8350' : '#20213f', 'M3 -37L17 -29 7 2 8 28 27 22 10 36 2 33Z');
+            p(ink, 'M10 -8L37 -19 28 -2 17 1Z');
+            line(c, 3, 'M16 -7L30 -12');
+            line(ink, 2, 'M23 15L35 16');
+            p(day ? gilt : edge, 'M4 -37L25 -46 43 -56 36 -28 8 -15Z');
+            line(c, 3, 'M10 -31L38 -47');
+          }),
       );
     });
-    at(0, 43, sin(t * 1.8) * 0.49, 1, 1, () => {
+    at(0, 43, sin(t * 1.8) * 0.91 - pull * 1.15 + drive * 1.4, 1, 1, () => {
       ray(0, -23, 0, 27, gold, 4);
       diamond(0, 27, 10, 18, gilt, ink);
       diamond(0, 27, 6, 12, ice);
     });
-    at(0, 18, 0, 1, 1, () =>
+    at(0, 18 - 29 * open, rewind, 1 + open * 0.4, 1 + open * 0.4, () =>
       piece('hourglass', () => {
         p('#29345d', 'M-22 -9L22 -9 8 7 20 24 -20 24 -8 7Z', gold, 3);
         fill(ice, 'M-14 -5L14 -5 0 7Z');
@@ -507,7 +646,7 @@ function janus({ t, k, look }) {
   });
 }
 
-function riveter({ t, k, look, step, lift }) {
+function riveter({ t, k, look, step, lift, brace, recoil }) {
   pair((s) => {
     at(12 + s * step * 4, -7 - 5 * Math.max(0, s * lift), 0, 1, 1, () =>
       piece('bolt-boot', () => {
@@ -515,7 +654,11 @@ function riveter({ t, k, look, step, lift }) {
         line(gilt, 2, 'M-5 1L6 0');
       }),
     );
-    at(22 + k * 8, -19 + sin(6 * t + s) * 4 - k * s * 7, -0.28, 1, 1, () =>
+    const fist = 21 + 16 * recoil,
+      y = -19 + sin(6 * t + s) * 5 - 21 * brace + recoil * 9;
+    ray(9, -22, fist, y, ink, 10);
+    ray(9, -22, fist, y, edge, 5);
+    at(fist, y, -0.28 - brace * 0.65, 1.15, 1.15, () =>
       piece('cuff', () => {
         p('#a93931', 'M-8 -10L9 -14 13 3 4 11 -9 7Z');
         line(gold, 2, 'M-5 -6L8 -9');
@@ -523,7 +666,7 @@ function riveter({ t, k, look, step, lift }) {
       }),
     );
   });
-  at(0, -29 + sin(t * 5), 0, 1, 1, () => {
+  at(0, -29 + sin(t * 5) * 3, 0, 1, 1, () => {
     piece('rivet', () => {
       p(metal, 'M-21 -3L-11 -19 11 -19 21 -3 15 12 0 19 -15 12Z');
       p(gilt, 'M-21 -2L-13 -18 0 -22 15 -17 20 -4 0 -9Z');
@@ -539,13 +682,15 @@ function lance({ t, k, face }) {
     at(0, 0, face - PI / 2, 1, 1, () => {
       pair(() => {
         exhaust(13, -12, 0.43, ice, t, k);
-        piece('lance-wing', () => {
-          p('#395886', 'M4 -12L31 -31 23 0 8 13Z');
-          fill('#e9f6ff', 'M11 -11L28 -26 23 -14 10 0Z');
-          line(ice, 2, 'M16 0L24 -8');
-        });
+        at(6 * k, 0, 0.33 * k, 1, 1, () =>
+          piece('lance-wing', () => {
+            p('#395886', 'M4 -12L31 -31 23 0 8 13Z');
+            fill('#e9f6ff', 'M11 -11L28 -26 23 -14 10 0Z');
+            line(ice, 2, 'M16 0L24 -8');
+          }),
+        );
       });
-      at(0, -7 * k, 0, 1, 1, () =>
+      at(0, -13 * k, 0, 1, 1, () =>
         piece('lance', () => {
           p(edge, 'M-6 -4L6 -4 6 29 3 41 -4 41 -6 30Z');
           line(ink, 3, 'M0 19L0 40');
@@ -563,8 +708,8 @@ function loom({ t, k }) {
     dial(26, -t, jade);
     for (let i = 0; i < 3; i++)
       at(0, 0, t * 2 + (i * tau) / 3, 1, 1, () => {
-        diamond(0, -24 - 7 * k, 7, 14, gold, ink);
-        diamond(0, -24 - 7 * k, 4, 8, jade);
+        diamond(0, -24 - 16 * k, 7, 14, gold, ink);
+        diamond(0, -24 - 16 * k, 4, 8, jade);
       });
     dot(0, 0, 16, 16, '#254555', ink);
     line(jade, 6, 'M-8 0L8 0M0 -8L0 8');
@@ -599,12 +744,16 @@ const models = [kestrel, molt, twins, cantor, gardener, janus, orison, riveter, 
 const hues = [ice, fire, pink, violet, jade, gold, pink, fire, ice, jade, ice];
 export function drawMech(e) {
   const time = state.time,
-    t = e.model === 10 ? time : (e.anim ?? time),
-    face = e.face || 0,
+    motor = e.motorAt == null ? (e.anim ?? time) : Math.max(0, time - e.motorAt),
+    t = e.model === 10 ? time : motor + (e.seed || 0),
+    pose = strikePose(e),
+    face = pose && pose.left > -0.15 ? pose.angle : e.face || 0,
     look = cos(face);
   const flinch = Math.min(1, (e.hit || 0) * 8);
   const f = Math.min(1, Math.max(0, (e.flash || 0) / 0.65));
-  const k = sin(PI * Math.sqrt(1 - f));
+  const brace = pose?.brace || 0,
+    recoil = pose?.recoil || 0;
+  const k = pose ? Math.max(brace, 0.5 * recoil) : sin(PI * Math.sqrt(1 - f));
   const r = e.r,
     model = e.model;
   const c = model === 2 && e.twin ? ice : hues[model];
@@ -615,8 +764,17 @@ export function drawMech(e) {
   dot(0, 0, r * 0.95, r * 0.33, '#05061789');
   light(g, 0, -1, r * 1.4, c + '40', 0.4);
   g.translate(-flinch * look * r * 0.05, -flinch * r * 0.03);
+  assembly(e, c);
+  g.save();
+  const thrust = r * (recoil * 0.38 - brace * 0.21);
+  g.translate(thrust * look, thrust * sin(face));
+  if (model >= 7 && model < 10) g.scale(1.22, 1.22);
+  if (model === 6 && e.motorAt != null) g.scale(1.15, 1.15);
+  if (model !== 6) g.rotate((brace - recoil) * look * 0.14);
   beginFigure();
-  models[model]({ e, t, k, look, face, step: sin(t * 6), lift: cos(t * 6) });
+  models[model]({ e, t, k, look, face, brace, recoil, step: sin(t * 6), lift: cos(t * 6) });
+  g.restore();
+  weaponFx(e, pose, c, t);
   if (flinch > 0.01) light(g, 0, -r, r * 1.2 * flinch, '#ffe0cf9c');
   if (e.hp < e.max * 0.34) {
     for (let i = 0; i < 4; i++) {

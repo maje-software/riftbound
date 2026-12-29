@@ -29,6 +29,9 @@ export const clearShapes = (test = () => true) => {
 };
 export const FLASH = 0.16, // how long a blow can hit
   AFTERGLOW = 0.3; // how long a shape stays to be seen after that
+// Bound the entire sweep, including a moving wall at the far corner of its track.
+export const sweepExtent = (s) =>
+  s.kind === 'gate' ? Math.hypot(s.reach + s.half, s.span) : s.kind === 'blades' ? s.reach + s.radius : s.len + s.half;
 const sweeps = (s) => s.kind === 'gate' || s.kind === 'blades';
 export const shapeLife = (s) =>
   s.delay +
@@ -113,12 +116,12 @@ export function incomingShape() {
   for (const s of shapes) {
     if (!s.warns || (s.reckoning && (s.age < 0 || alreadyHit(s))) || (!s.damage && !s.share)) continue;
     let left = s.delay - s.age;
-    if (sweeps(s) || (s.reckoning && s.kind === 'beam')) {
+    if (sweeps(s) || ((s.reckoning || s.emitter != null) && s.kind === 'beam')) {
       // Moving traps only count down over a hero whose current position the blade or wall will actually cross.
       const dx = player.x - s.x,
         dy = player.y - s.y,
         end = Math.min(0.85, left + s.lasts);
-      if (left > 0.85 || end < 0 || Math.abs(dx) > 730 || Math.abs(dy) > 730) continue;
+      if (left > 0.85 || end < 0 || Math.max(Math.abs(dx), Math.abs(dy)) > sweepExtent(s) + player.r) continue;
       for (left = Math.max(0, left); left <= end; left += 0.035)
         if (touches(s, player.x, player.y, player.r, s.age + left)) break;
       if (left > end || (warning && warning.left <= left) || !canReach(s, player, s.kind === 'beam' ? 'spell' : 'area')) continue;

@@ -51,6 +51,10 @@ const PAGES = {
     'Basics',
     () =>
       article(
+        'First Flight',
+        `Follow Lark’s sparks or leave through the winged Dawn Gate whenever you like. Skip a step, mute her or skip the guide entirely. Resume inside the walls. Rest at the fire to heal between fights. Light three lanterns with ${key('e')} for a necklace, then use the last lantern again to face Corven. Crossing the gate ends the trials for this hero and opens the road to Hearthmere.`,
+      ) +
+      article(
         'Start in your homeland',
         'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' +
           key('m') +

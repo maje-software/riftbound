@@ -7,7 +7,7 @@ const SORREL = twoCities(
   'Another one from the edges of the map. Good, the cities could use people who didn’t grow up hating each other.',
 );
 const WAYSTONE =
-  'The waystone by our fire knows Hearthmere’s now. Press M and choose it if you’d rather not walk. Walk if you can, though: the Reaches are worth seeing once.';
+  'Look for the golden wings above the Dawn Gate. Follow the road out, or choose Hearthmere on your map. The waystone knows it now.';
 const road = (id, giver, homeland, intro, outro, rep) => ({
   id,
   title: 'The Road to Hearthmere',
@@ -33,7 +33,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'You’re awake. Good. The glade brought you in during the night, and it doesn’t do that for everyone.',
+      'You’re awake. Good. The thorns parted to let that little bird carry you in. I’ve never seen them do that.',
       'Something has been gnawing the young thorn-trees at the edge of the glade. Wolves, mostly, and worse things that follow wolves.',
       'Drive off six of them anywhere in Thornglade. The trees will be grateful, even if they won’t say it.',
     ],
@@ -53,7 +53,7 @@ export const HOMELAND_TASKS = [
       'Wildheart grows where the roots come up to breathe. We brew it for anyone who leaves the glade, so they find their way back.',
       'There’s a patch north of the camp. Bring me five sprigs, and pick them from the top, not the root.',
     ],
-    steps: [{ type: 'gather', at: [43800, 38300], spread: 240, count: 5, look: 'herb', text: 'Pick five sprigs of wildheart' }],
+    steps: [{ type: 'gather', at: [42830, 39630], spread: 240, count: 5, look: 'herb', text: 'Pick five sprigs of wildheart' }],
     outro: ['From the top. You listened. Most people don’t.', 'Take this. It was carved from a branch that fell on its own.'],
     reward: { xp: 12, coin: 6, rep: ['circle', 150], relic: ['offhand', 'Fallen-Branch Charm', 'Common'] },
   },
@@ -78,7 +78,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'You’re one of ours. I can tell by the way you stand. Took you a while to wake, though.',
+      'You’re one of ours. I can tell by the way you stand. That scrap of a bird kept you warm all night.',
       'Moor wolves came down off the hills this autumn and they’ve been taking goats. If we lose the goats, we lose the winter.',
       'Six of them. Anywhere on Cairnmoor. Bring back nothing, I don’t want to look at them.',
     ],
@@ -98,7 +98,7 @@ export const HOMELAND_TASKS = [
       'Hearthstone holds heat all night. We put a piece in every bed in winter.',
       'The outcrop to the east is full of it. Five good pieces. Grey with the red vein, not the plain grey.',
     ],
-    steps: [{ type: 'gather', at: [31400, 37400], spread: 250, count: 5, look: 'ore', text: 'Bring five pieces of hearthstone' }],
+    steps: [{ type: 'gather', at: [31100, 37630], spread: 250, count: 5, look: 'ore', text: 'Bring five pieces of hearthstone' }],
     outro: ['Red vein, every one of them. You’ll do.', 'Here, my old gauntlets. They’ve outlived two of my brothers.'],
     reward: { xp: 12, coin: 6, rep: ['cairn', 150], relic: ['hands', 'Brannoc’s Old Gauntlets', 'Common'] },
   },
@@ -123,7 +123,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'Up you get. You slept through the ashfall, which means you’re either brave or very tired.',
+      'Up you get. You slept through the ashfall. We’d have walked right past you if that bird hadn’t pecked my ear.',
       'The ash hounds that come down out of the Cinder Sea have learned our children are slow on the slopes. I want them to unlearn it.',
       'Kill six of them anywhere in Ashfall Vale.',
     ],
@@ -143,7 +143,7 @@ export const HOMELAND_TASKS = [
       'Our forge eats more than we can feed it. There are coals still glowing in the old lava cracks east of here.',
       'Bring me five. Use the tongs from the rack, unless you like having fingers less than I think you do.',
     ],
-    steps: [{ type: 'gather', at: [18800, 40200], spread: 250, count: 5, look: 'cinder', text: 'Bring five glowing coals' }],
+    steps: [{ type: 'gather', at: [17165, 40950], spread: 250, count: 5, look: 'cinder', text: 'Bring five glowing coals' }],
     outro: ['The forge thanks you. I thank you a little less loudly.', 'This came out of the last good firing. It’s yours.'],
     reward: { xp: 12, coin: 6, rep: ['kindred', 150], relic: ['mainhand', 'Ashfall Cleaver', 'Common'] },
   },
@@ -168,7 +168,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'The tide brought you in, same as it brought all of us. Dry off by the fire when you can.',
+      'The tide brought you in. I thought that light out on the water was a boat. Just one little bird, singing to you.',
       'The island has a pest problem. Things with too many teeth have been coming up the beach at night and going for the nets.',
       'Clear out six of them anywhere on Gullrest Isle.',
     ],
@@ -186,9 +186,9 @@ export const HOMELAND_TASKS = [
     needs: ['isle1'],
     intro: [
       'The beacon burns oil from the big spiral shells. We run low every storm season, and it’s always storm season.',
-      'They wash up on the south beach. Bring me five, and shake them out first. Some of them are still lived in.',
+      'Look for the shells in the old tide pools south of the fire. Bring me five, and shake them out first. Some of them are still lived in.',
     ],
-    steps: [{ type: 'gather', at: [6600, 41700], spread: 260, count: 5, look: 'shell', text: 'Collect five spiral shells' }],
+    steps: [{ type: 'gather', at: [6630, 39190], spread: 260, count: 5, look: 'shell', text: 'Collect five spiral shells' }],
     outro: ['Empty, all five. You did shake them.', 'Have this. It kept my father dry for thirty years.'],
     reward: { xp: 12, coin: 6, rep: ['tide', 150], relic: ['chest', 'Oilskin of Gullrest', 'Common'] },
   },

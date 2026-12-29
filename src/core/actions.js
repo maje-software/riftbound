@@ -1,4 +1,5 @@
 // Everything a player can ask for (cast, dash, buy...): the queue, the table of actions and what holds each of them back.
+import { guideAction } from '../player/firstFlight.js';
 import { pay } from '../items/loot.js';
 import { fitShip, price, rank, upgrades } from '../world/privateers.js';
 import { helmAction } from '../world/navigation.js';
@@ -40,6 +41,7 @@ const inBag = (a) => (a.id === undefined || bag[a.index]?.id === a.id ? a.index 
 //   testing  only in a room where testing is on
 const ACTIONS = {
   __proto__: null, // the names come from other machines: nothing but this list
+  firstFlight: { run: guideAction },
   character: { run: (a) => chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode) },
   cast: { run: (a) => castSlot(a.slot, a.moved), aims: true, steady: true },
   attack: {

@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { tickFirstFlight } from '../player/firstFlight.js';
 import { answerBreach } from '../encounters/muster.js';
 import { tickStench } from '../enemies/stench.js';
 import { auraStep, tickPulses } from '../enemies/auras.js';
@@ -188,6 +189,7 @@ function tickPlayers(dt) {
     asPlayer(s, () => {
       if (s.remote) holdAttack();
       else updateLocalPlayer(dt);
+      tickFirstFlight(dt);
     });
   for (const s of alivePlayers()) asPlayer(s, () => updateBladeContact(dt));
   for (const s of alivePlayers()) asPlayer(s, tickDoorway);

@@ -1,4 +1,5 @@
 // Choosing an origin: what the class and race of the current hero change about them.
+import { progress } from '../core/record.js';
 import { fitRanger, spareKnife } from '../items/loadout.js';
 import { validStyle } from './appearance.js';
 import { uiChanged } from '../core/events.js';
@@ -64,7 +65,10 @@ export function chooseOrigin(c, r, lock = false, body, styleCode) {
   nameSkills();
   applyTalents(); // another class: its own trees (talents of the old class are forgotten)
   // A brand-new hero wakes in the homeland of their race (Emberwatch for humans).
-  if (lock && player.level <= 1 && !player.xp) startAtHomeland();
+  if (lock && player.level <= 1 && !player.xp) {
+    startAtHomeland();
+    progress().firstFlight ??= { x: player.x, y: player.y, feathers: 0, skipped: 0 };
+  }
   if (lock) player.originLocked = true;
   if (gear.mainhand?.id === 'gear_ice_katana_001' || gear.mainhand?.id?.startsWith('gear_origin_')) {
     const { name, icon, weapon } = d.start; // looks: render/hero.js; weapon art: player/armory.js

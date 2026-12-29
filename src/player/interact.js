@@ -1,4 +1,5 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { nearbyLantern, lightLantern, lanternNames } from './firstFlight.js';
 import { acrossBank } from '../world/soundings.js';
 import { swimFromBank, useOcean } from '../encounters/tide.js';
 import { oceanHint } from '../world/navigation.js';
@@ -65,6 +66,11 @@ const USES = [
   // Quest items can share a pickup radius with a chest or a discovery. The active objective goes first, E reaches the ordinary
   // object on the next press.
   { find: () => nearThing(), hint: () => 'E · TAKE IT', use: (thing) => pickThing(thing) },
+  {
+    find: () => nearbyLantern(),
+    hint: (post) => 'E · LIGHT THE LANTERN OF ' + lanternNames[post.index].toUpperCase(),
+    use: lightLantern,
+  },
   { find: () => lootHint(), hint: (text) => text, use: () => takeNearby() },
   // Doors, guards and services. Townsfolk talk like everybody else, further down.
   {

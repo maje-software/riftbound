@@ -354,8 +354,13 @@ export const VENDORS = {
       tonic('apple', { coin: 2 }),
       ...['boar', 'lynx'].map((id) => ({
         art: id,
-        name: MOUNTS[id].name,
-        desc: 'Mount · +' + MOUNTS[id].speed + '% movement speed',
+        // The stable and the encounter list both load during startup. Read mount data when browsing the shop.
+        get name() {
+          return MOUNTS[id].name;
+        },
+        get desc() {
+          return 'Mount · +' + MOUNTS[id].speed + '% movement speed';
+        },
         cost: id === 'boar' ? { coin: 95, hide: 15 } : { coin: 140, trophy: 18 },
         can: () => (stable().have.includes(id) ? 'Already owned' : ''),
         give: () => learnMount(id),

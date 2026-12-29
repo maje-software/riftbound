@@ -67,6 +67,9 @@ import { paintSection } from './shaftView.js';
 import { rememberRim } from './descent.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
+import { drawHearths, hearthStandards } from './hearth.js';
+import { drawFlight, drawLanterns, passingShadow } from './lark.js';
+import { dawnWalls, dawnRoads } from './dawnGate.js';
 import { drawEmberwatch } from './emberwatch.js';
 import { openView, shake } from './effects.js';
 import { encounterArt } from './encounterArt.js';
@@ -196,6 +199,7 @@ function scene(realm, place) {
   lap('draw.details');
   drawCity();
   drawEmberwatch();
+  dawnRoads();
   lap('draw.towns');
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 410 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 680)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
@@ -235,6 +239,8 @@ function scene(realm, place) {
   drawHarbour(false);
   drawLedges();
   // Drape only the terrain. Each rigid decal translates once to its own support.
+  drawHearths();
+  passingShadow();
   drawRelics();
   drawWaystones();
   for (const a of art)
@@ -251,6 +257,7 @@ function scene(realm, place) {
   drawOutposts(inView);
   lightLandscape();
 
+  drawLanterns();
   drawPeople(true);
   drawWatch(inView);
   drawTradersAndChests(inView);
@@ -271,6 +278,7 @@ function scene(realm, place) {
   drawMouthNames();
   if (player.dive) paintSection();
   else drawParty(true);
+  drawFlight();
   for (const a of art) a.front?.();
   lap('draw.party');
   wildlife();
@@ -295,6 +303,8 @@ function scene(realm, place) {
 // Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
 export function setupScene() {
   depthSource(drawQueuedGates);
+  depthSource(dawnWalls);
+  depthSource(hearthStandards);
   depthSource(provinceObjects);
   depthSource(breachScenery);
   depthSource((add) => {

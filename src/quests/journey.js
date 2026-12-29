@@ -29,6 +29,7 @@ import { ROADS } from './book/roads.js';
 import { VEIL } from './book/veil.js';
 import { personById } from './people.js';
 import { freeSpot } from '../world/collision.js';
+import { campaignHome } from '../world/homelands.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
@@ -61,11 +62,16 @@ export const stepOf = (q) => {
   const at = story().on[q.id];
   return at ? q.steps[at.step] || null : null; // null: everything done, report back
 };
+// The departure hands off the home campaign to Sorrel. Other homelands still have their original quest chains.
+function homeRoad(q) {
+  return q.prologue && q.opens && progress().firstFlight?.left && (q.homeland || 'ember') === campaignHome();
+}
 export function available(q) {
   const s = story();
   if (s.done[q.id] || s.on[q.id] || (q.find && !s.finds?.[q.id])) return false;
   if (q.side && progress().war?.side !== q.side) return false;
   if (q.chapter > 1 && !s.done[q.id.slice(0, -1) + (q.chapter - 1)]) return false;
+  if (homeRoad(q)) return true;
   return (q.needs || []).every((id) => s.done[id]);
 }
 export const activeQuests = () => Object.keys(story().on).map(questById).filter(Boolean);
@@ -124,6 +130,7 @@ function count(q, n = 1) {
   at.have = 0;
   at.got = [];
   const next = q.steps[at.step];
+  if (!next && homeRoad(q)) return finish(q);
   toast(
     next ? `NEXT · ${next.text.toUpperCase()}` : `${q.title.toUpperCase()} · RETURN TO ${personById(q.giver).name.toUpperCase()}`,
   );

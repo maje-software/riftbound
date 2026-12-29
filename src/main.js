@@ -1,5 +1,7 @@
 // Entry point: builds the world in order, then starts the loop.
 import { setupDebugGrant } from './core/actions.js';
+import { lineup } from './encounters/lineup.js';
+import { setupFights } from './encounters/fights.js';
 import { debugHelix } from './encounters/helix.js';
 import { debugGrant } from './items/debug.js';
 import { setupVisitors } from './save/visitors.js';
@@ -36,6 +38,7 @@ import { setupScene } from './render/scene.js';
 import { setupWildDecor } from './render/wildDecor.js';
 import { setupWilds } from './render/wilds.js';
 import { setupEmberwatchLooks } from './render/emberwatch.js';
+import { setupDawnGates } from './world/dawnGate.js';
 import { setupHomelands } from './world/homelands.js';
 import { prepareHeights } from './world/landforms.js';
 import { setupSouthlands } from './world/southlands.js';
@@ -68,6 +71,7 @@ import { setupOutposts, outposts } from './world/outposts.js';
 import { setupBurrows } from './world/burrows.js';
 import { setupRefuges } from './world/refuges.js';
 import { setupWayhouses } from './encounters/refuges.js';
+setupFights(lineup);
 // Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
 setupDebugConsole();
 setupFpsDebug();
@@ -166,6 +170,7 @@ finishChests();
 clearGateways();
 setupForestBandits(outposts);
 setupVortex();
+setupDawnGates();
 setupBreach(releaseHorrors);
 await buildStage('Painting the ground', 0.97);
 await groundReady();

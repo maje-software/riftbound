@@ -17,8 +17,8 @@ export const ROADS = [
     prologue: true,
     level: 1,
     intro: [
-      'You woke up in the clearing, didn’t you? Most people do. Nobody knows why, and I’ve stopped asking.',
-      'This is Emberwatch. We keep the fire going so people like you have somewhere to come to. The wolves and prowlers keep coming closer.',
+      'That little bird led me to you. You weren’t breathing. Then she sang, and you were.',
+      'Welcome to Emberwatch. See those tracks by the houses? Come nightfall, the wolves will be inside.',
       'Take care of six of them around the camp. Stay close to the fire if it goes badly.',
     ],
     steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six beasts around Emberwatch' }],
@@ -60,7 +60,7 @@ export const ROADS = [
     intro: [
       'You can’t stay at a campfire forever. Hearthmere is south-west along the road, past the bridge. It’s the only town that isn’t at war.',
       'Two armies are fighting over the Rift, and sooner or later both will want you. Envoy Sorrel carries messages between them and can explain it better than me.',
-      'Follow the road to Hearthmere and find Sorrel by the fountain.',
+      'The gate with the golden wings stands south of here. Go through it and follow the road to Hearthmere. Sorrel will be by the fountain.',
     ],
     steps: [
       {
@@ -68,7 +68,7 @@ export const ROADS = [
         who: 'sorrel',
         text: 'Find Envoy Sorrel at the fountain in Hearthmere',
         pages: twoCities(
-          'Hale sent you? Then you already know more than most. Sit down, this takes a minute.',
+          'You came through the Dawn Gate? Take a seat by the fountain. Both cities will be asking for your help soon.',
           ' The survey patrol takes work here in town, too.',
         ),
       },

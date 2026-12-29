@@ -99,6 +99,14 @@ export function decodeCampaign(raw) {
   )
     return null;
   if (
+    (p.firstFlight != null &&
+      (!record(p.firstFlight) ||
+        !Number.isInteger(p.firstFlight.feathers) ||
+        p.firstFlight.feathers < 0 ||
+        p.firstFlight.feathers > 3 ||
+        !Number.isSafeInteger(p.firstFlight.skipped) ||
+        !Number.isFinite(p.firstFlight.x) ||
+        !Number.isFinite(p.firstFlight.y))) ||
     !ids(p.waypoints) ||
     !ids(p.bosses) ||
     ['visited', 'claimed', 'discoveries'].some((k) => p[k] != null && !ids(p[k])) ||

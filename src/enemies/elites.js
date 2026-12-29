@@ -127,6 +127,46 @@ function rush(e, a, len, seconds) {
   mindOf(e).dash = { a, left: seconds, speed: len / seconds };
 }
 export const MOVES = {
+  // The Night Kite first shows how to step between feathers, then jump a wave and dash across a dive.
+  quills: {
+    reach: 560,
+    wait: 1.13,
+    go(e, t) {
+      const spread = e.hp < e.max * 0.5 ? 2 : 1;
+      for (let i = -spread; i <= spread; i++)
+        blow(e, { kind: 'line', a: t.a + i * 0.56, half: 14, len: 600, delay: 1.13, warns: true });
+      return () => gameSfx('iceslash');
+    },
+  },
+  wingbeat: {
+    reach: 520,
+    wait: 1.05,
+    go(e, t) {
+      blow(e, {
+        kind: 'wave',
+        delay: 1.05,
+        speed: 235,
+        width: 31,
+        until: 565,
+        gaps: [t.a + 1.7, t.a - 1.7],
+        gap: 0.44,
+        lowPulse: true,
+      });
+      return () => gameSfx('wave');
+    },
+  },
+  swoop: {
+    reach: 530,
+    wait: 1.2,
+    go(e, t) {
+      const len = Math.min(545, t.d + 96);
+      blow(e, { kind: 'line', delay: 1.2, len, half: 53, a: t.a, warns: true });
+      return () => {
+        gameSfx('dash');
+        rush(e, t.a, len, 0.34);
+      };
+    },
+  },
   // The widow stitches a lattice around where it expects you to be, then snaps its centre shut.
   tangle: {
     reach: 490,

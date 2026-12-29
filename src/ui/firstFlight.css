@@ -1,0 +1,323 @@
+/* The guide takes the campaign card's place until the player steps outside. */
+#hud.guided :is(#damageMeter, #bottom .tips),
+#hud.larkCampaign #quest,
+#hud.guided #tracker:empty,
+#hud.guided #hint:not(.show),
+#hud.waking :is(#hint, #toast),
+#hud.larkExercise #hint,
+#hud:has(#dawnTitle:not([hidden])) :is(#frontArrival, #frontEvent, #toast),
+#hud:has(#larkVoice:not([hidden])) :is(#frontArrival, #frontEvent) {
+  display: none;
+}
+#hud.guided #objectives {
+  top: 216px;
+  max-height: calc(100vh - 480px);
+}
+#hud #firstFlight,
+#hud #callLark {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  color: #eee5ce;
+  border: 1px solid #c79c60;
+  border-radius: 15px 3px 14px 3px;
+  background: radial-gradient(ellipse at 0 0, #5937397a, transparent 68%), linear-gradient(152deg, #1b2335f7, #0f1423fa 78%);
+  box-shadow:
+    0 4px 16px #09091780,
+    0 0 0 2px #1f131c,
+    inset 0 0 0 3px #101420,
+    inset 0 0 0 4px #b28e534f;
+}
+#firstFlight {
+  width: 296px;
+  padding: 14px 16px 8px;
+  box-sizing: border-box;
+}
+#firstFlight header,
+#firstFlight footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#firstFlight header span,
+#larkVoice b,
+#dawnTitle small {
+  font: 700 12px var(--label);
+  color: #ffc37b;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+#firstFlight header:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: #ffdd90;
+  border: 2px solid #a25c30;
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px #ffc05c82;
+}
+#firstFlight .feathers {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+#firstFlight i {
+  width: 7px;
+  height: 13px;
+  border-radius: 80% 0 80% 0;
+  transform: skew(-13deg);
+  border: 1px solid #c6955d8c;
+  background: #181722;
+}
+#firstFlight i.lit {
+  border-color: #fff1bc;
+  background: #ffb444;
+  box-shadow: 0 0 9px #ff9d37ab;
+}
+#firstFlight section {
+  padding: 6px 0 12px;
+}
+#firstFlight strong {
+  font: 700 19px/1.25 var(--title);
+  color: #fff2c7;
+  text-shadow: 0 2px 4px #000;
+}
+#firstFlight p {
+  margin: 6px 0 0;
+  color: #e0e3e9;
+  font: 500 14px/1.55 var(--body, sans-serif);
+}
+#firstFlight p b {
+  color: #ffdf9a;
+}
+#firstFlight em {
+  display: inline-block;
+  color: #ffd383;
+  font: 600 13px var(--label);
+  white-space: nowrap;
+}
+#firstFlight kbd {
+  display: inline-block;
+  margin: 1px 1px;
+  padding: 1px 4px;
+  min-width: 15px;
+  background: #212e38;
+  border: 1px solid #719c9c;
+  color: #b1ffec;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #0009;
+  text-align: center;
+  font: 700 14px/1.1 var(--label);
+}
+#firstFlight footer {
+  justify-content: space-between;
+  border-top: 1px solid #95724a80;
+  padding-top: 5px;
+}
+#hud #firstFlight button {
+  pointer-events: auto;
+  padding: 4px 2px;
+  color: #c4cadc;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 23px;
+  font: 600 13px var(--label);
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+#hud #firstFlight [data-guide='mute'],
+#hud #firstFlight [data-guide='skip'] {
+  color: #abf3df;
+}
+#hud #firstFlight button:hover,
+#hud #firstFlight button:focus-visible {
+  color: #fff0bf;
+  text-decoration: underline;
+}
+#hud #firstFlight button:disabled {
+  opacity: 0.45;
+}
+#hud #callLark {
+  pointer-events: auto;
+  top: auto;
+  bottom: 235px;
+  font: 600 15px var(--label);
+  padding: 10px 16px;
+}
+#larkVoice,
+#dawnTitle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #ffefdb;
+  pointer-events: none;
+  text-shadow:
+    0 2px 3px #000,
+    0 0 5px #0a0511;
+}
+#larkVoice {
+  top: 16px;
+  background: linear-gradient(90deg, transparent, #131526e8 15% 85%, transparent);
+  padding: 10px 35px 14px;
+  width: min(39vw, 490px);
+  box-sizing: border-box;
+  animation: songRise 0.35s both;
+}
+#larkVoice b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 5px;
+  letter-spacing: 0.22em;
+}
+#larkVoice b:before,
+#larkVoice b:after {
+  content: '';
+  width: 45px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffcc71);
+}
+#larkVoice b:after {
+  transform: scaleX(-1);
+}
+#larkVoice span {
+  font:
+    italic 17px/1.32 Georgia,
+    serif;
+}
+#dawnTitle {
+  top: 8%;
+  width: min(45vw, 590px);
+  padding: 22px 0;
+  background: linear-gradient(90deg, transparent, #181023dd 24% 76%, transparent);
+  animation: songFarewell 5.6s both;
+}
+#dawnTitle b {
+  display: block;
+  font: 700 clamp(20px, 2.7vw, 45px) var(--title);
+  letter-spacing: 0.04em;
+  color: #ffe4a4;
+  margin: 6px 0;
+}
+#dawnTitle span {
+  font: 600 16px var(--label);
+  color: #a4f9eb;
+}
+#hud:has(#bossCard:not([hidden])) #larkVoice,
+#hud:has(#dawnTitle:not([hidden])) #larkVoice {
+  top: auto;
+  bottom: 25%;
+}
+#hud .larkFocus {
+  outline: 2px solid #ffde87;
+  outline-offset: 2px;
+  animation: lightKey 1.6s infinite alternate;
+}
+@keyframes lightKey {
+  to {
+    box-shadow: 0 0 19px #ff9f46;
+  }
+}
+@keyframes songRise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes songFarewell {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  78% {
+    opacity: 1;
+  }
+}
+@media (max-width: 1120px) {
+  #hud #firstFlight {
+    width: 252px;
+    top: 10px;
+    right: 10px;
+    padding: 9px 12px 6px;
+  }
+  #firstFlight p {
+    font-size: 13px;
+  }
+  #firstFlight strong {
+    font-size: 16px;
+  }
+  #larkVoice {
+    width: 38vw;
+    padding: 6px 14px;
+    top: 10px;
+  }
+  #larkVoice span {
+    font-size: 15px;
+  }
+}
+@media (max-width: 900px), (max-height: 590px) {
+  #hud #firstFlight {
+    transform: scale(0.8);
+    transform-origin: top right;
+  }
+  #hud.guided #objectives {
+    top: 163px;
+  }
+  #larkVoice {
+    top: 13px;
+    width: 38vw;
+    padding: 4px 16px;
+  }
+  #larkVoice b {
+    display: none;
+  }
+  #larkVoice span {
+    font-size: 14px;
+  }
+  #hud #callLark {
+    bottom: auto;
+    top: 24%;
+    right: 6px;
+  }
+}
+@media (max-width: 700px) {
+  #hud #firstFlight {
+    width: 226px;
+    transform: scale(0.76);
+    right: 5px;
+  }
+  #larkVoice {
+    top: 88px;
+    width: 50vw;
+    left: 25%;
+    padding: 4px 10px;
+  }
+  #larkVoice span {
+    font-size: 13px;
+  }
+  #hud:has(#dawnTitle:not([hidden])) #larkVoice {
+    left: 50%;
+    bottom: 40%;
+    width: 76vw;
+  }
+  #hud.guided #objectives {
+    display: none;
+  }
+  #dawnTitle {
+    top: 21%;
+    width: 88vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud :is(#dawnTitle, #larkVoice, .larkFocus) {
+    animation: none;
+  }
+}

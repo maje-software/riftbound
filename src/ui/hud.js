@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { setupFirstFlight, updateFirstFlight } from './firstFlight.js';
 import { inAudience } from '../world/helix.js';
 import { decorateMenu } from './engraving.js';
 import { rushReady, rushWindow } from '../player/rush.js';
@@ -320,6 +321,7 @@ export function renderHud() {
   document.getElementById('hud').style.visibility = (blood.state === 'summoning' || inAudience(player)) ? 'hidden' : '';
   const place = placeHere();
   sayPurpose(place);
+  updateFirstFlight();
   ritualCount.parentElement.hidden = !(
     ritual.state === 'fighting' ||
     ritual.state === 'summoning' ||
@@ -466,6 +468,7 @@ export function setupHud() {
   tracker.id = 'tracker';
   document.getElementById('objectives').append(tracker);
   setupRibbon();
+  setupFirstFlight();
   updateExpansionHud();
   frontHud.id = 'frontHud';
   frontHud.className = 'panel';

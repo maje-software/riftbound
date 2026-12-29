@@ -37,11 +37,17 @@ Use Warcraft III as a reference for sharp, original cartoon-fantasy silhouettes,
 
 Preserve readable day/night transitions, the sun/moon indicator, local pools of light, weather and movement in the landscape. Avoid rectangular light shafts across open fields, bloom that hides edges, drifting particles detached from cliff faces and clouds that change apparent scale with zoom. **Superseded** — the earlier atmosphere brief allowed auroras. The later Crimson-Frost Abyss feedback removed the effect everywhere.
 
-**Implemented audio direction.** Early requests for spoken greetings evolved into short, wordless character sounds and animated mouths. Keep dialogue readable without sound. Avoid speech synthesis and narrated quest text. See [voices](../src/audio/voices.js), [dialogue](../src/ui/dialogue.js) and [writing rules](../STORY.md). Differentiate draw, release, impact, casting and surface contact. [Steps](../src/audio/steps.js) distinguishes boots and hooves, materials and underground reflections. Change post-normalisation levels for loudness. [Regional songs](../src/audio/tracks.js) download on arrival with a generated theme during loading or failure. Respect music volume and mute.
+**Implemented audio direction.** Early requests for spoken greetings evolved into short, wordless character sounds and animated mouths. Keep dialogue readable without sound. Quest conversations stay wordless. Lark speaks short, optional tutorial cues independently of NPC dialogue. See [voices](../src/audio/voices.js), [dialogue](../src/ui/dialogue.js) and [writing rules](../STORY.md). Differentiate draw, release, impact, casting and surface contact. [Steps](../src/audio/steps.js) distinguishes boots and hooves, materials and underground reflections. Change post-normalisation levels for loudness. [Regional songs](../src/audio/tracks.js) download on arrival with a generated theme during loading or failure. Respect music volume and mute.
 
 [Shopfronts](../src/render/hamlets.js) use distinct awnings, an open forge, a brass orrery and a timber guildhall. [Emberwatch](../src/render/emberwatch.js) bakes timber, tower tiles, banners, logs and stones once. Flame, embers and lantern glow move independently. [Townsfolk](../src/render/townsfolk.js) have individual silhouettes and working gestures, including a woodsman splitting logs and a bard playing a cittern.
 
 The four new enemy windups use [cached effects](../src/audio/foley.js). The [new accents](../src/audio/accents.js) distinguish menu opening and closing, Ember Rush gain and spend, boss cast and impact, and four materials on heavy hits. These play through Effects, master volume and mute. The blood setting suppresses the extra material sounds as well as the [wound and fragment art](../src/render/gore.js).
+
+### First Flight narration
+
+[Lark’s 28 short lines](../src/ui/larkLines.js) also supply her captions. Keep changing controls in the separate instruction card. Clips load on demand from `assets/voice/lark-*.mp3` through the Voices channel. A player can replay or mute them separately. Rapid actions change the instruction immediately while Lark finishes her sentence, except for urgent warnings.
+
+The English performance is synthetic. Original lines were rendered offline with [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) using [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), blending 85% `bf_isabella` with 15% `bf_emma`. The game ships the recordings only. No speech service runs during play.
 
 ### Kiln of Kings and NPC greetings
 

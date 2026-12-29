@@ -2,6 +2,16 @@
 
 [Development context](../DEVELOPMENT_CONTEXT.md) · [Player guide in source](../src/ui/guide.js) · [Combat](gameplay.md)
 
+## First Flight
+
+New heroes wake beside Lark, a small firebird, in Emberwatch, the Thorn Circle, Wintercairn, Smokehollow or Gullrest. Each home has a walled perimeter, a healing fire and one winged Dawn Gate. The walls, lantern sites and the markings on both maps use the same [layout](../src/world/dawnGate.js). The gate opens from either side on approach.
+
+The [guide](../src/ui/firstFlight.js) watches what the hero does. It teaches movement, speaking to an elder, free attacks, Ember, healing, a class weapon, talents and gathering. The alarm bell is an optional detour when a local defence is available. Skip individual prompts or hide the guide and resume before departure. Muting Lark preserves captions.
+
+Three optional lanterns lead from a dash to a jump to a five-note dodge course. Missing a note costs progress in that exercise. The third feather earns a Rare necklace. Use the last lantern again to challenge [Corven, the Night Kite](../src/encounters/nightKite.js). His quills spread wider below half health. Jump the ground wave or take a gap, and dash across his dive. Nearby living heroes on their home trial can earn one Rare cloak each. A wipe keeps collected feathers and allows another attempt.
+
+The first outward crossing ends the guide and trials for that hero. It opens Hearthmere travel and the introduction to Sorrel, who closes the road quest at the fountain. There is no timer or required checklist. Skipped village quests remain available on return. Existing characters without a First Flight record retain their campaign path.
+
 ## Narrative continuity
 
 **Implemented campaign.** Start at the racial home and its elder, or Warden Hale in Emberwatch. Sorrel in Hearthmere introduces the sides. Meet the rulers in the northern palace interiors. The Dawnward Legion of Queen Edda Voss in **Highcrown** (Stagheart Palace) wants the Rift closed. Princess Ysolde's Veilborn Court in **Lumenfall** (Palace of Tides) depends on letters from the dead. The party shares a pledge. The war for five banners, repeatable orders and eight chapters per side give the same country different meanings.

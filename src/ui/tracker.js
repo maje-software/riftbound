@@ -36,9 +36,12 @@ const grounds = { march: [68960, 15040], cinder: [9860, 26600], pale: [38240, 14
 // The HUD, journal and starter pin agree on which campaign chapter matters here.
 export function campaignLead() {
   const side = progress().war?.side,
-    home = campaignHome();
+    home = campaignHome(),
+    departed = progress().firstFlight?.left;
   return BOOK.find(
-    (q) => (side ? q.side === side && q.chapter : q.prologue && (q.homeland || 'ember') === home) && !story().done[q.id],
+    (q) =>
+      (side ? q.side === side && q.chapter : q.prologue && (!departed || q.opens) && (q.homeland || 'ember') === home) &&
+      !story().done[q.id],
   );
 }
 export function chartTarget(o) {

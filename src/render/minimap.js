@@ -1,4 +1,7 @@
 // Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { wards } from '../world/dawnGate.js';
+import { campaignHome } from '../world/homelands.js';
+import { lanternNames } from '../player/firstFlight.js';
 import { vortex } from '../world/vortex.js';
 import { isBreached } from '../world/breach.js';
 import { viewCache } from './viewCache.js';
@@ -254,6 +257,7 @@ function underMist(m) {
   if (plan) later.planSigns = drawStatePlan(g, plan, m);
   else if (pocket) drawPocketPlan(g, pocket, m);
   if (chart === 'ground' && scale > 0.045) paintTowns(m);
+  if (chart === 'ground' && scale > 0.012) drawHomelands(m);
   markPlaces(m);
   markFolk(m);
   if (!pocket || pocket === 'tide' || plan) markTasks(m);
@@ -285,6 +289,29 @@ function paintLand({ g, w, h, view, scale, X, Y }) {
   if (blood > 0) {
     g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
     g.fillRect(0, 0, w, h);
+  }
+}
+function drawHomelands({ g, X, Y, scale, seen, put }) {
+  const f = progress().firstFlight;
+  for (const w of wards) {
+    if (!seen(X(w.x), Y(w.y), scale * (w.width + 400))) continue;
+    g.beginPath();
+    for (const s of w.sections) {
+      g.moveTo(X(s.x), Y(s.y));
+      g.lineTo(X(s.x2), Y(s.y2));
+    }
+    g.strokeStyle = '#251724';
+    g.lineWidth = Math.max(2.6, scale * 46);
+    g.stroke();
+    g.strokeStyle = '#dcb484';
+    g.lineWidth = Math.max(1, scale * 24);
+    g.stroke();
+    put(w.gate.x, w.gate.y, 'Dawn Gate', (x, y) => sign(g, x, y, '♜', '#ffe38c', 16));
+    if (f && !f.left && w.home === campaignHome() && scale > 0.03)
+      for (const o of w.lanterns)
+        put(o.x, o.y, lanternNames[o.index], (x, y) =>
+          diamond(g, x, y, 4, o.index < f.feathers ? '#63ffde' : o.index === f.feathers ? '#ffcc50' : '#a49596'),
+        );
   }
 }
 // Waypoints, shops, lifts and passes.

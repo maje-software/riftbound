@@ -11,7 +11,7 @@ const OUTSIDE = /^(ui|audio|render|net|save)\//;
 const ALLOWED = ['render/canvas.js', 'core/seed.js net/joinSeed.js', 'core/update.js net/guest.js'];
 // The largest group of modules that import each other in circles. It works as long as none of them reads another one while it
 // loads. Lower this number whenever the group gets smaller.
-const MAX_KNOT = 111;
+const MAX_KNOT = 88;
 // Names the browser has as well. A parameter that was called like one of them and then forgotten is no error anywhere: the wings of
 // Vaelrath reached for `open`, got window.open and were not drawn. Whoever means the browser's writes window.open.
 const TAKEN = new Set(

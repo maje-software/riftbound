@@ -7,9 +7,16 @@ const samples = Number(process.env.COMBAT_FRAMES || 100);
 const out = process.env.SHOTS;
 const movie = process.env.COMBAT_MOVIE === '1';
 const pacing = process.argv.includes('--pacing');
+const sustain = process.argv.includes('--sustain');
+const barrage = sustain || process.argv.includes('--barrage');
+const cadence = process.argv.includes('--cadence');
 const quick = process.argv.includes('--volley');
 const scenes = ['explore', 'pack', 'crowd', 'assault', 'siege', 'seraph', 'annihilation', 'critical', 'overlap'];
 const frames = ['arrows500', 'arrows1000', 'arrows2000', 'arrows4000', 'enemy1000', 'mixed500'];
+assert.ok(
+  [sustain, process.argv.includes('--barrage'), cadence, pacing, quick].filter(Boolean).length <= 1,
+  'Select one combat profile mode',
+);
 const results = {};
 if (out) fs.mkdirSync(out, { recursive: true });
 const errors = [];
@@ -58,9 +65,10 @@ try {
     guideAction({ op: 'hide' });
     applyResolution('high');
     advance(20);
-    const volley = (name) => {
+    const volley = (name, offset = 0) => {
       const count = Number(name.match(/\d+/)[0]);
-      for (let i = 0; i < count; i++) {
+      const pid = debug.peek().slots[0].id;
+      for (let i = offset; i < offset + count; i++) {
         const a = 2.39996323 * i;
         const x = Math.cos(a),
           y = Math.sin(a);
@@ -68,8 +76,7 @@ try {
         const origin = classes[name.startsWith('mixed') ? i % classes.length : 0];
         const shot = { x: p.x + x * r, y: p.y + y * r, z: p.z, vx: x * 97, vy: y * 97, r: 7, life: 2.3, damage: 1 };
         if (name.startsWith('enemy')) enemyShots.push(spawnHazard({ ...shot, blood: i % 3 === 0, arenaShot: i % 3 === 1 }));
-        else
-          projectiles.push(spawnHazard({ ...shot, pid: debug.peek().slots[0].id, origin, arrow: origin === 'ranger', skill: 0 }));
+        else projectiles.push(spawnHazard({ ...shot, pid, origin, arrow: origin === 'ranger', skill: 0 }));
       }
     };
     function setup(name) {
@@ -126,15 +133,33 @@ try {
       toastFrame(5);
       draw();
     }
+    let nextShot = 1000;
     window.combatLab = {
+      prepareVolley(count) {
+        debug.hold(false);
+        advance(52);
+        const initial = projectiles.length;
+        volley('mixed' + count);
+        if (projectiles.length !== initial + count) throw Error('Incomplete volley');
+        debug.aim(boss().x, boss().y);
+        debug.hold(true);
+      },
+      present: () => debug.render(),
       fly: () => debug.keys({ 6: true }),
       setup,
       draw,
       advance,
       frame: () => canvas.toDataURL('image/jpeg', 0.92),
-      sample() {
+      sample(maintain = false) {
         const t = performance.now();
         advance(1);
+        // Leave every impact and expiry intact. For the sustained case alone, replace spent shots
+        // before drawing. Continue around the spiral so new projectiles do not pile up at its origin.
+        if (maintain && projectiles.length < 1000) {
+          const missing = 1000 - projectiles.length;
+          volley('mixed' + missing, nextShot);
+          nextShot += missing;
+        }
         const u = performance.now();
         draw();
         const end = performance.now();
@@ -188,12 +213,14 @@ try {
     };
   });
   // Measure one batch at a time. Readback forces paints to complete before the following measurement.
-  if (pacing) {
+  if (barrage || cadence) {
+    await measureBarrage();
+  } else if (pacing) {
     if (!out) throw Error('Set SHOTS to a fresh output directory for the pacing comparison');
     await measurePacing();
   }
   const traced = quick ? frames : [...scenes, ...frames];
-  for (const name of pacing ? [] : traced) {
+  for (const name of pacing || barrage || cadence ? [] : traced) {
     const stress = frames.includes(name);
     const before = await page.evaluate((name) => {
       combatLab.setup(name);
@@ -318,6 +345,80 @@ try {
         });
         assert.equal(after.projectiles + after.hostile, 0);
       }
+    }
+  }
+  // Approach the same Overload tick as --pacing, then let every volley hit or expire in real combat.
+  // The cadence path times callbacks without readback, so its intervals stay separate from paint costs.
+  async function measureBarrage() {
+    if (!out) throw Error('Set SHOTS to a fresh output directory for the barrage');
+    await page.evaluate(
+      (names) => {
+        const lab = combatLab;
+        for (const name of names) {
+          lab.setup(name);
+          if (name === 'annihilation') {
+            lab.advance(320);
+            lab.fly();
+            lab.advance(784);
+          } else lab.advance(name === 'critical' ? 1104 : 104);
+        }
+      },
+      scenes.slice(0, -1),
+    );
+    const counts = sustain ? Array(6).fill(1000) : cadence ? [1000, 1000] : [1000, 1000, 1000, 1000, 2000, 4000];
+    for (const [i, count] of counts.entries()) {
+      const name = 'volley' + count + '-' + (i + 1);
+      const before = await page.evaluate(
+        (count, first, maintain) => {
+          const lab = combatLab;
+          if (first) lab.setup('overlap');
+          else if (maintain) return lab.state();
+          else lab.prepareVolley(count);
+          for (let j = 0; j < 4; j++) lab.sample();
+          return lab.state();
+        },
+        count,
+        i === 0,
+        sustain,
+      );
+      const start = await metrics();
+      const trace = await page.evaluate(
+        async (cadence, maintain) => {
+          const lab = combatLab;
+          const rows = [];
+          if (!cadence) {
+            for (let j = 0; j < 100; j++) rows.push(lab.sample(maintain));
+          } else {
+            const frame = () => new Promise((done) => requestAnimationFrame(done));
+            await frame();
+            await frame();
+            let last = performance.now();
+            for (let j = 0; j < 100; j++) {
+              lab.advance(1);
+              lab.present();
+              await frame();
+              const now = performance.now();
+              rows.push(now - last);
+              last = now;
+            }
+          }
+          return rows;
+        },
+        cadence,
+        sustain,
+      );
+      const end = await metrics();
+      const state = await page.evaluate(() => combatLab.state());
+      for (const s of [before, state]) {
+        assert.equal(s.mode, 'battle');
+        assert.equal(s.phase, 3);
+        assert.ok(s.player[2] > 0 && s.boss?.[2] > 0);
+      }
+      if (sustain) assert.ok(trace.every((row) => row[3] >= 1000));
+      results[name] = { before, state, trace, cpu: (end.TaskDuration - start.TaskDuration) * 10, heap: end.JSHeapUsedSize };
+      fs.writeFileSync(out + '/' + (sustain ? 'sustain' : cadence ? 'cadence' : 'barrage') + '.json', JSON.stringify(results));
+      console.log(name, before.projectiles, 'to', state.projectiles, 'shots', Math.round(results[name].cpu), 'ms CPU');
+      await page.screenshot({ path: out + '/' + name + '.png' });
     }
   }
   assert.deepEqual(errors, []);

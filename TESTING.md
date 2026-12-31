@@ -47,6 +47,25 @@ Each `pacing.json` includes 1,100 samples per final stage and 100 per control sc
 
 The [comparison tool](tests/combat-compare.mjs) checks combat state every 100 frames and shot and shape counts on every tick before printing CSV. Supply equal numbers of complete runs on both sides of `--`. Compare individual pairs as well as pooled runs. Times use milliseconds and nearest-rank percentiles. For fewer than 1,000 frames P99.9 equals the maximum. CPU is renderer main-thread task time per sample. Sampled JS heap excludes graphics memory. See the [frame-time analysis](docs/frame-pacing.md) for interpretation.
 
+### Overload projectile stress
+
+These optional modes replay the default route to Overload and hold fire during each measured wave. Run the same profiler against both builds, even when the older build predates these options. Keep the server, browser, graphics settings and viewport consistent. Run one capture at a time and use a fresh output directory for each. The comparison checks the starting state and the checkpoint at the end of each 100-frame block, including positions, HP, shot counts and active casts.
+
+- `--sustain` measures 600 consecutive ticks. It replaces spent mixed-class shots after each real update to keep at least 1,000 friendly projectiles alive in every measured render. Refills count toward update time. The first pre-measurement snapshot can have fewer shots because the warm-up allows collisions.
+- `--barrage` launches four waves of 1,000 shots followed by 2,000 and 4,000. Impacts and expiry can lower the active counts. The player continues shooting. Each wave has four warm-up ticks and 100 measured ticks. Firing pauses for 52 ticks between waves.
+- `--cadence` repeats the first two 1,000-shot waves. It records browser animation callback intervals with one tick and draw per callback and no pixel readback in the timed loop. Only the checkpoints include combat counts in this mode. Headless callback timing cannot establish physical display latency.
+
+```sh
+for mode in sustain barrage cadence
+do
+  SHOTS=/tmp/old-"$mode" node tests/combat-profile.mjs http://localhost:5173/ --"$mode"
+  SHOTS=/tmp/new-"$mode" node tests/combat-profile.mjs http://localhost:5174/ --"$mode"
+  node tests/combat-compare.mjs --"$mode" /tmp/old-"$mode" -- /tmp/new-"$mode"
+done
+```
+
+The comparison also accepts multiple runs per build as above. The `low1` and `low01` columns divide 1,000 by the average milliseconds of the slowest 1% and 0.1% of samples, rounding the sample count up. The `over` columns count samples strictly above each budget. Keep readback and callback results separate. See [Overload measurements](docs/overload.md) for limitations and visual checks.
+
 ## ORISON listening room
 
 After Pages finishes deploying, run [Verify ORISON on live Pages](.github/workflows/orison-pages.yml) manually in Actions. The [browser check](tests/orison-pages.mjs) uses a fresh solo profile, meters the music and effects buses through the full address and takes the boss to the final health gate. It checks that the four weapon channels fit the boss card and that at least one is active. To check a local production build, pass its URL with a trailing slash to `node tests/orison-pages.mjs`.

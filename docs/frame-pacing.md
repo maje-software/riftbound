@@ -1,6 +1,6 @@
 # Frame times during ORISON
 
-31 December 2026 · Baseline `c87c26d` · [Previous combat measurements](combat.md) · [Reproduction guide](../TESTING.md#long-combat-runs)
+31 December 2026 · Baseline `c87c26d` · [Previous combat measurements](combat.md) · [Follow-up with 1,000 simultaneous shots](overload.md) · [Reproduction guide](../TESTING.md#long-combat-runs)
 
 ## What changed
 

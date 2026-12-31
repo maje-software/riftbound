@@ -19,7 +19,7 @@ try {
     const { drawCombat } = await import('/src/render/actors.js');
     const { showNumber } = await import('/src/render/contact.js');
     const { onSurface, stillCanvas, setZoom } = await import('/src/render/canvas.js');
-    const { drawClassShot, drawHostileShot } = await import('/src/render/bolts.js');
+    const { drawClassShot, drawHostileShot, drawVolley, shotView } = await import('/src/render/bolts.js');
     const { weaponReadout } = await import('/src/world/orison.js');
     const d = __riftboundDebug;
     const check = (value, name) => {
@@ -151,6 +151,55 @@ try {
       };
       check(copy() === copy(), 'Unstable cached art ' + origin);
     }
+    // Compare the shared camera and recycled projection with independent canvas transforms.
+    // Aim in opposite directions at raid coordinates so centre rounding or a stale heading shows.
+    const volley = [
+      { ...shot, origin: 'mage', x: shot.x - 32.25, vy: -480, z: 40, saddleLife: 1.08 },
+      { ...shot, origin: 'necromancer', vx: -460, vy: 351, slope: { rise: 90, run: 485, life: 1.2 } },
+      { ...shot, origin: 'warrior', vx: -310, vy: -400, z: 14 },
+      { ...shot, arrow: true, origin: 'ranger', vy: 400 },
+      { ...shot, arrow: true, origin: 'ranger', poison: true, vy: -137, x: shot.x + 36 },
+      { ...shot, origin: 'shadowstalker', knife: true, vx: -210, vy: 700, z: 7 },
+    ];
+    const original = JSON.stringify(volley);
+    for (const [scale, shear] of [
+      [0.42, 0],
+      [0.62, 0],
+      [1.35, 0],
+      [2, 0],
+      [1, 0.25],
+    ]) {
+      const render = (batch) => {
+        g.save();
+        g.fillStyle = '#172133';
+        g.fillRect(0, 0, c.width, c.height);
+        g.translate(260.25, 260.75);
+        g.transform(scale, 0, shear, scale, 0, 0);
+        g.translate(-shot.x, -shot.y);
+        const transform = g.getTransform().toString();
+        onSurface(g, () => {
+          if (batch) {
+            let seen = 0;
+            drawVolley(volley, (x, y, pad) => {
+              const at = shotView(volley[seen++]);
+              check(x === at.x && y === at.y && pad === 120, 'Stale projected position or culling margin');
+              return true;
+            });
+            check(seen === volley.length, 'Incomplete volley');
+          } else for (const q of volley) drawClassShot(q);
+        });
+        check(g.globalAlpha === 1 && g.getTransform().toString() === transform, 'Projectile leaked canvas state');
+        g.restore();
+        return g.getImageData(0, 0, c.width, c.height).data;
+      };
+      const single = render(false),
+        batch = render(true);
+      // Canvas rounds world translations internally. Allow small colour rounding in a halo.
+      let peak = 0;
+      for (let j = 0; j < single.length; j++) peak = Math.max(peak, Math.abs(single[j] - batch[j]));
+      check(peak <= 3, 'Volley changed shot art at ' + scale + 'x by ' + peak);
+    }
+    check(JSON.stringify(volley) === original, 'Drawing mutated a projectile');
     for (const extra of [{}, { arenaShot: true }, { blood: true }, { fletching: 'archer' }]) {
       clear();
       onSurface(g, () => drawHostileShot({ ...shot, ...extra, x: 260, y: 260 }));

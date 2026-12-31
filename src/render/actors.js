@@ -33,7 +33,7 @@ import {
   slots,
   state,
 } from '../core/state.js';
-import { drawClassShot, drawHostileShot, shotView } from './bolts.js';
+import { drawHostileShot, drawVolley } from './bolts.js';
 import { project, supportAt } from '../core/projection.js';
 import { fightOf } from '../encounters/fights.js';
 import { drawCoffer } from './coffers.js';
@@ -133,10 +133,7 @@ export function drawCombat(inView, { stains = true, grazersDrawn = false } = {})
     }
   drawZones(inView);
   drawMinions(inView);
-  for (const p of projectiles) {
-    const at = shotView(p);
-    if (inView(at.x, at.y, 120)) drawClassShot(p, at);
-  }
+  drawVolley(projectiles, inView);
   for (const arc of bloodArcFx) {
     const { x1, x2 } = arc;
     if (Math.max(x1, x2) < cam.x - 40 || Math.min(x1, x2) > cam.x + W + 40) continue;

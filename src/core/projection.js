@@ -2,7 +2,12 @@
 import {spanAt,upper,riseAt} from '../world/spans.js';
 import { nearbyRims } from '../world/scarps.js';
 import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds, terrainZ, naturalZ, ledgeAt } from '../world/elevation.js';
-export const project = (x, y, z = 0) => ({ x, y: y - z });
+// A render loop can reuse a point when each result is consumed before projecting the next.
+export function project(x, y, z = 0, out = {}) {
+  out.x = x;
+  out.y = y - z;
+  return out;
+}
 export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
   const p = project(x, y, z);
   return { x: (p.x - cam.x) * zoom, y: (p.y - cam.y) * zoom };

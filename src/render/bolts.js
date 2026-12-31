@@ -11,21 +11,66 @@ import { project } from '../core/projection.js';
 import { poly } from './battlePaint.js';
 import { ctx, canvas, W, onSurface, stillCanvas } from './canvas.js';
 import { shelf } from './pictures.js';
-import { keep, linear, tinted } from './gradients.js';
+import { keep, linear } from './gradients.js';
 import { glow as anyGlow } from './landscape.js';
 
-// Sub-pixel sparks keep the same falloff without uploading a 96px halo at every point along the tail.
-const stops = [
-  [0, 'ff'],
-  [0.34, '72'],
-  [1, '00'],
-];
-function glow(x, y, r, c, alpha) {
+// Only class, poison and weapon palette colours reach these brushes. Trails have 75 possible
+// integer lengths. Reuse gradients without building lookup arrays or keys for every shot.
+const sparks = new Map(),
+  trails = new Map();
+function taper(c, length) {
+  let paints = trails.get(c);
+  if (!paints) trails.set(c, (paints = []));
+  return (paints[length] ??= linear(-length, 0, 0, 0, 'transparent', c));
+}
+
+function falloff(c) {
+  let brush = sparks.get(c);
+  if (brush) return brush;
+  brush = keep('shot glow ' + c, () => {
+    const p = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    p.addColorStop(0, c);
+    p.addColorStop(0.34, c + '72');
+    p.addColorStop(1, c + '00');
+    return p;
+  });
+  sparks.set(c, brush);
+  return brush;
+}
+
+// A round glow has no heading. Keep its gradient and subpixel centre, but round the transparent
+// bounds outwards to whole screen pixels. That avoids antialiasing a rotated rectangle per spark.
+function shine(m, x, y, r) {
+  // Retain the local brush for skew or a nonuniform stretch.
+  if (!((m.a === m.d && m.b === -m.c) || (m.a === -m.d && m.b === m.c))) {
+    ctx.setTransform(m);
+    ctx.translate(x, y);
+    ctx.scale(r, r);
+    ctx.fillRect(-1, -1, 2, 2);
+    return;
+  }
+  const cx = m.e + m.a * x + m.c * y,
+    cy = m.f + m.b * x + m.d * y;
+  const radius = Math.sqrt(m.a * m.a + m.b * m.b) * r;
+  if (!radius) return;
+  const left = Math.floor(cx - radius),
+    upper = Math.floor(cy - radius);
+  ctx.setTransform(radius, 0, 0, radius, cx, cy);
+  ctx.fillRect(
+    (left - cx) / radius,
+    (upper - cy) / radius,
+    (Math.ceil(cx + radius) - left) / radius,
+    (Math.ceil(cy + radius) - upper) / radius,
+  );
+}
+
+function glow(x, y, r, c, alpha, m) {
   if (c.length !== 7 || c[0] !== '#') return anyGlow(x, y, r, c, alpha);
-  const before = ctx.globalAlpha;
+  ctx.save();
   ctx.globalAlpha *= alpha;
-  tinted(ctx, x, y, r, c, stops);
-  ctx.globalAlpha = before;
+  ctx.fillStyle = falloff(c);
+  shine(m ?? ctx.getTransform(), x, y, r);
+  ctx.restore();
 }
 
 const dot = (x, y, r, c) => {
@@ -256,6 +301,7 @@ function knife(k) {
 }
 
 // The shot is drawn pointing along +x (the canvas is turned to its heading before).
+const veins = Array.from({ length: 4 }, (_, k) => `rgba(131,233,161,${0.5 - k * 0.1})`);
 const LOOKS = {
   bolt() {
     stamp('bolt', 68, 10, 84, bolt);
@@ -264,11 +310,18 @@ const LOOKS = {
     stamp('bullet', 108, 17, 126, bullet);
   },
   // Arcane comet: a bright core in a turning ring of runes, a tail of fading orbs and sparks peeling off.
-  mage(c, t, s) {
-    for (let k = 1; k <= 7; k++) {
+  mage(c, t, s, m) {
+    m ??= ctx.getTransform();
+    // At k = 7 the fade reaches zero.
+    const alpha = ctx.globalAlpha;
+    ctx.save();
+    ctx.fillStyle = falloff(c);
+    for (let k = 1; k < 7; k++) {
       const f = k / 7;
-      glow(-k * 8, Math.sin(t * 20 + k * 1.3 + s) * 3 * f, 15 * (1 - f) + 4, c, 0.55 * (1 - f));
+      ctx.globalAlpha = alpha * (0.55 * (1 - f));
+      shine(m, -k * 8, Math.sin(t * 20 + k * 1.3 + s) * 3 * f, 15 * (1 - f) + 4);
     }
+    ctx.restore();
     for (let k = 0; k < 4; k++) {
       const u = (t * 3 + k / 4 + s) % 1;
       dot(-u * 46, Math.sin(k * 2.4 + s) * 14 * u, 1.8 * (1 - u) + 0.4, '#e8fbff');
@@ -281,7 +334,7 @@ const LOOKS = {
       ctx.lineWidth = 1.7;
       ctx.stroke();
     }
-    glow(0, 0, 26, c, 0.85);
+    glow(0, 0, 26, c, 0.85, m);
     ctx.save();
     ctx.rotate(t * 7);
     stamp('runes' + c, 18, 18, 36, runes, c);
@@ -290,17 +343,17 @@ const LOOKS = {
     dot(1.5, -1.5, 2.6, '#ffffff');
   },
   // Soul-skull: a green ghost face with hollow eyes, its jaw open, tendrils of soul streaming behind.
-  necromancer(c, t, s) {
+  necromancer(c, t, s, m) {
     ctx.lineCap = 'round';
     for (let k = 0; k < 4; k++) {
-      ctx.strokeStyle = `rgba(131,233,161,${0.5 - k * 0.1})`;
+      ctx.strokeStyle = veins[k];
       ctx.lineWidth = 5 - k;
       ctx.beginPath();
       ctx.moveTo(-4, (k - 1.5) * 4);
       for (let x = -8; x > -44; x -= 6) ctx.lineTo(x, (k - 1.5) * 4 + Math.sin(x * 0.25 + t * 14 + k + s) * (3 + -x * 0.12));
       ctx.stroke();
     }
-    glow(0, 0, 24, c, 0.7);
+    glow(0, 0, 24, c, 0.7, m);
     const jaw = 2 + Math.abs(Math.sin(t * 12 + s)) * 3;
     poly(
       [
@@ -318,8 +371,13 @@ const LOOKS = {
     );
     dot(1, -3, 2.4, '#123a24');
     dot(6, -1.5, 2, '#123a24');
-    glow(1, -3, 5, '#9affc0', 0.9);
-    glow(6, -1.5, 4, '#9affc0', 0.9);
+    ctx.save();
+    ctx.fillStyle = falloff('#9affc0');
+    ctx.globalAlpha *= 0.9;
+    m ??= ctx.getTransform();
+    shine(m, 1, -3, 5);
+    shine(m, 6, -1.5, 4);
+    ctx.restore();
     ctx.strokeStyle = '#2a5a3a';
     ctx.lineWidth = 1;
     for (const x of [0, 3, 6]) {
@@ -330,15 +388,15 @@ const LOOKS = {
     }
   },
   // Sword wave: two crescents, the inner one bright, with speed streaks behind and a glint running along the edge.
-  warrior(c, t, s) {
+  warrior(c, t, s, m) {
     stamp('wave' + c, 50, 23, 80, blade, c);
     const g = (t * 3 + s) % 1;
-    glow(18 - Math.abs(g - 0.5) * 20, (g - 0.5) * 26, 9, '#ffffff', 0.9);
+    glow(18 - Math.abs(g - 0.5) * 20, (g - 0.5) * 26, 9, '#ffffff', 0.9, m);
   },
   // Thrown knife: spinning, with three fading afterimages and a wisp of dark smoke.
-  knife(c, t, s) {
+  knife(c, t, s, m) {
     const spin = t * 22 + s;
-    glow(0, 0, 26, '#8b47fc', 0.65);
+    glow(0, 0, 26, '#8b47fc', 0.65, m);
     for (let k = 2; k >= 0; k--) {
       ctx.save();
       ctx.translate(-k * 11, 0);
@@ -393,10 +451,13 @@ const LOOKS = {
   },
   // Blood orb: a dark red sphere with a bright heart, droplets circling it and a trail of drops falling away.
   hemomancer(c, t, s) {
+    const alpha = ctx.globalAlpha;
     for (let k = 1; k <= 5; k++) {
       const u = (t * 2.5 + k / 5 + s) % 1;
-      dot(-u * 36, Math.sin(k * 2.1) * 6 + u * u * 8, 2.6 * (1 - u) + 0.6, `rgba(200,20,50,${1 - u})`);
+      ctx.globalAlpha = alpha * (1 - u);
+      dot(-u * 36, Math.sin(k * 2.1) * 6 + u * u * 8, 2.6 * (1 - u) + 0.6, '#c81432');
     }
+    ctx.globalAlpha = alpha;
     stamp('heart', 24, 24, 48, heart);
     for (let k = 0; k < 3; k++) {
       const a = t * 9 + (k * 6.283) / 3;
@@ -408,7 +469,7 @@ LOOKS.shadowstalker = LOOKS.knife;
 LOOKS.ranger = LOOKS.arrow;
 
 // Project the collision trajectory once so culling and drawing agree.
-export function shotView(p) {
+export function shotView(p, point) {
   if (!p.z && !p.slope && !p.saddleLife) return p;
   let vz = 0;
   if (p.slope) {
@@ -419,17 +480,42 @@ export function shotView(p) {
   // Ease down from the rider's grip into the regular trajectory. Keep hit tests
   // at the usual height so the saddle never grants a shot through cover.
   const blend = p.saddleLife ? Math.max(0, 1 - (p.saddleLife - p.life) / 0.18) : 0;
-  return { ...project(p.x, p.y, shotHeight(p) + 32 * blend ** 2), vz: vz - (64 / 0.18) * blend };
+  const at = project(p.x, p.y, shotHeight(p) + 32 * blend ** 2, point);
+  at.vz = vz - (64 / 0.18) * blend;
+  return at;
 }
 
-export function drawClassShot(p, at = shotView(p)) {
+// One camera and one scratch transform per volley, regardless of how many sparks are in flight.
+// Keep the original order, including overlapping tails and enchanted projectiles.
+export function drawVolley(shots, inView) {
+  if (!shots.length) return;
+  const view = ctx.getTransform();
+  const pose = view.a === view.d && !view.b && !view.c ? { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0 } : null;
+  const point = { x: 0, y: 0, vz: 0 };
+  for (const p of shots) {
+    const at = shotView(p, point);
+    if (!inView(at.x, at.y, 120)) continue;
+    // Plain bow ammunition has its own fixed glint and needs no extra transform.
+    drawClassShot(p, at, view, p.arrow && !p.poison && !p.knife ? null : pose);
+  }
+}
+
+export function drawClassShot(p, at = shotView(p), view, m) {
   const t = state.time,
     s = ((Math.abs(p.vx * 7.3 + p.vy * 3.1) % 1000) / 1000) * 6.283, // a phase of its own, so shots don't move in step
     id = p.origin || 'warrior',
     c = p.bloodBlade ? '#ff466e' : weaponLight(p.finish) || (id === 'warrior' ? '#c48aff' : CLASS_DEFS[id]?.color || '#c48aff');
   ctx.save();
   ctx.translate(at.x, at.y);
-  ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
+  const heading = Math.atan2(p.vy - (at.vz || 0), p.vx);
+  ctx.rotate(heading);
+  if (m) {
+    m.a = m.d = Math.cos(heading) * view.a;
+    m.b = Math.sin(heading) * view.a;
+    m.c = -m.b;
+    m.e = view.e + at.x * view.a;
+    m.f = view.f + at.y * view.d;
+  }
   ctx.lineJoin = 'round';
   const look = p.knife ? 'knife' : p.arrow ? p.ammo || 'arrow' : LOOKS[id] ? id : 'warrior';
   if (p.poison) {
@@ -439,7 +525,7 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.moveTo(0, 0);
     ctx.quadraticCurveTo(-14, Math.sin(t * 29 + s) * 7, -39, 0);
     ctx.stroke();
-    glow(0, 0, 13, '#ade375', 0.52);
+    glow(0, 0, 13, '#ade375', 0.52, m);
   }
   if (p.finish && enchantedShot(ctx, p.finish, look, t, s, Math.hypot(p.vx, p.vy - (at.vz || 0)))) {
     ctx.restore();
@@ -455,11 +541,11 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.quadraticCurveTo(-length * 0.48, -wave - 4, 1, -9);
     ctx.lineTo(1, 9);
     ctx.quadraticCurveTo(-length * 0.48, -wave + 4, -length, wave);
-    ctx.fillStyle = linear(-length, 0, 0, 0, 'transparent', c);
+    ctx.fillStyle = taper(c, length);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  LOOKS[look](c, t, s);
+  LOOKS[look](c, t, s, m);
   ctx.restore();
 }
 

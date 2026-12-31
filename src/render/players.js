@@ -1,4 +1,5 @@
 // Player models, teammate overlays, rings.
+import { combatFocus, separation, crest } from './combatFocus.js';
 import { mantle } from './mantle.js';
 import { liftOf } from '../world/air.js';
 import { wingSigil } from '../player/appearance.js';
@@ -59,12 +60,15 @@ export function drawOrigin(ride) {
     (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
     (a.inv > 0 && !state.dead ? 0.92 + 0.08 * Math.sin(t * 12) : 1) *
     (a.stealthUntil > t ? 0.38 : 1);
+  const focus = death ? 0 : combatFocus();
+  if (focus) separation(focus);
   const sigil = a.wingSigil ?? wingSigil(curSlot.progress);
   const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
   const act = castPose(a, t);
   if (!death) mantle(ctx, a, t, frontSettings.quality === 'low');
   if (!state.dead) spellWake(ctx, a, act, frontSettings.quality === 'low');
   paintHero(ctx, a, t, bladePose().angle, state.dead, act, wings, frontSettings.quality === 'low', ride);
+  if (focus) crest(focus);
   ctx.restore();
   if (death > 0) {
     ctx.globalAlpha = 1 - death;
@@ -91,8 +95,10 @@ export function drawPlayerOverlay(s) {
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px system-ui';
   if (s !== localSlot) {
-    ctx.fillStyle = '#000a';
-    ctx.fillText(s.name, a.x + 1, a.y - 64);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = '#0c0b1f';
+    ctx.strokeText(s.name, a.x, a.y - 65);
     ctx.fillStyle = s.color;
     ctx.fillText(s.name, a.x, a.y - 65);
   }
@@ -124,11 +130,14 @@ export function drawPlayerRing(s) {
   const a = s.avatar;
   if (a.fallT) return;
   ctx.save();
-  ctx.strokeStyle = s.color;
-  ctx.globalAlpha = 0.75;
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#100b20';
+  ctx.globalAlpha = 0.82;
+  ctx.lineWidth = 5.5;
   ctx.beginPath();
   ctx.ellipse(a.x, a.y + 11, 31, 12, 0, 0, 6.283);
+  ctx.stroke();
+  ctx.strokeStyle = s.color;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.restore();
 }

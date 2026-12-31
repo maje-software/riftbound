@@ -11,7 +11,7 @@ import { tickSnowstorm } from '../world/snowstorm.js';
 import { tickScenery } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { releaseArrow } from '../player/abilities/ranger.js';
-import { tickEnemyShots } from '../combat/hazards.js';
+import { discardHazards, tickEnemyShots } from '../combat/hazards.js';
 import { settleChestClaims } from '../world/chests.js';
 import { applyActions } from './actions.js';
 import { followPlayer } from './camera.js';
@@ -102,7 +102,7 @@ function tick(dt) {
   tickPlayers(dt);
   if (everyoneDown()) return;
   stepProjectiles(dt);
-  for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
+  discardHazards(projectiles);
   for (let i = frostNovaFx.length - 1; i >= 0; i--) {
     frostNovaFx[i].age += dt;
     if (frostNovaFx[i].age >= frostNovaFx[i].duration) frostNovaFx.splice(i, 1);

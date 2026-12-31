@@ -3,7 +3,7 @@ import { GAIT } from '../core/constants.js';
 import { state, damageNumbers, localSlot, slots } from '../core/state.js';
 import { footing } from '../world/footing.js';
 import { playSfx } from '../audio/audio.js';
-import { ctx as g } from './canvas.js';
+import { ctx as g, zoom } from './canvas.js';
 import { drawGore, spill, stepGore } from './gore.js';
 const tint = {
   sword: '#ffbd69',
@@ -21,14 +21,44 @@ const cinders = [],
   feet = new WeakMap(),
   hits = [];
 const TAU = 2 * Math.PI;
-let fan = 0;
+// Settle each hit once when the local copy arrives. Re-sorting older numbers every frame makes them jump
+// when their neighbours fade. Keep the original hit position for sparks and the centre clear for the hero.
+const columns = [0, 1, -1, 2, -2];
+function placeNumber(n) {
+  const a = localSlot.avatar;
+  const x = n.x,
+    y = n.y;
+  const scale = Math.min(1.32, Math.max(1, 0.87 / zoom));
+  const width = scale * Math.max(35, String(n.text).length * (n.crit ? 18 : 12) + 8);
+  n.size = scale;
+  n.half = width * 0.5;
+  const dir = x < a.x ? -1 : 1;
+  let best = Infinity;
+  for (let j = 0; j < 3; j++) {
+    for (const k of columns) {
+      const u = x + k * dir * width;
+      const v = y - (j * 29 + (Math.abs(k) % 2) * 6) * scale;
+      const dy = v - a.y + (a.z || 0);
+      let cost = 0;
+      if (Math.abs(u - a.x) < n.half + 35 && dy > -94 && dy < 30) cost = 6;
+      for (const o of damageNumbers) {
+        if (Math.abs(o.x - u) >= (o.half || 21) + n.half || Math.abs(o.y - v) >= (o.crit || n.crit ? 29 : 22) * scale) continue;
+        cost += Math.min(1, (o.life / o.max) * 3);
+        if (cost >= best) break;
+      }
+      if (cost >= best) continue;
+      n.x = u;
+      n.y = v;
+      n.drift = Math.sign(k) * dir * 10;
+      if (!cost) return;
+      best = cost;
+    }
+  }
+}
 export function showNumber(n) {
   if (n.weapon) {
-    // Stagger only numbers sharing the same spot, so rapid twin strikes remain legible.
-    const same = damageNumbers.some((o) => o.weapon && Math.abs(o.x - n.x) < 36 && Math.abs(o.y - n.y) < 25);
-    if (same) n.x += (++fan % 2 ? 1 : -1) * (18 + (fan % 3) * 3);
+    placeNumber(n);
     n.vy = n.crit ? -109 : -78;
-    n.drift = same ? (fan % 2 ? 23 : -23) : 0;
     if (n.crit) {
       n.color = '#ffd459';
       n.max = n.life = 0.83;

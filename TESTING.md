@@ -8,7 +8,8 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Startup and imports | `npm run test:structure` and `npm test -- smoke` |
 | Rendering | Inspect affected views, zoom and orientation. Check owner and observer for replicated actions. |
 | Simulation | Find the feature in [tests/run-all.mjs](tests/run-all.mjs). For broad changes, use `npm test -- replay`. |
-| Helix Engine | `npm test -- ORISON` checks [the raid](tests/helix.mjs), [audio samples and lifecycle](tests/orison.mjs) and [two listeners on the relay](tests/orison-online.mjs). |
+| Helix Engine | `npm test -- ORISON` checks [the raid](tests/helix.mjs), [audio samples and lifecycle](tests/orison.mjs), [two listeners](tests/orison-online.mjs), [cast geometry and UI](tests/combat-visibility.mjs) and [simultaneous volleys through the relay](tests/combat-online.mjs). |
+| Projectile changes | `npm test -- "Projectile ordering"` compares [grouped and individual sweeps](tests/projectile-sim.mjs), per-shot ownership, expiry order, height and guest removal IDs. |
 | Multiplayer rewards | `npm test -- "reward ownership"` covers guest disconnects, pickup expiry, reconnects, instance boundaries and the Ancient One retry. |
 | Towns and storage | `npm test -- Towns` covers room repairs, residents, market prices, travel, stack splitting, save failures and two players sharing a chest through the local relay. |
 | Building and mining | `npm test -- Earthworks` covers the palette, resource yields, support, mining, river crossings, home camp travel, campaign restore and two clients sharing a world through the local relay. |
@@ -18,9 +19,21 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Server | `npm test -- "network: four players"` starts its own relay. |
 | Packaging | Build the affected output. Test portable play with just `dist/` and `play.cjs`. Open Solo independently with the server stopped. |
 
+## Combat profiling
+
+Run `npm run dev` locally. In a separate terminal, point the [optional profiler](tests/combat-profile.mjs) at that server. It requires the development modules and keeps the measurements out of the regression runner.
+
+```sh
+SHOTS=/tmp/riftbound-combat COMBAT_MOVIE=1 node tests/combat-profile.mjs http://localhost:5173/
+```
+
+Use the same browser, seed, viewport, flags and profiler on both builds. Close other browser jobs. The default samples 100 ticks per scene with a 1-pixel readback to include completed paint. `--volley` selects the six isolated shot scenes. `COMBAT_MOVIE=1` writes an additional 72 frames each for Annihilation and Overload and advances the fight between samples. Keep this setting identical between runs. The test character uses wings for the lethal deck purge.
+
+Compare `combat.json` before and after each run. Each trace row contains update, draw and combined milliseconds, then friendly shots, hostile shots, shapes and cosmetic particles. Check counts, boss health, cast geometry, phase and elapsed time before comparing timings. Cosmetic particles can vary. See [the measurements](docs/combat.md) for limits and reproduction details.
+
 ## ORISON listening room
 
-After Pages finishes deploying, run [Verify ORISON on live Pages](.github/workflows/orison-pages.yml) manually in Actions. The [browser check](tests/orison-pages.mjs) uses a fresh solo profile, meters the music and effects buses through the full address and takes the boss to the final health gate. To check a local production build, pass its URL with a trailing slash to `node tests/orison-pages.mjs`.
+After Pages finishes deploying, run [Verify ORISON on live Pages](.github/workflows/orison-pages.yml) manually in Actions. The [browser check](tests/orison-pages.mjs) uses a fresh solo profile, meters the music and effects buses through the full address and takes the boss to the final health gate. It checks that the four weapon channels fit the boss card and that at least one is active. To check a local production build, pass its URL with a trailing slash to `node tests/orison-pages.mjs`.
 
 Run `npm run dev` and add `?orison` to the local URL. For the portable rehearsal build use `npm run release:orison` and open `Riftbound-ORISON-Studio.html` in a desktop browser. The [panel](src/debug/orisonPreview.js) is solo only, uses its own save key and is excluded from the regular production build. The portable rehearsal includes the final tower’s music and skips the opening film.
 

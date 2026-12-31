@@ -1,0 +1,259 @@
+// Opt-in combat lab. Fixed startup, camera and input sequence. Sample real ticks and frames without guessing retail FPS.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import puppeteer, { openGame, pickOrigin, startCampaign } from './browser.mjs';
+
+const samples = Number(process.env.COMBAT_FRAMES || 100);
+const out = process.env.SHOTS;
+const movie = process.env.COMBAT_MOVIE === '1';
+const quick = process.argv.includes('--volley');
+const scenes = ['explore', 'pack', 'crowd', 'assault', 'siege', 'seraph', 'annihilation', 'critical', 'overlap'];
+const frames = ['arrows500', 'arrows1000', 'arrows2000', 'arrows4000', 'enemy1000', 'mixed500'];
+const results = {};
+if (out) fs.mkdirSync(out, { recursive: true });
+const errors = [];
+const browser = await puppeteer.launch({ headless: true, fullGround: true, defaultViewport: { width: 1280, height: 720 } });
+try {
+  const page = await openGame(browser, { query: '?manual&seed=12345', errors });
+  await page.waitForSelector('[data-class=ranger]');
+  await pickOrigin(page, 'ranger', 'human');
+  await startCampaign(page);
+  const cdp = await page.createCDPSession();
+  await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+  const metrics = async () =>
+    Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+  const gc = [];
+  cdp.on('Tracing.dataCollected', ({ value }) => {
+    for (const event of value) {
+      if (event.ph === 'X' && (event.name === 'MinorGC' || event.name === 'MajorGC')) {
+        gc.push({ type: event.name, ms: event.dur / 1000 });
+      }
+    }
+  });
+  await page.evaluate(async () => {
+    const debug = __riftboundDebug;
+    const { enemies } = debug.peek();
+    const { player: p, state, localSlot, enemyShots, projectiles, particles } = await import('/src/core/state.js');
+    const { shapeLife, shapes } = await import('/src/combat/shapes.js');
+    const { spawnHazard } = await import('/src/combat/hazards.js');
+    const { setupSeed } = await import('/src/core/seed.js');
+    const { setSupport } = await import('/src/world/elevation.js');
+    const { followPlayer } = await import('/src/core/camera.js');
+    const { canvas, setZoom, applyResolution } = await import('/src/render/canvas.js');
+    const { debugHelix } = await import('/src/encounters/helix.js');
+    const { helix } = await import('/src/world/helix.js');
+    const { guideAction } = await import('/src/player/firstFlight.js');
+    const { setHudNextAt, renderHud, updateSkillHud, toastFrame } = await import('/src/ui/hud.js');
+    const ctx = canvas.getContext('2d');
+    const advance = (n) => debug.step(1 / 60, n);
+    const draw = () => {
+      debug.render();
+      ctx.getImageData(640, 360, 1, 1);
+    };
+    const boss = () => enemies.find((e) => e.kind === 'helixMech' && e.model === 6 && e.hp > 0);
+    const classes = ['ranger', 'warrior', 'shadowstalker', 'mage', 'necromancer', 'hemomancer'];
+    p.godMode = true;
+    localSlot.progress.skyborne = true;
+    guideAction({ op: 'hide' });
+    applyResolution('high');
+    advance(20);
+    const volley = (name) => {
+      const count = Number(name.match(/\d+/)[0]);
+      for (let i = 0; i < count; i++) {
+        const a = 2.39996323 * i;
+        const x = Math.cos(a),
+          y = Math.sin(a);
+        const r = 40 + (i % 53) * 4;
+        const origin = classes[name.startsWith('mixed') ? i % classes.length : 0];
+        const shot = { x: p.x + x * r, y: p.y + y * r, z: p.z, vx: x * 97, vy: y * 97, r: 7, life: 2.3, damage: 1 };
+        if (name.startsWith('enemy')) enemyShots.push(spawnHazard({ ...shot, blood: i % 3 === 0, arenaShot: i % 3 === 1 }));
+        else
+          projectiles.push(spawnHazard({ ...shot, pid: debug.peek().slots[0].id, origin, arrow: origin === 'ranger', skill: 0 }));
+      }
+    };
+    function setup(name) {
+      debug.hold(false);
+      if (name === 'pack' || name === 'crowd') {
+        const n = name === 'pack' ? 6 : 100;
+        let i = 0;
+        for (const e of enemies) {
+          if (e.boss || e.quest || e.dungeonBoss || e.friend || !(e.hp > 0) || e.y < 0 || e.y > 44000 || e.x > 65000) continue;
+          const a = (i * Math.PI) / 10,
+            r = 150 + Math.floor(i / 20) * 60;
+          e.homeX = e.x = p.x + r * Math.cos(a);
+          e.homeY = e.y = p.y + r * Math.sin(a);
+          e.hp = e.max = 9000;
+          e.aggro = true;
+          setSupport(e, '');
+          if (++i === n) break;
+        }
+        if (i !== n) throw Error('Incomplete crowd');
+        debug.aim(p.x + 160, p.y);
+        debug.hold(true);
+        advance(62);
+      } else if (name === 'assault') {
+        setupSeed(12345);
+        debugHelix({ id: 'replay' });
+        advance(75);
+        debug.interact();
+        advance(115);
+      } else if (['siege', 'seraph', 'annihilation', 'critical'].includes(name)) {
+        const phase = ['assault', 'siege', 'seraph', 'annihilation', 'critical'].indexOf(name);
+        const b = boss();
+        b.hp = phase === 4 ? b.max * 0.08 : Math.floor(b.max * (1 - phase / 4));
+        if (phase === 4) debug.keys({ 6: true }); // The lethal deck purge requires wings even with ordinary damage disabled.
+        advance(phase === 4 ? 110 : phase === 3 ? 288 : 213);
+        if (helix.phase !== Math.min(3, phase)) throw Error('Phase missed ' + name);
+      } else if (name === 'overlap') {
+        volley('mixed1000');
+        debug.aim(boss().x, boss().y);
+        debug.hold(true);
+      } else if (name !== 'explore') {
+        if (name === 'arrows500') {
+          debug.keys({});
+          debugHelix({ id: 'throne' });
+          advance(20);
+        }
+        if (projectiles.length || enemyShots.length) throw Error('Residual shots before ' + name);
+        volley(name);
+      }
+      setZoom(name === 'explore' ? 1 : name === 'pack' ? 0.89 : name === 'crowd' ? 0.76 : 0.62);
+      followPlayer();
+      setHudNextAt(0);
+      renderHud();
+      updateSkillHud();
+      toastFrame(5);
+      draw();
+    }
+    window.combatLab = {
+      setup,
+      draw,
+      advance,
+      frame: () => canvas.toDataURL('image/jpeg', 0.92),
+      sample() {
+        const t = performance.now();
+        advance(1);
+        const u = performance.now();
+        draw();
+        const end = performance.now();
+        return [u - t, end - u, end - t, projectiles.length, enemyShots.length, shapes.length, particles.length];
+      },
+      state() {
+        const b = boss();
+        return {
+          mode: helix.mode,
+          phase: helix.phase,
+          boss: b && [b.x, b.y, b.hp],
+          player: [p.x, p.y, p.hp, p.alt],
+          enemies: enemies.length,
+          tick: state.time,
+          projectiles: projectiles.length,
+          hostile: enemyShots.length,
+          casts: shapes.map((s) => [s.label, s.kind, s.x, s.y, s.age, shapeLife(s)]),
+        };
+      },
+      count() {
+        const proto = CanvasRenderingContext2D.prototype,
+          initial = {},
+          counts = {};
+        for (const key of [
+          'drawImage',
+          'fill',
+          'stroke',
+          'fillRect',
+          'fillText',
+          'lineTo',
+          'arc',
+          'ellipse',
+          'quadraticCurveTo',
+          'save',
+          'restore',
+        ]) {
+          initial[key] = proto[key];
+          counts[key] = 0;
+          proto[key] = function (...args) {
+            counts[key]++;
+            return initial[key].apply(this, args);
+          };
+        }
+        try {
+          draw();
+        } finally {
+          Object.assign(proto, initial);
+        }
+        return counts;
+      },
+    };
+  });
+  // Measure one batch at a time. Readback forces paints to complete before the following measurement.
+  for (const name of quick ? frames : [...scenes, ...frames]) {
+    const stress = frames.includes(name);
+    const before = await page.evaluate((name) => {
+      combatLab.setup(name);
+      for (let i = 0; i < 4; i++) combatLab.sample();
+      return combatLab.state();
+    }, name);
+    await cdp.send('HeapProfiler.collectGarbage');
+    gc.length = 0;
+    await cdp.send('Tracing.start', { categories: '-*,devtools.timeline,v8', transferMode: 'ReportEvents' });
+    const initial = await metrics();
+    const trace = await page.evaluate((count) => Array.from({ length: count }, () => combatLab.sample()), samples);
+    const end = await metrics();
+    const done = new Promise((finish) => cdp.once('Tracing.tracingComplete', finish));
+    await cdp.send('Tracing.end');
+    await done;
+    const state = await page.evaluate(() => combatLab.state());
+    if (scenes.indexOf(name) >= 3) {
+      assert.equal(state.mode, 'battle');
+      assert.ok(state.boss?.[2] > 0);
+      assert.equal(state.phase, Math.min(3, scenes.indexOf(name) - 3));
+    }
+    const calls = await page.evaluate(() => combatLab.count());
+    if (out) await page.screenshot({ path: out + '/' + name + '.jpg', quality: 95 });
+    if (movie && out && (name === 'annihilation' || name === 'critical')) {
+      for (let i = 0; i < 72; i++) {
+        const image = await page.evaluate(() => {
+          combatLab.advance(3);
+          combatLab.draw();
+          return combatLab.frame();
+        });
+        fs.writeFileSync(out + '/' + name + '-' + i + '.jpg', Buffer.from(image.split(',')[1], 'base64'));
+      }
+    }
+    if (stress) {
+      const expected = parseInt(name.match(/\d+/)[0], 10);
+      assert.equal(before.projectiles + before.hostile, expected, name + ' before');
+      assert.equal(state.projectiles + state.hostile, expected, name + ' after');
+      const left = await page.evaluate(() => {
+        combatLab.advance(149);
+        return combatLab.state();
+      });
+      assert.equal(left.projectiles + left.hostile, 0, name + ' expired');
+    }
+    await cdp.send('HeapProfiler.collectGarbage');
+    const settled = await metrics();
+    results[name] = {
+      before,
+      state,
+      calls,
+      trace,
+      gc: gc.slice(),
+      cpu: ((end.TaskDuration - initial.TaskDuration) * 1000) / samples,
+      heap: [initial.JSHeapUsedSize, end.JSHeapUsedSize, settled.JSHeapUsedSize],
+    };
+    const dt = trace.map((r) => r[2]).sort((a, b) => a - b);
+    console.log(
+      name,
+      'ms',
+      dt[Math.floor(samples / 2)].toFixed(2),
+      'draw calls',
+      Object.values(calls).reduce((a, b) => a + b),
+      'shots',
+      state.projectiles + state.hostile,
+    );
+    if (out) fs.writeFileSync(out + '/combat.json', JSON.stringify(results));
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

@@ -205,29 +205,38 @@ const SHOT_HEIGHT = 22;
 // Nearby shots share one broad phase until impact. Rebuild after a hit because
 // kills, knockbacks and boss transitions can change targets within this tick.
 export function stepProjectiles(dt) {
-  const volley = projectiles.length > 1 ? { targets: [], valid: false } : null;
+  const volley = projectiles.length > 1 ? new Map() : null;
   for (const p of projectiles) {
     const owner = ownerOf(p);
     if (owner) asPlayer(owner, () => updateProjectile(p, dt, volley));
     else p.life = 0;
   }
 }
-function shotTargets(volley, x, y, endX, endY, radius) {
-  if (!volley) return awake();
-  const span = 512;
-  const extent = Math.max(Math.abs(endX - x), Math.abs(endY - y)) + radius;
-  if (extent > span) return awake();
-  if (!volley.valid || Math.max(Math.abs(x - volley.x), Math.abs(y - volley.y)) + extent > span) {
-    volley.x = x;
-    volley.y = y;
-    volley.targets.length = 0;
-    for (const e of awake()) {
-      const reach = span + (e.r || 24);
-      if (Math.abs(e.x - x) <= reach && Math.abs(e.y - y) <= reach) volley.targets.push(e);
-    }
-    volley.valid = true;
+// Interleaved shots from different players can alternate across the map. Collect
+// each visited cell once in world order, including grazers before any hostile.
+const CELL = 256,
+  PAD = 64;
+function shotTargets(volley, x, y, reachX, reachY) {
+  // Long or oversized shots still use the full swept test.
+  if (!volley || reachX > PAD || reachY > PAD) return null;
+  const i = Math.floor(x / CELL),
+    j = Math.floor(y / CELL),
+    key = i + j * 65536; // Reserve 16 bits per column, well beyond the world bounds.
+  let cell = volley.get(key);
+  if (cell) return cell;
+  const cx = (i + 0.5) * CELL,
+    cy = (j + 0.5) * CELL;
+  cell = { grazers: [], foes: [] };
+  for (const cow of cows) {
+    const reach = CELL / 2 + PAD + (cow.kind === 'rabbit' ? cow.r : 24);
+    if (Math.abs(cow.x - cx) <= reach && Math.abs(cow.y - cy) <= reach) cell.grazers.push(cow);
   }
-  return volley.targets;
+  for (const e of awake()) {
+    const reach = CELL / 2 + PAD + (e.r || 24);
+    if (Math.abs(e.x - cx) <= reach && Math.abs(e.y - cy) <= reach) cell.foes.push(e);
+  }
+  volley.set(key, cell);
+  return cell;
 }
 export function updateProjectile(p, dt, volley = null) {
   const oldX = p.x,
@@ -256,25 +265,26 @@ export function updateProjectile(p, dt, volley = null) {
   if (p.site !== undefined) {
     const o = sites[p.site];
     if (o?.hp && intersects(o, o.r)) {
-      if (volley) volley.valid = false;
+      volley?.clear();
       chop(o, 1);
       p.life = 0;
       return;
     }
   }
   // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
-  for (const cow of cows) {
+  const cell = shotTargets(volley, oldX, oldY, reachX, reachY);
+  for (const cow of cell?.grazers ?? cows) {
     if (cow.hp > 0 && intersects(cow, cow.kind === 'rabbit' ? cow.r : 24)) {
-      if (volley) volley.valid = false;
+      volley?.clear();
       damageCow(cow, p.damage);
       p.life = 0;
       break;
     }
   }
   if (p.life <= 0) return;
-  for (const en of shotTargets(volley, oldX, oldY, p.x, p.y, p.r || 0))
+  for (const en of cell?.foes ?? awake())
     if (intersects(en, en.r || 24, true)) {
-      if (volley) volley.valid = false;
+      volley?.clear();
       const at = { x: en.x, y: en.y, z: heightOf(en), surfaceId: en.surfaceId };
       p.life = 0;
       const element = p.splash && p.origin === 'mage' ? 'lightning' : p.arrow && p.origin === 'ranger' ? 'impact' : null;

@@ -106,6 +106,15 @@ try {
     const boss = __riftboundDebug.peek().enemies.find((e) => e.kind === 'helixMech' && e.model === 6 && e.hp > 0);
     boss.hp = boss.max / 4;
   });
+  // The same audio can still play in the old build. Check the deployed Annihilation HUD while the guns are cycling.
+  const rails = '#bossCard.helix:not([hidden]) .parts [data-channel]';
+  await page.waitForSelector(rails + '[data-channel=reactor]', { visible: true });
+  await page.waitForSelector(rails + ':not(.resting)', { visible: true });
+  const channels = await page.$$eval(rails, (nodes) =>
+    nodes.filter((n) => n.offsetWidth > 0 && n.scrollWidth <= n.clientWidth + 1).map((n) => n.dataset.channel),
+  );
+  assert.deepEqual(channels, ['saber', 'battery', 'pinion', 'reactor']);
+  console.log('All four Annihilation channels are visible and a weapon has fired or is charging.');
   await page.waitForFunction(() => probe.notes.some((n) => n.frames === 8320000 && n.peak > 0.0001));
   const notes = await page.evaluate(() => probe.notes);
   console.table(notes);

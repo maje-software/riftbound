@@ -1,0 +1,217 @@
+// Check foreground combat art against the cast clock and the projected screen, including the two ends of raid zoom.
+import assert from 'node:assert/strict';
+import puppeteer, { openGame, takePicture } from './browser.mjs';
+
+const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 720 } });
+const errors = [];
+try {
+  const page = await openGame(browser, { classId: 'ranger', raceId: 'human', errors });
+  await page.evaluate(async () => {
+    const { player, projectiles, enemyShots, damageNumbers, state, localSlot, asPlayer, slots } = await import(
+      '/src/core/state.js'
+    );
+    const { shapes, shapeLife, touches, beamAngle, waveRadius } = await import('/src/combat/shapes.js');
+    const { gateAt, bladeAt } = await import('/src/combat/encirclement.js');
+    const { combatFocus } = await import('/src/render/combatFocus.js');
+    const { threatEdges, waveSpans } = await import('/src/render/threatEdges.js');
+    const { drawDanger } = await import('/src/render/shapes.js');
+    const { drawCombat } = await import('/src/render/actors.js');
+    const { showNumber } = await import('/src/render/contact.js');
+    const { onSurface, stillCanvas, setZoom } = await import('/src/render/canvas.js');
+    const { drawClassShot, drawHostileShot } = await import('/src/render/bolts.js');
+    const { weaponReadout } = await import('/src/world/orison.js');
+    const d = __riftboundDebug;
+    const check = (value, name) => {
+      if (!value) throw Error(name);
+    };
+    const c = stillCanvas(520, 520);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const ink = (x, y) => g.getImageData(260 + Math.round(x), 260 + Math.round(y), 1, 1).data[3];
+    const clear = () => g.clearRect(0, 0, c.width, c.height);
+    const paint = (s) => {
+      shapes.length = 0;
+      shapes.push(s);
+      clear();
+      g.save();
+      g.translate(260 - player.x, 260 - player.y + (player.z || 0));
+      const json = JSON.stringify(s);
+      onSurface(g, () => threatEdges({ shape: s, left: 0.12 }));
+      g.restore();
+      check(json === JSON.stringify(s), 'A render mutated ' + s.kind);
+    };
+    setZoom(0.62);
+    const base = {
+      x: player.x,
+      y: player.y,
+      z: player.z || 0,
+      color: '#ffac49',
+      damage: 1,
+      delay: 1,
+      share: 0,
+      age: 1.5,
+      helix: true,
+      warns: true,
+      emitter: 0,
+      lasts: 1,
+      a: 0,
+    };
+    const ring = { ...base, kind: 'donut', age: 0.9, r: 114, r0: 65 };
+    paint(ring);
+    check(ink(65, 0) && ink(-114, 0) && !ink(0, 0), 'Lost donut edge or closed hole');
+    for (const age of [-0.01, shapeLife(ring) - 0.1]) {
+      paint({ ...ring, age });
+      check(!ink(-114, 0), 'Previewed a delayed or spent ring');
+    }
+    const beam = { ...base, kind: 'beam', len: 220, half: 23, spin: Math.PI };
+    paint(beam);
+    check(beamAngle(beam) === Math.PI / 2 && ink(23, 121) && !ink(121, 23), 'Beam facing and age');
+    const gate = { ...base, kind: 'gate', reach: 135, half: 17, span: 195, drift: 48, offset: -9, gap: 50 };
+    paint(gate);
+    const p = gateAt(gate, gate.age);
+    check(ink(p.x + gate.half, p.y - 81) && !ink(p.x + gate.half, p.y), 'Moving gate leaves its opening');
+    const blades = { ...base, kind: 'blades', count: 3, reach: 205, spin: 1, radius: 21, age: 1.2 };
+    paint(blades);
+    for (let i = 0; i < blades.count; i++) {
+      const b = bladeAt(blades, i, blades.age);
+      check(ink(b.x + blades.radius, b.y), 'Blade missing at collision rim');
+    }
+    const wave = { ...base, kind: 'wave', width: 32, speed: 186, until: 520, gaps: [-0.05, 0.07, Math.PI], gap: 0.35 };
+    paint(wave);
+    const r = waveRadius(wave);
+    check(ink(0, r + 16) && !ink(r + 16, 0) && !ink(-r - 16, 0), 'Wave openings');
+    const spans = [];
+    waveSpans(wave, (a, b) => spans.push([a, b]));
+    for (let i = 0; i < 360; i++) {
+      const a = (i * Math.PI) / 180;
+      const hit = touches(wave, wave.x + r * Math.cos(a), wave.y + r * Math.sin(a), 0);
+      check(hit === spans.some(([l, h]) => a > l && a < h), 'Overlapping wave gaps at ' + i);
+    }
+    check(combatFocus(), 'Missing local crest');
+    d.addPlayer('Sol');
+    asPlayer(slots[1], () => check(!combatFocus(), 'Guest inherited local crest'));
+    const captions = [];
+    g.fillText = (text) => captions.push(text);
+    onSurface(g, () => drawDanger({ shape: wave, left: 0.12 }));
+    check(!captions.length, 'ORISON labels above hero');
+    shapes.length = 0;
+
+    // A bolt can still be on screen with its world centre outside the viewport.
+    const shot = { x: 96000, y: 30000, z: 0, vx: 650, vy: 0, r: 7, life: 1, damage: 1 };
+    const edge = (x, y, pad) => Math.abs(shot.x - 75 - x) <= pad && Math.abs(shot.y - y) <= pad;
+    projectiles.push({ ...shot, arrow: true, ammo: 'bullet', origin: 'ranger' });
+    enemyShots.push({ ...shot, x: shot.x - 75, y: shot.y + 460, z: 460, vy: 5 });
+    clear();
+    g.save();
+    g.translate(260 - shot.x, 260 - shot.y);
+    onSurface(g, () => drawCombat(edge));
+    g.restore();
+    check(ink(-49, 0) && ink(-75, 0), 'Culled a visible tail or elevated head');
+    projectiles.length = enemyShots.length = 0;
+    const before = state.time;
+    // Render a fresh and a cached copy of every class, including each Ranger ammunition type.
+    for (const origin of ['ranger', 'mage', 'necromancer', 'warrior', 'hemomancer', 'shadowstalker', 'bolt', 'bullet']) {
+      const arrow = ['bolt', 'bullet', 'ranger'].includes(origin);
+      const q = { ...shot, origin, x: 260, y: 260, arrow, ammo: arrow && origin !== 'ranger' ? origin : null };
+      const copy = () => {
+        clear();
+        onSurface(g, () => drawClassShot(q));
+        check(ink(0, 0) || ink(5, 0) || ink(12, 0), 'Missing ' + origin);
+        return c.toDataURL();
+      };
+      check(copy() === copy(), 'Unstable cached art ' + origin);
+    }
+    for (const extra of [{}, { arenaShot: true }, { blood: true }, { fletching: 'archer' }]) {
+      clear();
+      onSurface(g, () => drawHostileShot({ ...shot, ...extra, x: 260, y: 260 }));
+      check(ink(0, 0) && ink(-7, 0), 'Hostile centre');
+    }
+    check(state.time === before, 'Rendering advanced the clock');
+    for (let i = 0; i < 5; i++) {
+      showNumber({ x: player.x, y: player.y - 12, weapon: 'bow', text: '123', max: 1, life: 1 });
+    }
+    check(new Set(damageNumbers.slice(-5).map((n) => n.x + '/' + n.y)).size === 5, 'Stacked hit numbers');
+    const waiting = weaponReadout({ phase: 3, saber: { at: 3, pattern: 1 } }, 2);
+    check(waiting.length === 4 && waiting.every((o) => o.idle), 'Early disclosure of a remote cast');
+    check(localSlot === slots[0], 'Local player identity');
+  });
+
+  await page.evaluate(async () => {
+    const d = __riftboundDebug;
+    const { player, localSlot } = await import('/src/core/state.js');
+    const { debugHelix } = await import('/src/encounters/helix.js');
+    const { helix } = await import('/src/world/helix.js');
+    const { enemies } = await import('/src/world/map.js');
+    const { guideAction } = await import('/src/player/firstFlight.js');
+    const { setupSeed } = await import('/src/core/seed.js');
+    guideAction({ op: 'hide' });
+    setupSeed(12345);
+    player.godMode = true;
+    localSlot.progress.skyborne = true;
+    debugHelix({ id: 'replay' });
+    d.step(1 / 60, 75);
+    d.interact();
+    d.step(1 / 60, 8);
+    const boss = enemies.find((e) => e.kind === 'helixMech' && e.model === 6 && e.hp > 0);
+    helix.phase = boss.phase = 2;
+    boss.hp = boss.max / 4;
+    d.step(1 / 60, 210);
+    if (helix.phase !== 3 || helix.mode !== 'battle') throw Error('No Annihilation');
+  });
+  for (const [width, height, zoom, quality] of [
+    [1920, 1080, 1.25, 'high'],
+    [1280, 720, 0.62, 'high'],
+    [1024, 640, 0.86, 'auto'],
+    [800, 600, 0.62, 'low'],
+  ]) {
+    await page.setViewport({ width, height });
+    const channels = await page.evaluate(
+      async (z, preset) => {
+        // Let resize events clear the manual-mode canvas before submitting the frame being inspected.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const { applyResolution, setZoom } = await import('/src/render/canvas.js');
+        const { frontSettings } = await import('/src/save/settings.js');
+        const { followPlayer } = await import('/src/core/camera.js');
+        const { setHudNextAt, renderHud, toastFrame } = await import('/src/ui/hud.js');
+        frontSettings.quality = preset;
+        applyResolution(preset);
+        setZoom(z);
+        followPlayer();
+        setHudNextAt(0);
+        renderHud();
+        toastFrame(3);
+        __riftboundDebug.render();
+        const parts = [...document.querySelectorAll('#bossCard:not([hidden]) .parts span')];
+        const card = document.querySelector('#bossCard').getBoundingClientRect();
+        for (const id of ['top', 'objectives']) {
+          const el = document.getElementById(id).getBoundingClientRect();
+          if (el.right > card.x && el.x < card.right && el.bottom > card.y && el.y < card.bottom) {
+            throw Error(id + ' obscures boss at ' + innerWidth);
+          }
+        }
+        for (const part of parts) {
+          const b = part.getBoundingClientRect();
+          if (b.width === 0 || b.x < 0 || b.right > innerWidth || part.scrollWidth > part.clientWidth + 1) {
+            throw Error('Weapon overflow ' + part.textContent + ' at ' + innerWidth);
+          }
+        }
+        return parts.map((e) => e.dataset.channel);
+      },
+      zoom,
+      quality,
+    );
+    assert.deepEqual(channels, ['saber', 'battery', 'pinion', 'reactor']);
+    await takePicture(page, 'visibility-' + width);
+    assert.ok(
+      await page.evaluate(() => {
+        const canvas = document.getElementById('game');
+        const data = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 32, 32).data;
+        return data.some((v, i) => i % 4 !== 3 && v > 20);
+      }),
+      'A resize cleared the combat frame at ' + width,
+    );
+  }
+  assert.deepEqual(errors, []);
+  console.log('Combat art, projected culling, local crest, hit numbers, safe gaps and ORISON cast rails passed.');
+} finally {
+  await browser.close();
+}

@@ -6,6 +6,8 @@ import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
 import { ship, voyager } from './passage.js';
 import { solidSection } from '../world/shafts.js';
+import { threatEdges } from './threatEdges.js';
+import { incomingShape, shapes } from '../combat/shapes.js';
 import { drawDanger, drawShapes } from './shapes.js';
 import { drawScenery } from './destruction.js';
 import { indexSites } from '../world/siteIndex.js';
@@ -133,10 +135,7 @@ export function drawCombat(inView, { stains = true, grazersDrawn = false } = {})
   drawMinions(inView);
   for (const p of projectiles) {
     const at = shotView(p);
-    if (inView(at.x, at.y, 40)) drawClassShot(p, at);
-  }
-  for (const shot of enemyShots) {
-    if (inView(shot.x, shot.y, 210)) drawHostileShot(shot, heightOf(shot));
+    if (inView(at.x, at.y, 120)) drawClassShot(p, at);
   }
   for (const arc of bloodArcFx) {
     const { x1, x2 } = arc;
@@ -228,13 +227,20 @@ export function drawCombat(inView, { stains = true, grazersDrawn = false } = {})
   }
 
   drawImpacts(inView);
+  drawAbilityFx(inView);
+  // A hostile head must stay visible through an impact, ground spell, loot glow or burst of gore.
+  for (const shot of enemyShots) {
+    const lift = heightOf(shot);
+    if (inView(shot.x, shot.y - lift, Math.max(24, shot.r * (shot.fletching ? 9 : 6)))) drawHostileShot(shot, lift);
+  }
   // floating damage numbers
   for (const n of damageNumbers) {
-    if (!inView(n.x, n.y, 35)) continue;
+    if (!inView(n.x, n.y, 55)) continue;
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, (2.7 * n.life) / n.max));
     const pop = Math.sin(Math.min(1, (n.max - n.life) * 6) * Math.PI);
-    ctx.font = (n.crit ? '900 ' : '700 ') + Math.round((n.crit ? 24 : 17) + pop * (n.crit ? 10 : 5)) + 'px Barlow, sans-serif';
+    const size = Math.round(((n.crit ? 24 : 17) + pop * (n.crit ? 10 : 5)) * (n.size || 1));
+    ctx.font = (n.crit ? '900 ' : '700 ') + size + 'px Barlow, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (n.flash > 0) glow(n.x, n.y, 20, '#fff2a8', 0.6);
@@ -245,7 +251,6 @@ export function drawCombat(inView, { stains = true, grazersDrawn = false } = {})
     ctx.fillText(n.text, n.x, n.y);
     ctx.restore();
   }
-  drawAbilityFx(inView);
 }
 // The player, on a mount or on foot.
 function drawRider() {
@@ -417,9 +422,11 @@ export function drawParty(crossingDrawn = false) {
   drawSworn();
   const drawn = (s) => crossingDrawn && isTrial(s.avatar.x, s.avatar.y);
   for (const s of slots) if (s !== localSlot && !drawn(s)) drawMember(s);
+  const warning = shapes.length ? incomingShape() : null;
+  threatEdges(warning);
   if (!drawn(localSlot)) drawMember(localSlot);
   drawBloodMagic();
-  drawDanger();
+  drawDanger(warning);
 }
 export function drawTradersAndChests(inView) {
   for (const trader of traders) {

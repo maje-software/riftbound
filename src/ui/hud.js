@@ -284,7 +284,16 @@ function updateBossCard() {
   while (box.children.length < parts.length) box.insertAdjacentHTML('beforeend', '<span><em></em><i><b></b></i></span>');
   parts.forEach((p, i) => {
     const el = box.children[i];
-    el.classList.toggle('dead', p.share <= 0);
+    el.classList.toggle('dead', !p.channel && p.share <= 0);
+    el.classList.toggle('resting', !!p.idle);
+    el.classList.toggle('firing', !!p.channel && p.share >= 1);
+    if (p.channel && el.dataset.channel !== p.channel) {
+      el.dataset.channel = p.channel;
+      el.style.setProperty('--signal', p.color);
+    } else if (!p.channel && el.hasAttribute('data-channel')) {
+      delete el.dataset.channel;
+      el.style.removeProperty('--signal');
+    }
     setText(el.querySelector('em'), p.name);
     fillBar(el.querySelector('b'), p.share);
     el.querySelector('b').style.background = p.color || '';

@@ -433,7 +433,11 @@ function hall(c) {
     const { r, color: k } = c,
       t = state.time;
     floor('helix-hall' + c.index, 2 * r + 240, 2 * r + 720, () => furniture(c));
-    for (const s of [-1, 1]) at(s * r * 0.75, -r * 0.69, 1, 0, () => turbine(75, k, s * 0.5));
+    for (const s of [-1, 1]) {
+      const x = s * r * 0.75,
+        y = -r * 0.69;
+      if (inView(c.x + x, c.y + y, 104)) at(x, y, 1, 0, () => turbine(75, k, s * 0.5));
+    }
     radial(6, () => arc(169, 0.09, 0.56, k, 4), t * 0.39);
     if (c.index > h.step) circle(0, 0, r, r, '#090c2296');
     if (c.index === h.step && h.purge > 0) {

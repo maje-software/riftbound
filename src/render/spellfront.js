@@ -1,5 +1,6 @@
 // Spell materials follow their combat geometry. The two outer rails never move.
 // The brighter centre arrives at zero on the combat timer, then the material disintegrates.
+import { keep } from './gradients.js';
 import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
 const { sin, cos, PI, max, min, ceil, floor, abs, sqrt } = Math;
@@ -175,19 +176,23 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
     tide = kind === 'tide' || kind === 'abyss',
     organic = kind === 'blood' || kind === 'thorn';
   const speed = flame ? 248 : tide ? 119 : organic ? 143 : 92;
-  const hot = g.createLinearGradient(0, -r, 0, r);
-  for (const [p, q] of [
-    [0, ink],
-    [0.08, deep],
-    [0.36, hue],
-    [0.47, light],
-    [0.5, white],
-    [0.53, light],
-    [0.7, hue],
-    [0.93, deep],
-    [1, ink],
-  ])
-    hot.addColorStop(p, q);
+  // Each colour and half-width has exactly the same cross-section through every sweep.
+  const hot = keep('beam ' + ink + ' ' + r, () => {
+    const hot = g.createLinearGradient(0, -r, 0, r);
+    for (const [p, q] of [
+      [0, ink],
+      [0.08, deep],
+      [0.36, hue],
+      [0.47, light],
+      [0.5, white],
+      [0.53, light],
+      [0.7, hue],
+      [0.93, deep],
+      [1, ink],
+    ])
+      hot.addColorStop(p, q);
+    return hot;
+  });
   g.globalAlpha = alpha * (live ? 0.95 : 0.24 + 0.15 * f);
   g.fillStyle = hot;
   g.fillRect(0, -r, length, 2 * r);

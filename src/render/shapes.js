@@ -1,5 +1,6 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
 import { drawBlades, drawGate, drawSeal } from './reckoning.js';
+import { waveSpans } from './threatEdges.js';
 import { beam, front } from './spellfront.js';
 import { AFTERGLOW, FLASH, incomingShape, beamAngle, shapes, waveRadius, sweepExtent } from '../combat/shapes.js';
 import { player, state } from '../core/state.js';
@@ -91,11 +92,7 @@ function drawBeam(s, wait, at) {
 function drawWave(s, wait, at) {
   const r=at<0 ? (s.from||0)+22 : waveRadius(s);
   if(r>s.until)return;
-  const tau=Math.PI*2;
-  const gaps=(s.gaps||[]).map(x=>(x%tau+tau)%tau).sort((a,b)=>a-b);
-  const arc = (a, b) => front(s.school, r, a, b, s.width * 0.5, at >= 0, wait);
-  if(!gaps.length)arc(0,tau);
-  gaps.forEach((a,i)=>arc(a+s.gap,(gaps[i+1]??gaps[0]+tau)-s.gap));
+  waveSpans(s, (a, b) => front(s.school, r, a, b, s.width * 0.5, at >= 0, wait));
 }
 const PAINT = {
   blades: drawBlades,
@@ -125,9 +122,7 @@ export function drawShapes(inView, anchored = false, bosses = false) {
 }
 
 // High-contrast countdown round the player at this screen, over party spell effects: drawParty() ends with it.
-export function drawDanger() {
-  if (!shapes.length) return;
-  const warning = incomingShape();
+export function drawDanger(warning = incomingShape()) {
   if(!warning) return;
   const {left,shape:s} = warning;
   ctx.save();

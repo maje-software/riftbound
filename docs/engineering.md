@@ -140,6 +140,8 @@ The temporary harness measured collision work away from impacts. Do not extrapol
 
 The reversal changes the apparent winner. No reliable hardware ranking follows. **Canvas 2D remains the default.** The game's own [debug experiments](../src/debug/experiments.js) are distinct from PixiJS. `262e6f6` introduced [ground mesh draping](../src/render/drapeGl.js) via `debug.gldrape`. `26dc184` introduced [batched sprite quads](../src/render/spriteGl.js) via `debug.glsprites`. Preserve depth interleaving, shadows and Canvas fallback. A successful batch test establishes correctness at that boundary only.
 
+See [combat measurements](combat.md) for the subsequent comparison of projectile sweeps, Helix skies, attack warnings and the mixed-class stress case.
+
 ## Scaling work still open
 
 **Verified limits.** Update still visits the enemy list before skipping distant idle AI. [Frame visibility](../src/render/frameEnemies.js) starts with a full pass and shares horizontal filtering across bodies, shadows and pointer targets. A projected high ridge makes a naive world-Y cutoff unsafe. [Stationary index](../src/world/siteIndex.js) uses 512-unit cells, returns source order, keeps its last answer while the view stays within the same cells and rebuilds on length changes. Moving actors and same-length replacements need explicit invalidation or another design.

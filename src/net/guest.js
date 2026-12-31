@@ -12,7 +12,7 @@ import { restoreWorks } from '../world/earthworks.js';
 import { restoreScenery } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
-import { tickEnemyShots } from '../combat/hazards.js';
+import { discardHazards, tickEnemyShots } from '../combat/hazards.js';
 import { aims, guestMay, stopped } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
 import { pickGround } from '../core/projection.js';
@@ -387,7 +387,7 @@ function netGuestApply(m) {
   for (const [tag, h] of m.sp) if (lists[tag]) lists[tag].push(h);
   if (m.dp.length) {
     const gone = new Set(m.dp);
-    for (const arr of Object.values(lists)) for (let i = arr.length - 1; i >= 0; i--) if (gone.has(arr[i].hid)) arr.splice(i, 1);
+    for (const arr of Object.values(lists)) discardHazards(arr, gone);
   }
   applyEvents(m.ev, m.full);
 }
@@ -462,7 +462,7 @@ export function guestUpdate(dt) {
   runClock(dt);
   netInterpolate();
   for (const p of projectiles) advanceProjectile(p, dt);
-  for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
+  discardHazards(projectiles);
   runOn(dt);
   if (!state.started) return;
   if (!state.dead) {

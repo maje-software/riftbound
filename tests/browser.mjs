@@ -82,7 +82,10 @@ export async function startCampaign(page, { resume = false } = {}) {
   await page.click('#start');
 }
 export async function pickOrigin(page, classId, raceId) {
+  // The debug API can be ready while the character picker is still being built.
+  if (classId) await page.waitForSelector(`[data-class="${classId}"]`, { visible: true });
   if (classId) await page.click(`[data-class="${classId}"]`);
+  if (raceId) await page.waitForSelector(`[data-race="${raceId}"]`, { visible: true });
   if (raceId) await page.click(`[data-race="${raceId}"]`);
 }
 

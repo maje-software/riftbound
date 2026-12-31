@@ -13,14 +13,23 @@ export const programs = [
   ['World Erasure', 'Afterlife', 'Dead Sun'],
 ];
 
+// Keep independent weapon channels in the same positions between volleys. Charging starts at zero, which for a
+// living rail means "just armed", never "dead". Do not expose an attack before the replicated order arrives.
+const labels = ['Saber', 'Battery', 'Pinion', 'Reactor'];
 export function weaponReadout(e, now) {
   const active = [];
   for (const [i, rack] of systems.entries()) {
     const order = e[rack.key];
-    if (!order) continue;
-    const elapsed = now - order.at;
-    if (elapsed < 0 || elapsed > rack.wind + 0.48) continue;
-    active.push({ name: programs[i][order.pattern], share: Math.min(1, elapsed / rack.wind), color: rack.color });
+    const elapsed = order ? now - order.at : -1;
+    const idle = elapsed < 0 || elapsed > rack.wind + 0.48;
+    if (idle && e.phase !== 3 && e.phase !== i) continue;
+    active.push({
+      name: idle ? labels[i] : programs[i][order.pattern],
+      share: idle ? 0 : Math.min(1, elapsed / rack.wind),
+      color: rack.color,
+      channel: rack.key,
+      idle,
+    });
   }
   return active;
 }

@@ -1,7 +1,8 @@
 // Seven moving vistas below the Helix. Static engravings are cached separately from the travelling machinery.
 import { state } from '../core/state.js';
 import { hash2 as noise } from '../core/math.js';
-import { cam, ctx as g, W, H } from './canvas.js';
+import { backdrop } from './viewCache.js';
+import { cam, ctx as g, W, H, onSurface } from './canvas.js';
 import { at, box, circle, fade, line, poly, shine, still, tau } from './battlePaint.js';
 import { arc, dial, diamond, star, flare, ice, fire, jade, white, gold, violet, pink } from './helixForge.js';
 import { current } from './orisonStorm.js';
@@ -218,6 +219,8 @@ function collapse(t) {
   });
 }
 const vista = [planet, furnace, mirrors, choir, garden, chronos, collapse];
+// Include the full orbit of each moving machine, its light and any trailing pipes.
+const extent = [450, 1150, 525, 1150, 980, 385, 520];
 // The far skyline drifts continuously across both spans. A nearer shipping lane crosses the view faster.
 export function helixSky(c) {
   const t = state.time,
@@ -227,22 +230,42 @@ export function helixSky(c) {
   const dx = ((cam.x + W / 2 - c.x + (c.index % 3) * 2800) * 1000) / H;
   const dy = ((cam.y + H / 2 - 27800 - i * 3000) * 1000) / H;
   const wrap = (v, m) => ((v % m) + m) % m;
+  // The hall paints an opaque disk above this sky. Its glass starts at
+  // 0.737 of the radius (windows in helixScene). Stay inside that edge.
+  const x0 = ((c.x - cam.x) * 1000) / H,
+    y0 = ((c.y - cam.y) * 1000) / H,
+    solid = g.globalAlpha === 1 && g.globalCompositeOperation === 'source-over' ? ((c.r * 0.71) * 1000) / H : 0;
+  const hidden = (x, y, r) => solid > r && (x - x0) ** 2 + (y - y0) ** 2 < (solid - r) ** 2;
+  if (hidden(w / 2, 500, Math.hypot(w / 2, 500) + 35)) return;
   at(cam.x, cam.y, H / 1000, 0, () => {
-    box(-35, -35, w + 70, 1070, fade(0, 0, 0, 1000, top, mid, low, dark));
-    for (let j = 0; j < 14; j++) {
-      const x = wrap(noise(i, j) * (w + 800) - 0.05 * dx, w + 800) - 400;
-      shine(x, 166 + noise(j, 13) * 667 - dy * 0.03, 220 + 240 * noise(4, j), j % 2 ? k + '44' : '#9176ff34');
-    }
+    // This layer only drifts with the camera. Share the existing full-resolution
+    // landscape cache, keeping the twinkle, machine traffic and orreries live.
+    const key = `helix/${c.index}/${cam.x}/${cam.y}/${W}/${H}`;
+    backdrop(g, key, (target) =>
+      onSurface(target, () => {
+        box(-35, -35, w + 70, 1070, fade(0, 0, 0, 1000, top, mid, low, dark));
+        for (let j = 0; j < 14; j++) {
+          const x = wrap(noise(i, j) * (w + 800) - 0.05 * dx, w + 800) - 400,
+            y = 166 + noise(j, 13) * 667 - dy * 0.03,
+            r = 220 + 240 * noise(4, j);
+          if (!hidden(x, y, r)) shine(x, y, r, j % 2 ? k + '44' : '#9176ff34');
+        }
+      }),
+    );
     for (let j = 0; j < 290; j++) {
       const x = wrap(j * 571 - dx * 0.065, w + 30) - 15,
         y = wrap(631 * j - dy * 0.065, 1040) - 20;
+      if (hidden(x, y, 11)) continue;
       if (j % 19 === 0) star(x, y, 5 + sin(j + t) * 2, k, 0.15);
       else box(x, y, (j % 3) + 1, (j % 3) + 1, j % 5 ? '#fdfaff89' : k);
     }
     const drift = Math.sin(dx * 0.00056);
-    at(w * 0.105 - 48 * drift, 361 - dy * 0.065 + sin(0.25 * t) * 8, 0.89, -0.11, () => vista[i](t));
+    const scenery = (x, y, scale, angle, paint) => {
+      if (!hidden(x, y, extent[i] * scale)) at(x, y, scale, angle, paint);
+    };
+    scenery(w * 0.105 - 48 * drift, 361 - dy * 0.065 + sin(0.25 * t) * 8, 0.89, -0.11, () => vista[i](t));
     // The other side of the shaft: docking arms and a second, smaller array.
-    at(w * 0.942 - 55 * drift, 623 - dy * 0.09, 0.62, 0.32, () => {
+    scenery(w * 0.942 - 55 * drift, 623 - dy * 0.09, 0.62, 0.32, () => {
       if (i === 0) {
         dial(225, t * 0.19, k, 'gear');
         dial(157, -t * 0.32, k);
@@ -255,8 +278,11 @@ export function helixSky(c) {
       const x = wrap(j * 427 - 0.19 * dx, w + 290) - 145,
         y = wrap(j * 719 - 0.19 * dy, 1450) - 200,
         scale = 0.41 + noise(j, i) * 0.8;
+      // Bound the rotated span from the beacon at -68 to the base at h.
+      const h = 230 + noise(2, j) * 281,
+        centre = ((h - 80) * scale) / 2;
+      if (hidden(x + centre * sin(0.19), y + centre * cos(0.19), centre + 86 * scale)) continue;
       at(x, y, scale, -0.19, () => {
-        const h = 230 + noise(2, j) * 281;
         box(-27, 0, 54, h, '#070b23d0');
         line(k + '70', 3, -24, h, -24, 2, 24, 2);
         for (let l = 0; l < 10; l++) box(-16, 12 + 22 * l, 32, 4, l % 4 ? '#465580' : k);
@@ -269,8 +295,12 @@ export function helixSky(c) {
       const y = wrap(517 * j - dy * 0.29 + sin(t * 0.53 + j) * 19, 1040) - 20;
       if (i === 1 || i === 4) {
         const rise = wrap(y - t * (i === 1 ? 128 : 38), 1040) - 20;
+        if (hidden(x, rise, 11)) continue;
         star(x, rise, 3 + (j % 5), k, t + j);
-      } else if (i === 2 && j % 5 === 1) at(x, y, 0.19, t * 0.15 + j, () => prism(t, j));
+        continue;
+      }
+      if (hidden(x, y, 62)) continue;
+      if (i === 2 && j % 5 === 1) at(x, y, 0.19, t * 0.15 + j, () => prism(t, j));
       else
         at(x, y, 0.34 + (j % 3) * 0.15, j % 3 === 0 ? PI - 0.17 : -0.17, () => {
           line(k + '79', 3, -86, 0, 8, 0);

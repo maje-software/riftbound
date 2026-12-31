@@ -81,7 +81,9 @@ export function enemyShot(h, source, target) {
 }
 // Compare heights at the closest approach, including shots that cross the target between ticks.
 function contact(p, ox, oy, oz) {
-  if (!segmentHitsCircle(ox, oy, p.x, p.y, player.x, player.y, player.r + p.r)) return false;
+  const reach = player.r + p.r;
+  if (Math.abs(player.x - ox) > Math.abs(p.x - ox) + reach || Math.abs(player.y - oy) > Math.abs(p.y - oy) + reach) return false;
+  if (!segmentHitsCircle(ox, oy, p.x, p.y, player.x, player.y, reach)) return false;
   const dx = p.x - ox,
     dy = p.y - oy;
   const t = clamp(((player.x - ox) * dx + (player.y - oy) * dy) / (dx * dx + dy * dy || 1), 0, 1);
@@ -125,7 +127,20 @@ export function tickEnemyShots(dt) {
     fromZ = oz;
     forEachHittable(strike);
   }
-  for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
+  discardHazards(enemyShots);
+}
+// Compact once after the whole volley. Preserve list identity, projectile
+// references and hit order even when alternating shots expire together.
+// Snapshot removals apply only to announced IDs, including non-projectile hazards.
+export function discardHazards(list, gone = null) {
+  let kept = 0;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    if (gone ? gone.has(p.hid) : p.life <= 0) continue;
+    if (i !== kept) list[kept] = p;
+    kept++;
+  }
+  if (kept !== list.length) list.length = kept;
 }
 // Hazards that may hit each player only once remember who they hit (kept outside the hazard object).
 const hazardHits = new WeakMap();

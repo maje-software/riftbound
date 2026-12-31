@@ -20,7 +20,7 @@ async function solo() {
     p = await open(b, '?seed=12345&manual');
   await p.click('[data-class="mage"]');
   await startCampaign(p);
-  const r = await p.evaluate(() => {
+  const r = await p.evaluate(async () => {
     const D = window.__riftboundDebug,
       P = D.peek(),
       me = P.player,
@@ -177,6 +177,42 @@ async function solo() {
     out.left = !prog.war.side;
     D.step(dt);
     out.peace = men().every((e) => e.friend);
+    const retained = prog.war.renown;
+    talk(
+      P.people.find((o) => o.job === 'envoy'),
+      'leave',
+    );
+    if (!retained || prog.war.renown !== retained) throw Error('duplicate leave charged the party twice');
+    // Near the end of exploration, accepting the order must reserve the correct number of new rings.
+    const { currentOrder, takeOrder, didService, ordersTalk } = await import('/src/player/service.js');
+    const { windRings } = await import('/src/world/sky.js');
+    const duty = (step, remaining, flying = true) => {
+      Object.assign(prog.war, { side: 'sun', step, active: false, have: 0 });
+      prog.skyborne = flying;
+      prog.rings = windRings.slice(0, -remaining).map((q) => q.id);
+      takeOrder();
+    };
+    for (const [step, remaining] of [
+      [5, 6],
+      [9, 9],
+    ]) {
+      duty(step, remaining);
+      for (const [i, q] of windRings.slice(-remaining).entries()) {
+        prog.rings.push(q.id);
+        didService('ring');
+        const order = currentOrder();
+        if (order.deed !== 'ring' || order.goal !== remaining || order.have !== i + 1)
+          throw Error('ring order changed mid-flight');
+        ordersTalk();
+        if (prog.war.step !== step + Number(i + 1 === remaining)) throw Error('incorrect ring order turn-in');
+      }
+    }
+    duty(9, 8);
+    if (currentOrder().deed !== 'banner') throw Error('assigned more new rings than remain');
+    duty(5, 10, false);
+    prog.skyborne = true;
+    didService('banner');
+    if (currentOrder().deed !== 'banner' || currentOrder().have !== 1) throw Error('unlocking wings changed active order');
     return out;
   });
   await b.close();

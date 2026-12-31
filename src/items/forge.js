@@ -18,6 +18,8 @@ import { weapons, weaponBase } from '../player/armory.js';
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
+import { BAG_LIMIT } from '../core/validation.js';
+import { compact, plain } from '../core/messages.js';
 import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency, pay } from './loot.js';
 import { frontQuests, milestoneXP, gainXp, progress } from '../player/progress.js';
@@ -33,7 +35,7 @@ export function greatLock(set) {
   );
   if (pieces.some((it) => it.twoHanded)) return 'Owned';
   if (!['mainhand', 'offhand'].every((slot) => pieces.some((it) => it.equipSlot === slot))) return 'Collect both hand pieces';
-  if (bag.length >= 10000) return 'Bag full';
+  if (bag.length >= BAG_LIMIT) return 'Bag full';
   return '';
 }
 export const forgeCosts = [
@@ -65,8 +67,12 @@ export const masterworkLock = (pattern, p) =>
 export const craftLock = (tier, p) => (tier === 2 && !victories(p) ? 'Clear a dungeon or boss' : '');
 export const enchantLock = (it) => ((it.enchant || 0) >= MOST_ENCHANTS ? 'Fully enchanted' : '');
 export const canSalvage = (it) => !!it.equipSlot && salvageGold(it) > 0 && !it.effect && !it.order && !it.set;
+// Compare exactly what a guest sees and keep the quote structured through transport.
+// The bag size also protects against a second click consuming an identical neighbour.
+export const salvageQuote = (it) => [bag.length, plain(compact(it))];
 export function frontAction(a) {
   if (!state.started || state.dead) return;
+  if (bag.length >= BAG_LIMIT && ['order', 'masterwork', 'great', 'weapon', 'craft'].includes(a.op)) return toast('BAG FULL');
   const p = progress();
   switch (a.op) {
     case 'travel': {
@@ -154,10 +160,20 @@ export function frontAction(a) {
       break;
     }
     case 'salvage': {
-      if (!atForge()) return;
-      const i = bag.findIndex((it) => it.id === a.id && canSalvage(it));
-      if (i < 0) return;
-      const it = bag.splice(i, 1)[0];
+      // Heroes can bring matching serials through a shared chest. Check both the
+      // slot and what was shown before destroying anything, including on a retry.
+      if (!atForge() || !Number.isInteger(a.index)) return;
+      const it = bag[a.index];
+      if (
+        !it ||
+        plain(it.id) !== plain(a.id) ||
+        !canSalvage(it) ||
+        JSON.stringify(salvageQuote(it)) !== JSON.stringify(a.quote)
+      ) {
+        uiChanged('frontRefresh');
+        return toast('BAG CHANGED · CHOOSE AGAIN');
+      }
+      bag.splice(a.index, 1);
       grantCurrency('coin', salvageGold(it));
       break;
     }
@@ -166,6 +182,7 @@ export function frontAction(a) {
       const it = gear[a.id];
       if (!it || enchantLock(it) || !pay(enchantCost(it))) return;
       it.enchant = (it.enchant || 0) + 1;
+      it.stats ??= {}; // Early equipment could have no stat block.
       for (const k in ENCHANT) it.stats[k] = (it.stats[k] || 0) + ENCHANT[k];
       wornStats(ENCHANT.attack, ENCHANT.vitality);
       uiChanged('gear');

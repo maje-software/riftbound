@@ -23,7 +23,7 @@ const setup = (page) =>
     };
     const { interactHint } = await import('/src/player/interact.js');
     const { personById } = await import('/src/quests/people.js');
-    const { asPlayer, slots, player, state } = await import('/src/core/state.js');
+    const { asPlayer, slots, player, state, bag } = await import('/src/core/state.js');
     const { aerie: w, dens, denAt } = await import('/src/world/bellCaves.js');
     const { teleportTo } = await import('/src/player/teleport.js');
     const { enemies } = await import('/src/world/map.js');
@@ -39,7 +39,7 @@ const setup = (page) =>
     window.K = {
       w,
       joined: () => slots.length === 2 && slots.every((s) => s.avatar.originLocked),
-      hintFor: (i) => asPlayer(slots[i], interactHint),
+      hasMantle: () => bag.some((item) => item.name === 'Wyrmheart Mantle'),
       den,
       player,
       state,
@@ -81,13 +81,7 @@ const wipe = async () => {
 const pull = async (mode = 'hunt') => {
   await host.evaluate(() => K.warp(K.den.gate));
   await both(() => Math.hypot(K.player.x - K.den.gate.x, K.player.y - K.den.gate.y) < 20);
-  // A wipe can return personal Wyrmheart loot to the door. Pick it up before using the gate.
-  for (const [i, page] of [host, guest].entries()) {
-    if (await host.evaluate((n) => K.hintFor(n).startsWith('E · TAKE '), i)) {
-      await page.keyboard.press('e');
-      await host.waitForFunction((n) => K.hintFor(n).includes('KILN'), {}, i);
-    }
-  }
+  await both(() => K.interactHint().startsWith('E · KILN OF KINGS'));
   await host.keyboard.press('e');
   await host.waitForFunction(() => K.inside());
   await guest.waitForFunction(
@@ -128,6 +122,11 @@ try {
     if (mode === 'hydra') {
       await both(() => K.heard.includes('Vorrakai-Aftershock'));
       await wipe();
+      // Personal loot follows each survivor out on a later update. Confirm both
+      // pickups at the waystone so neither can consume the E meant for the door.
+      await both(() => K.interactHint() === 'E · TAKE Wyrmheart Mantle');
+      for (const page of [host, guest]) await page.keyboard.press('e');
+      await both(() => K.hasMantle());
       await pull('hydra');
       await both(() => K.heard.filter((c) => c === 'Vorrakai-Heart').length === 2);
     }

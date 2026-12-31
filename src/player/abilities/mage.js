@@ -6,6 +6,8 @@ import { player, state } from '../../core/state.js';
 import { flashFx, foesNear, shoot, slow, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
+export const deepFreezeRadius = (tal) => (115 + tal[0] * 25) * 1.3;
+
 export const mage = [
   function arcaneBolt({ tal, scenery }) {
     shoot(player.face, 560 + tal[1] * 45, {
@@ -19,7 +21,7 @@ export const mage = [
     });
   },
   function deepFreeze({ tal, power }) {
-    const radius = (115 + tal[0] * 25) * 1.3;
+    const radius = deepFreezeRadius(tal);
     quenchArea(player, radius);
     for (const t of foesNear(player.x, player.y, radius)) {
       elementHit(t, (18 + tal[1] * 8) * power, 1, 'frost');

@@ -92,6 +92,7 @@ const STORES = [
   tonic('stone', { marks: 3 }),
   {
     art: 'satchel',
+    bundleTonic: 'bigheal',
     name: 'Field medic’s satchel',
     desc: 'Three Greater Healing Draughts. Share a 12 second cooldown.',
     cost: { coin: 42 },
@@ -304,6 +305,7 @@ export const VENDORS = {
       },
       {
         art: 'parcel',
+        randomGear: true,
         name: 'A wrapped something',
         desc: '85% Common · 15% Rare',
         cost: { coin: 25 },
@@ -311,6 +313,7 @@ export const VENDORS = {
       },
       {
         art: 'coffer',
+        randomGear: true,
         name: 'The box that hums',
         desc: '99% Rare · 1% Epic',
         cost: { coin: 70, frostCrystal: 2 },

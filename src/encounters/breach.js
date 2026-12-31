@@ -56,7 +56,8 @@ const cycle = ['rift', 'fire', 'storm'];
 const people = new Map();
 const owns = (e) => e.kind === 'riftWraith' || e.kind === 'emberWraith';
 const distance = (a, c) => Math.hypot(a.x - c.x, a.y - c.y);
-export const onFront = (p) => onGround(p) && p.x > 0 && p.x < OVERWORLD_WIDTH;
+// The signal card, pin, hazards and host all agree on who is beyond the starter walls.
+export const onFront = (p) => onGround(p) && p.x > 0 && p.x < OVERWORLD_WIDTH && !inStartingZone(p.x, p.y);
 const grounded = (p) => onFront(p) && !(p.fallT > 0 || p.alt > 0.3 || leaps(p));
 const open = () => b.mode === 'warning' || b.mode === 'active';
 let nextCast = 0,
@@ -74,8 +75,6 @@ export const writeSeal = () => Math.ceil(sealRest);
 export function readSeal(left) {
   sealRest = Number.isFinite(left) && left >= 0 ? Math.min(left, SEAL_REST) : SEAL_REST;
 }
-// Nobody in a starting zone hears of a crisis or draws one towards them.
-const exposed = (a) => onFront(a) && !inStartingZone(a.x, a.y);
 const here = (r) => alivePlayers().filter((s) => onFront(s.avatar) && distance(s.avatar, b) < r);
 const clear = (x, y, r) =>
   x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
@@ -134,7 +133,7 @@ function phase(mode, seconds) {
   Object.assign(b, { mode, elapsed: 0, remaining: seconds });
 }
 function prepare() {
-  const eligible = alivePlayers().filter((s) => exposed(s.avatar) && !s.avatar.fallT);
+  const eligible = alivePlayers().filter((s) => onFront(s.avatar) && !s.avatar.fallT);
   b.next = state.time + 3;
   if (!eligible.length || titan.mode === 'hunt' || titan.mode === 'roam') return;
   const type = cycle[b.serial % cycle.length];
@@ -379,7 +378,7 @@ export const breachFight = {
   id: 'breach',
   state: b,
   busy: () => false,
-  joins: (s) => b.mode !== 'idle' && exposed(s.avatar) && distance(s.avatar, b) < 2400,
+  joins: (s) => b.mode !== 'idle' && onFront(s.avatar) && distance(s.avatar, b) < 2400,
   owns,
   update,
   updateMob: advance,
@@ -397,7 +396,7 @@ export const breachFight = {
     if (open()) finish(false);
   },
   marks: () =>
-    open() && exposed(player) && !(b.type === 'storm' && b.mode === 'active')
+    open() && onFront(player) && !(b.type === 'storm' && b.mode === 'active')
       ? [[b.x, b.y, crises[b.type].colour, 8, crises[b.type].icon, crises[b.type].name]]
       : [],
 };

@@ -61,6 +61,8 @@ export const ranger = [
     const life = 40 + tal[0] * 10,
       damage = wolfDamage(tal, power),
       count = 1 + tal[2];
+    // A refund of Second Wolf must not renew an extra companion forever.
+    for (const m of pack.splice(count)) m.life = 0;
     for (const m of pack) {
       m.life = life;
       m.damage = damage;

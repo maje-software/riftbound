@@ -17,7 +17,7 @@ import { applyActions } from './actions.js';
 import { followPlayer } from './camera.js';
 import { DEATH_DURATION, pocketAt, whiteBorder } from './constants.js';
 import { report } from './failures.js';
-import { alivePlayers, anyoneOutside, everyoneDown, nearestAlive, ownerOf, pickAlive } from './party.js';
+import { alivePlayers, anyoneOutside, choosingHero, everyoneDown, nearestAlive, ownerOf, pickAlive } from './party.js';
 import { NET } from './session.js';
 import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state, worldPaused } from './state.js';
 import { fightOf, fights } from '../encounters/fights.js';
@@ -28,7 +28,7 @@ import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
 import { updateGarrisons } from '../enemies/garrisons.js';
 import { comeBack, putHome, updateMob } from '../enemies/mobs.js';
-import { awake, forgetAwake, lookAround, outOfSight, rests } from '../enemies/rest.js';
+import { awake, forgetAwake, lookAround, outOfSight, visitCreatures } from '../enemies/rest.js';
 import { attractLoot } from '../items/loot.js';
 import { guestUpdate } from '../net/guest.js';
 import { updateBladeContact } from '../player/combat.js';
@@ -125,7 +125,7 @@ function takeInput() {
 }
 function tickFallen(dt, allDown) {
   // Whoever fell last ends in a wipe. If that player has left, one of those who wait for help takes over.
-  if (allDown && slots.every((s) => s.sim.downed)) asPlayer(slots[0], endDowned);
+  if (allDown && slots.every((s) => s.sim.downed || choosingHero(s))) asPlayer(slots[0], endDowned);
   for (const s of slots)
     if (s.sim.dead)
       asPlayer(s, () => {
@@ -198,16 +198,14 @@ function tickPlayers(dt) {
 }
 // Creatures far away from everybody rest: the world is much larger than anybody can see. One that fails stands still.
 function tickCreatures(dt) {
-  lookAround(); // the players have moved
   const someoneOutside = anyoneOutside();
-  for (const en of enemies) {
-    if (rests(en)) continue;
+  visitCreatures((en) => {
     try {
       tickCreature(en, dt, someoneOutside);
     } catch (error) {
       report('creature ' + (en.name || en.kind), error);
     }
-  }
+  });
 }
 function tickCreature(en, dt, someoneOutside) {
   if (en.practice) return;

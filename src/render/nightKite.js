@@ -41,9 +41,9 @@ function wing(t, side, winding, fold) {
 export function drawNightKite(e) {
   const t = state.time,
     fold = e.act === 'swoop' ? 1 : 0;
-  const wind = e.act && e.act !== 'jab' ? clamp(1 - (e.strikeAt - t), 0, 1) : 0;
-  const charge = e.act === 'jab' ? sin(clamp((e.jabUntil - t) / 0.23, 0, 1) * PI) : 0;
-  const arrival = clamp(e.arrival / 1.2, 0, 1);
+  const wind = e.act && e.act !== 'jab' ? clamp(1 - ((e.strikeAt ?? t) - t), 0, 1) : 0;
+  const charge = e.act === 'jab' ? sin(clamp(((e.jabUntil ?? t) - t) / 0.23, 0, 1) * PI) : 0;
+  const arrival = clamp((e.arrival ?? 0) / 1.2, 0, 1);
   const k = 1 - e.hp / e.max;
   g.save();
   g.translate(e.x, e.y);

@@ -261,6 +261,48 @@ try {
     check(at() === k + W.ROW * 3, 'stale travel rejected');
   });
   assert.equal(await page.evaluate((i) => F.scenery[i].hp, saved), 0);
+  // Old worlds could put an entire town on the future site of The Unmaking.
+  await page.evaluate(async () => {
+    const { vortex, inVortex } = await import('/src/world/vortex.js');
+    const { setupVortex } = await import('/src/world/vortexSurvey.js');
+    const { breakSeals } = await import('/src/world/breach.js');
+    const { helix } = await import('/src/world/helix.js');
+    const { chestAt, ensureChest } = await import('/src/world/coffers.js');
+    const { giveTonic } = await import('/src/items/tonics.js');
+    const { openStation, townAction } = await import('/src/player/settle.js');
+    const { x, y } = vortex,
+      k = W.keyAt(x, y);
+    setupVortex({ x: 10, y: -400 });
+    check(vortex.ready && vortex.x === x && vortex.y === y, 'do not trust an imported breach site');
+    moveToCell(k);
+    check(!inVortex(x, y) && !C.collides(x, y, 12), 'premature breach');
+    check(B.preview(B.orderAt('coffer', x, y)).error === 'Keep this landmark clear', 'reserve the future lip');
+    const exit = W.keyAt(x, y + vortex.ry + 76);
+    moveToCell(exit);
+    check(B.preview(B.orderAt('wall', W.midX(exit), W.midY(exit))).error === 'Keep this landmark clear', 'reserve evacuation');
+    W.change(k, { prop: 'coffer' });
+    giveTonic('swift');
+    const index = S.bag.findIndex((it) => it.tonic === 'swift');
+    check(index >= 0, 'storage fixture');
+    ensureChest(k).items.push(...S.bag.splice(index, 1));
+    check(P.saveCampaign() && !H.readSlot().unmaking, 'save an old chest without a site override');
+    W.restoreWorks();
+    check(P.restoreSavedCampaign(true), 'restore previous campaign');
+    check(vortex.ready && helix.unmaking && (vortex.x !== x || vortex.y !== y), 'move the breach, never the chest');
+    const site = { ...helix.unmaking };
+    breakSeals();
+    check(inVortex(site.x, site.y) && !C.collides(site.x, site.y + vortex.ry + 76, 18), 'safe new breach rim');
+    check(!C.collides(W.midX(k), W.midY(k), 16) && chestAt(k)?.items[0]?.tonic === 'swift', 'reachable chest after breach');
+    moveToCell(k);
+    openStation(W.tile(k));
+    townAction({ op: 'takeAll', version: chestAt(k).version, k, prop: 'coffer' }, P.saveCampaign);
+    check(!chestAt(k).items.length && S.bag.some((it) => it.tonic === 'swift'), 'recover original inventory');
+    W.change(k, { prop: '' });
+    check(P.saveCampaign(), 'save relocated breach after removing the chest');
+    delete helix.unmaking;
+    helix.unsealed = false;
+    check(P.restoreSavedCampaign(true) && inVortex(site.x, site.y) && !inVortex(x, y), 'preserve location after reload');
+  });
   assert.deepEqual(errors, []);
   console.log('Gather, mining, movement, shaft, tunnel, door, tools, forge and restore passed.');
 } finally {

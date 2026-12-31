@@ -8,6 +8,7 @@ import { report } from '../core/failures.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { ABYSS } from './sets.js';
 import { bossIds } from './regalia.js';
 import { drink } from './tonics.js';
@@ -46,6 +47,19 @@ function makeRelic(base, rarity) {
     stats: Object.fromEntries(Object.entries(base.stats).map(([k, v]) => [k, Math.round(v * mult * (0.9 + simRng() * 0.2))])),
   };
 }
+// One-time quest and encounter rewards must survive even if the bag filled since the last interaction.
+// Keep the same item and serial, including any name or lore assigned by the caller afterwards.
+function deliver(it, from, temporary) {
+  if (from) return leaveEquipment(from, it, temporary);
+  if (bag.length >= BAG_LIMIT) {
+    (progress().pendingItems ??= []).push(it);
+    toast('BAG FULL · REWARD HELD UNTIL YOU MAKE ROOM');
+  } else {
+    bag.push(it);
+    uiChanged('bag');
+  }
+  return it;
+}
 export function addRelic(base, rarity, from = null) {
   const it = makeRelic(base, rarity);
   identifyRelic(it);
@@ -56,10 +70,7 @@ export function addRelic(base, rarity, from = null) {
   }
   fitDrop(it, player.classId);
   affinity(it, player.classId);
-  if (from) return leaveEquipment(from, it);
-  bag.push(it);
-  uiChanged('bag');
-  return it;
+  return deliver(it, from);
 }
 // Fixed-stat recipes and shop wares keep their class affinity and never roll random bonuses.
 export function grantPattern(base, rarity, from = null, temporary = false) {
@@ -70,10 +81,7 @@ export function grantPattern(base, rarity, from = null, temporary = false) {
     fitDrop(it, id);
     affinity(it, id);
   }
-  if (from) return leaveEquipment(from, it, temporary);
-  bag.push(it);
-  uiChanged('bag');
-  return it;
+  return deliver(it, from, temporary);
 }
 export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
 export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
@@ -83,6 +91,7 @@ export function equipRelic(i, other = false, target) {
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   const slot = equipmentSlot(player.classId, gear, it, other, target);
+  if (target != null && target !== slot) return;
   const why = weaponLock(player.classId, it, slot, gear);
   if (why) return toast(why.toUpperCase());
   const changes = gearChange(slot, it);
@@ -91,7 +100,7 @@ export function equipRelic(i, other = false, target) {
     const old = gear[key];
     if (old) displaced.push({ ...old, equipSlot: old.equipSlot || family(key), rarity: old.rarity || 'Common' });
   }
-  if (bag.length - 1 + displaced.length > 10000) return toast('MAKE ROOM IN YOUR BAG FIRST');
+  if (bag.length - 1 + displaced.length > BAG_LIMIT) return toast('MAKE ROOM IN YOUR BAG FIRST');
   wear(changes);
   bag.splice(i, 1, ...displaced);
   notifyKit('EQUIPPED · ' + it.name);
@@ -100,13 +109,14 @@ export function equipRelic(i, other = false, target) {
 export function removeCloak() {
   const it = gear.cloak;
   if (!it || state.dead || state.downed) return;
+  if (bag.length >= BAG_LIMIT) return toast('BAG FULL');
   replaceGear('cloak', null);
   bag.push({ ...it, equipSlot: 'cloak' });
   notifyKit('IN YOUR BAG · ' + it.name);
 }
 export function removeAccessory(slot) {
   if ((!paired(family(slot)) && slot !== 'offhand') || !gear[slot] || state.dead || state.downed) return;
-  if (bag.length >= 10000) return toast('BAG FULL');
+  if (bag.length >= BAG_LIMIT) return toast('BAG FULL');
   const it = gear[slot];
   replaceGear(slot, null);
   bag.push({ ...it, equipSlot: it.equipSlot || family(slot) });

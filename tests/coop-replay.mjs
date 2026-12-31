@@ -246,7 +246,18 @@ const result = await page.evaluate(() => {
   D.interact();
   D.use(null);
   const inArena = (e) => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r;
-  step(75, both(fighterFor(S1, null, inArena), fighterFor(S2, null, inArena)));
+  // Keep both heroes in the fight during wave breaks. Without a target, repeated dashes
+  // along the previous aim can carry the entire party out of the arena after one wave.
+  const arenaFight = both(fighterFor(S1, null, inArena), fighterFor(S2, null, inArena));
+  step(75, (i) => {
+    arenaFight(i);
+    if (i % 10) return;
+    for (const s of [S1, S2]) {
+      if (s.sim.dead || Math.hypot(s.avatar.x - P.arena.x, s.avatar.y - P.arena.y) <= P.arena.r * 0.62) continue;
+      D.use(s.id);
+      D.moveTo(P.arena.x, P.arena.y);
+    }
+  });
   tp(P.arena.x + P.arena.r + 200, P.arena.y);
   step(1);
 
@@ -312,7 +323,7 @@ want(c.farAwayPlayer.bloodState === 'fighting', 'Blood God fight broke when play
 want(c.farAwayPlayer.nullState === 'dormant', 'NULL was summoned during the Blood God fight');
 want(s.bloodState === 'defeated', 'Amathis was not defeated together');
 want(s.ritual === 'defeated', "N'Zhaloth was not defeated together");
-want(s.arenaBestWave >= 1, 'no arena wave cleared together');
+want(s.arenaBestWave >= 5, 'fewer than five arena waves cleared together');
 want(result.peak.voidRings > 0, 'NULL was never summoned');
 want(s.player1.level > 1 && s.player2.level > 1, 'both players should have levelled up');
 want(result.stats[1].hurt > 0 && result.stats[2].hurt > 0, 'both players should have taken damage');

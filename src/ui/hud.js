@@ -7,7 +7,7 @@ import { rushReady, rushWindow } from '../player/rush.js';
 import { otherLayer } from '../world/layers.js';
 import { placeHere } from './places.js';
 import { prettyKey, withKeys } from './bindings.js';
-import { safe } from './html.js';
+import { safe, setText } from './html.js';
 import { incomingShape } from '../combat/shapes.js';
 import { playSfx as alertSound } from '../audio/audio.js';
 import { renderRecap } from './recap.js';
@@ -48,20 +48,20 @@ export const fillBar = (el, share) => (el.style.transform = `scaleX(${clamp(shar
 function updateDungeonHud() {
   const el = document.getElementById('dungeonHud'),
     inside = dungeonInside(player.x, player.y);
-  el.hidden = !inside;
+  el.toggleAttribute('hidden', !inside);
   if (!inside) return;
   const r = dungeonRooms[dungeon.stage],
     e = enemies.find((e) => e.dungeonBoss && e.hp > 0);
-  el.querySelector('b').textContent = dungeon.mode === 'complete' ? 'THE COVENANT RESTORED' : r.name.toUpperCase();
-  el.querySelector('small').textContent = e
+  setText(el.querySelector('b'), dungeon.mode === 'complete' ? 'THE COVENANT RESTORED' : r.name.toUpperCase());
+  setText(el.querySelector('small'), e
     ? r.title + ' · ' + count(e.hp) + ' / ' + count(e.max) + ' HP'
     : dungeon.mode === 'trash'
       ? 'Guardians remaining: ' + enemies.filter((e) => e.dungeonMob && e.hp > 0).length
       : dungeon.mode === 'complete'
         ? 'Return through the portal'
-        : withKeys('Approach the marked circle and press E');
+        : withKeys('Approach the marked circle and press E'));
   fillBar(el.querySelector('.fill'), e ? e.hp / e.max : 0);
-  el.querySelector('em').textContent = dungeon.subtitleUntil > state.time ? dungeon.subtitle : '';
+  setText(el.querySelector('em'), dungeon.subtitleUntil > state.time ? dungeon.subtitle : '');
 }
 let toastLeft = 0; // seconds
 export function showToast(t) {
@@ -141,8 +141,8 @@ function dressSlot(u, i, cost, recovery) {
   const { b } = u,
     card = skillCard(classOf(), i);
   b.classList.toggle('specialised', !!path);
-  b.querySelector('b').textContent = card.name;
-  b.querySelector(':scope > span:not(.skill-art)').textContent = card.label.split(' · ')[1];
+  setText(b.querySelector('b'), card.name);
+  setText(b.querySelector(':scope > span:not(.skill-art)'), card.label.split(' · ')[1]);
   b.querySelector('.skill-art').style.setProperty('background', emblem(card.icon) + ' center/cover', 'important');
   b.setAttribute('aria-label', card.label);
   const branch = path ? ` · ${pathTalent(i).name} · ${pathTalent(i).text}` : '';
@@ -233,7 +233,7 @@ export function updateSkillHud() {
   const chain = document.getElementById('emberRush');
   const ready = rushReady(1);
   const left = (ready ? player.rushUntil : player.chainUntil) - state.time;
-  chain.hidden = !(left > 0) || state.dead || !!player.voyage;
+  chain.toggleAttribute('hidden', !(left > 0) || state.dead || !!player.voyage);
   if (!chain.hidden) {
     const line = ready ? 'Ember Rush  ·  Free skill  ·  ' + Math.ceil(left) + 's' : 'Ember Rush  ·  ' + player.embers + ' / 3';
     if (chain.textContent !== line) chain.textContent = line;
@@ -244,22 +244,22 @@ export function updateSkillHud() {
 const ritualCount = document.getElementById('ritualCount');
 function updateExpansionHud() {
   const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder && player.y < SOUTHLANDS;
-  arenaHud.hidden = !inZone && arena.state === 'idle';
+  arenaHud.toggleAttribute('hidden', !inZone && arena.state === 'idle');
   if (!arenaHud.hidden) {
     const resting = arena.state === 'rest', active = arena.state !== 'idle';
     const wave = arena.wave + Number(resting);
-    document.getElementById('shadowStatus').textContent = active
+    setText(document.getElementById('shadowStatus'), active
       ? 'WAVE ' + wave + ' · ' + (arena.trialName || 'Black Death').toUpperCase()
-      : 'THE SHADOW WASTES';
-    document.getElementById('shadowInfo').textContent = !active
+      : 'THE SHADOW WASTES');
+    setText(document.getElementById('shadowInfo'), !active
       ? 'Arena altar · Death Knight on wave ' + ACTS + ' · Best ' + arena.best
       : resting
         ? 'Next wave in ' + Math.ceil(arena.wait) + 's · Leave to retreat'
         : enemies.filter((e) => e.arenaMob && e.hp > 0).length + ' left · ' +
-          (isDuel(wave) ? 'Best cleared ' + arena.best : 'Champion on wave ' + (wave + ACTS - wave % ACTS));
+          (isDuel(wave) ? 'Best cleared ' + arena.best : 'Champion on wave ' + (wave + ACTS - wave % ACTS)));
   }
   const el = document.getElementById('walletHud');
-  if (el) el.textContent = `◈ ${lootState.coins} gold`;
+  if (el) setText(el, `◈ ${lootState.coins} gold`);
 }
 const walletEl = document.createElement('div');
 // THE PALE EXILE — white ash beyond the Shadow Wastes.
@@ -268,14 +268,15 @@ const bossCard = document.getElementById('bossCard');
 function updateBossCard() {
   let bar = null;
   for (const f of fights()) bar ||= f.bar?.();
-  bossCard.hidden = !bar;
+  bossCard.toggleAttribute('hidden', !bar);
   if (!bar) return;
   bossCard.classList.toggle('helix', !!bar.helix);
   bossCard.classList.toggle('angry', !!bar.angry);
   bossCard.classList.toggle('spirit', !!bar.spirit);
-  bossCard.querySelector('.kicker').textContent = bar.title;
-  bossCard.querySelector('.status').textContent = bar.status;
-  bossCard.querySelector('.bar').dataset.hp = Math.ceil(clamp(bar.share, 0, 1) * 100) + '%';
+  setText(bossCard.querySelector('.kicker'), bar.title);
+  setText(bossCard.querySelector('.status'), bar.status);
+  const rail = bossCard.querySelector('.bar'), hp = Math.ceil(clamp(bar.share, 0, 1) * 100) + '%';
+  if (rail.dataset.hp !== hp) rail.dataset.hp = hp;
   fillBar(bossCard.querySelector('.fill'), bar.share);
   const parts = bar.parts || [],
     box = bossCard.querySelector('.parts');
@@ -284,7 +285,7 @@ function updateBossCard() {
   parts.forEach((p, i) => {
     const el = box.children[i];
     el.classList.toggle('dead', p.share <= 0);
-    el.querySelector('em').textContent = p.name;
+    setText(el.querySelector('em'), p.name);
     fillBar(el.querySelector('b'), p.share);
     el.querySelector('b').style.background = p.color || '';
   });
@@ -293,16 +294,16 @@ const paleHud = document.getElementById('paleHud');
 function updatePaleHud() {
   const v = voidEncounter;
   const show = player.x >= whiteBorder && player.x < sporeBorder && player.y < SOUTHLANDS;
-  paleHud.hidden = !show;
+  paleHud.toggleAttribute('hidden', !show);
   if (!show) return;
-  document.getElementById('paleInfo').textContent =
+  setText(document.getElementById('paleInfo'),
     v.state === 'dormant'
       ? 'Circle the black altar · ' + Math.min(100, Math.round((Math.abs(v.orbit) / CIRCLED) * 100)) + '%'
       : v.state === 'recovering'
         ? 'Evolution ' + (v.victories + 1) + ' · ' + Math.ceil(v.returnIn) + 's · ' + count(v.profile.hp) + ' HP'
         : v.state === 'summoning'
           ? 'The circle is complete'
-          : 'Escape the gravity wells · Dodge the rings';
+          : 'Escape the gravity wells · Dodge the rings');
 }
 // The whole HUD is derived from the state, ~10 times per second.
 let hudNextAt = 0;
@@ -324,12 +325,12 @@ export function renderHud() {
   const place = placeHere();
   sayPurpose(place);
   updateFirstFlight();
-  ritualCount.parentElement.hidden = !(
+  ritualCount.parentElement.toggleAttribute('hidden', !(
     ritual.state === 'fighting' ||
     ritual.state === 'summoning' ||
     (ritual.awake && ritual.state === 'hunting')
-  );
-  ritualCount.textContent =
+  ));
+  setText(ritualCount,
     ritual.state === 'summoning'
       ? 'The seal is broken…'
       : ritual.state === 'fighting'
@@ -338,10 +339,10 @@ export function renderHud() {
           ? 'The God Beneath is banished'
           : state.time < state.ritualRetryAt
             ? 'The God Beneath will return'
-            : `Dogmonkeys slain: ${ritual.kills} / 10`;
+            : `Dogmonkeys slain: ${ritual.kills} / 10`);
   updateBossCard();
   if (state.downed) {
-    document.getElementById('hptext').textContent = `0 / ${player.max}`;
+    setText(document.getElementById('hptext'), `0 / ${player.max}`);
     fillBar(document.getElementById('health'), 0);
     document.getElementById('hint').classList.remove('show');
   }
@@ -352,17 +353,17 @@ export function renderHud() {
   updateFlyHint();
   // Player stats, interaction hint. In co-op the world goes on behind an open window, where E answers something else.
   const hint = state.talentsPaused ? '' : withKeys(interactHint());
-  document.getElementById('hint').textContent = hint;
+  setText(document.getElementById('hint'), hint);
   document.getElementById('hint').classList.toggle('show', !!hint);
-  document.getElementById('hptext').textContent = `${Math.ceil(player.hp)} / ${player.max}`;
+  setText(document.getElementById('hptext'), `${Math.ceil(player.hp)} / ${player.max}`);
   fillBar(document.getElementById('health'), player.hp / player.max);
-  document.getElementById('enText').textContent = Math.floor(player.energy) + '%';
+  setText(document.getElementById('enText'), Math.floor(player.energy) + '%');
   const emberLabel = document.getElementById('emberLabel');
-  emberLabel.textContent = player.emberRegenBuff > 0 ? `EMBER +20% · ${Math.ceil(player.emberRegenBuff)}s` : 'EMBER CHARGE';
+  setText(emberLabel, player.emberRegenBuff > 0 ? `EMBER +20% · ${Math.ceil(player.emberRegenBuff)}s` : 'EMBER CHARGE');
   emberLabel.style.color = player.emberRegenBuff > 0 ? '#a5ffb9' : '';
   fillBar(document.getElementById('energy'), player.energy / 100);
-  document.getElementById('levelText').textContent = player.level;
-  document.getElementById('xpText').textContent = `${player.xp} / ${player.nextXp} XP`;
+  setText(document.getElementById('levelText'), player.level);
+  setText(document.getElementById('xpText'), `${player.xp} / ${player.nextXp} XP`);
   fillBar(document.getElementById('xpbar'), player.xp / player.nextXp);
 }
 // The tasks that are going on, below the main purpose.
@@ -401,7 +402,7 @@ function announceZone([title, line = '', live = false]) {
   if (lastZone === zone) return;
   lastZone = zone;
   arrivalFade?.cancel();
-  arrival.hidden = false;
+  arrival.toggleAttribute('hidden', false);
   arrivalFade = arrival.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 5000, duration: 600, easing: 'ease-out', fill: 'forwards' });
   arrivalFade.onfinish = ({ target }) => {
     if (target !== arrivalFade) return;
@@ -413,7 +414,7 @@ function announceZone([title, line = '', live = false]) {
 function updateFlyHint() {
   const hint = document.getElementById('flyHint'),
     flies = progress().skyborne || freeFlight;
-  hint.hidden = !flies;
+  hint.toggleAttribute('hidden', !flies);
   if (!flies) return;
   const help = ' · Hold ' + prettyKey(' ') + ' to fly · Hold ' + prettyKey('6') + ' to ascend';
   if (hint.textContent !== help) hint.textContent = help;

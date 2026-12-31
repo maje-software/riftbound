@@ -29,7 +29,7 @@
 
 ### Shared terrain
 
-The [join revision](../src/net/joinSeed.js) is `orison-33`. A guest submits a tool and target through the action queue. The host checks the slot, reach, site state, occupancy and price before applying a stroke. Terrain orders carry the previous packed cell and upgrades carry the previous rank. A stale order cannot charge the party for a competing change. A repeated harvest also has to find a live resource.
+The [join revision](../src/net/joinSeed.js) is `orison-34`. A guest submits a tool and target through the action queue. The host checks the slot, reach, site state, occupancy and price before applying a stroke. Terrain orders carry the previous packed cell and upgrades carry the previous rank. A stale order cannot charge the party for a competing change. A repeated harvest also has to find a live resource.
 
 [Earthworks](../src/world/earthworks.js) indexes 60-unit squares by 720-unit chunks. Use `naturalZ` to target the original footprint and `terrainZ` to stand on its edited surface. Never reorder the floor, prop or roof tables. Each optional campaign `works` record holds shared stock and alternating cell IDs and packed states. Negative keys identify exhausted resource nodes. Preserve obstacle and island prop ordering. The deepest mined layer survives backfill to prevent repeat ore rewards. Older campaigns start with an empty grid. The archive rejects duplicate records and incomplete ladder pairs.
 
@@ -169,3 +169,7 @@ The ORISON verification compared fresh replays in two isolated copies. The updat
 Use [the conversion script](../scripts/orison-audio.mjs) from the repository root with `node scripts/orison-audio.mjs <masters-directory>` and FFmpeg installed. It checks the original WAV hashes and compares every decoded 24-bit sample with the exact slice. The game assets are `public/assets/music/orison-{awakening,calculation,warning,annihilation}.flac`. Keep the original WAVs outside the project.
 
 The lethal hit on ORISON sets `helix.unsealed` and starts the shared `fall` timeline. The host [saves the flag](../src/save/campaign.js) independently of expedition checkpoints and visitor progress. [Older campaigns](../src/world/breach.js) inherit a recorded ORISON kill only if the flag is absent. A new expedition leaves the breach open. The host generates the horror population once from a separate seed stream and moves bystanders on the opening to the south rim. The host also resolves falls into the vortex, including guest landings.
+
+## Release quality pass
+
+The [audit and replay notes](quality-audit.md) cover the world revision, storage recovery, late guest snapshots, inventory capacity checks and measured rendering work. The protocol change affects joining a room. The campaign format is unchanged.

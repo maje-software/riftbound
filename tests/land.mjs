@@ -135,6 +135,33 @@ for (const seed of [12345, 999, 4242]) {
           bad.push(`road blocked at ${Math.round(p.x)},${Math.round(p.y)}`);
     for (const b of L.bridges)
       if (!reached(b.x, b.y, 25)) bad.push(`bridge at ${Math.round(b.x)},${Math.round(b.y)} cannot be reached`);
+    // Through traffic stays outside the new walls. Do not clear the Southern Road
+    // by leaving a second way out of a starter ward beside its Dawn Gate.
+    const { wards, insideWard } = await import('/src/world/dawnGate.js');
+    const { segmentHitsCircle } = await import('/src/core/math.js');
+    for (const w of wards) {
+      const { gate, sections } = w;
+      let gaps = 0;
+      for (const [i, a] of sections.entries()) {
+        if (!L.collides((a.x + a.x2) / 2, (a.y + a.y2) / 2, 14)) bad.push(w.home + ' has a walk-through wall');
+        const b = sections[(i + 1) % sections.length];
+        if (Math.hypot(b.x - a.x2, b.y - a.y2) < 0.01) continue;
+        gaps++;
+        if (Math.hypot((b.x + a.x2) / 2 - gate.x, (b.y + a.y2) / 2 - gate.y) > 0.01)
+          bad.push(w.home + ' has a gap away from its gate');
+      }
+      if (gaps !== 1 || L.collides(gate.x, gate.y, 14) || !reached(gate.x, gate.y, 25)) bad.push(w.home + ' gate blocked');
+      const trapped = (x, y, r = 14) =>
+        Math.abs(x - w.x) < w.width + 300 &&
+        Math.abs(y - w.y) < Math.max(w.north, w.south) + 300 &&
+        sections.some((s) => segmentHitsCircle(s.x, s.y, s.x2, s.y2, x, y, s.r + r));
+      for (const e of [...P.enemies, ...P.cows])
+        if (trapped(e.x, e.y, e.r) || trapped(e.homeX, e.homeY, e.r))
+          bad.push(`${e.kind || 'cow'} spawns inside ${w.home}'s wall at ${e.x},${e.y}`);
+      if (w.home === 'cairn' || w.home === 'glade')
+        for (const road of L.roads)
+          if (road.points.some((p) => insideWard(w, p))) bad.push('trade road runs through ' + w.home);
+    }
     // The village where every new human starts, seen from the hero (nothing has moved the camera with ?manual), then the count.
     (await import('/src/core/camera.js')).followPlayer();
     D.render();

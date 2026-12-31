@@ -168,6 +168,17 @@ try {
     D.render();
     D.step(1 / 60, 250);
     if (minions.some((m) => m.hunt > 0)) throw Error('rally timeout');
+    // After refunding Second Wolf, a rally can renew only one wolf. Storm of Talons keeps its own companion.
+    const { summon } = await import('/src/player/minions.js');
+    summon('wolf', 'talons', 1, 12, 15, 4);
+    skills[2].talents[2] = 0;
+    state.skillCooldowns[2] = 0;
+    player.energy = 100;
+    cast(2);
+    D.step(1 / 60, 1);
+    const pack = minions.filter((m) => m.source === 'pack');
+    if (pack.length !== 1 || pack[0].id !== ids[0] || pack[0].hunt <= 0) throw Error('extra wolf renewed after refund');
+    if (!minions.some((m) => m.source === 'talons' && m.life > 11 && m.life < 12)) throw Error('rally changed ultimate wolf');
     toggleTargets();
     if (enemies.length) throw Error('target cleanup');
   });

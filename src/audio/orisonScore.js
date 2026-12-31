@@ -1,5 +1,6 @@
 // One Web Audio origin per movement. The host determines when combat starts and when it changes forms.
 import { address, addressEnd, annihilationLead, knocking } from '../world/helix.js';
+import { lastWords } from '../encounters/helixVoice.js';
 import { blows } from './underSeal.js';
 import { rate } from './orisonLibrary.js';
 
@@ -38,6 +39,38 @@ function cueSource(audio, buffer, cue, origin, now) {
   source.connect(gain).connect(audio[bus]);
   source.start(when, offset / buffer.sampleRate);
   return { source, gain, when, bus, end: loop ? Infinity : when + (buffer.length - offset) / buffer.sampleRate };
+}
+
+// The masters have already been released when the seals break. Keep the three
+// short closing lines on the caption clock even after a pause, mute or late decode.
+export function followLastWords(audio, elapsed, clip, lineBuffer) {
+  if (elapsed < 0 && !audio.lastWords) return false;
+  const line = lastWords.findLast(([at]) => at <= elapsed);
+  let take = audio.lastWords;
+  if (take && take.line !== line) {
+    take.node?.source.stop();
+    take.node?.gain.disconnect();
+    audio.lastWords = take = null;
+  }
+  if (!line) return false;
+  const [at, key] = line,
+    file = 'voice/helix-' + key;
+  if (!take) {
+    take = audio.lastWords = { line };
+    clip(file);
+  }
+  const now = audio.ac.currentTime;
+  if (take.node === undefined) {
+    const buffer = lineBuffer(file);
+    if (!buffer) return false;
+    take.node = cueSource(audio, buffer, [key, at, 'voice', 0.9], now - elapsed, now);
+    if (take.node)
+      take.node.source.onended = () => {
+        take.node.source.disconnect();
+        take.node.gain.disconnect();
+      };
+  }
+  return !!take.node && take.node.end > now;
 }
 
 function take(audio, final, stamp, now, elapsed) {

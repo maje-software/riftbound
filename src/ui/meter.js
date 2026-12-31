@@ -19,7 +19,7 @@ function toggle(event) {
 export function refreshMeter(settings) {
   const box = document.getElementById('damageMeter');
   const roster = slots.filter((s) => s.avatar.combatTotal > 0);
-  box.hidden = !settings.meter || !state.started;
+  box.toggleAttribute('hidden', !settings.meter || !state.started);
   if (box.hidden) return;
   if (!box.onclick) {
     box.title = 'Click for your damage by ability';
@@ -34,7 +34,8 @@ export function refreshMeter(settings) {
       }
     };
   }
-  box.setAttribute('aria-expanded', String(details && roster.length > 0));
+  const expanded = String(details && roster.length > 0);
+  if (box.getAttribute('aria-expanded') !== expanded) box.setAttribute('aria-expanded', expanded);
   if (!roster.length) {
     if (lastKey !== 'idle') {
       lastKey = 'idle';

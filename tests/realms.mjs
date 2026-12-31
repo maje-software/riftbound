@@ -141,7 +141,7 @@ async function solo(seed) {
     for (let i = 0; i < 4000; i++) {
       const x = 500 + ((i * 137) % (WX - 1100)),
         y = SKY + 500 + ((i * 911) % (WY - 1100));
-      if (P.islands.every((o) => Math.hypot(o.x - x, o.y - y) > o.r * 1.1 + 60)) {
+      if (!D.collides(x, y - SKY, 48) && P.islands.every((o) => Math.hypot(o.x - x, o.y - y) > o.r * 1.1 + 60)) {
         free.x = x;
         free.y = y;
         break;
@@ -150,7 +150,7 @@ async function solo(seed) {
     put(free.x, free.y);
     out.fell = false;
     D.step(dt, 200);
-    out.fell = me.y < WY && me.alt === 0 && !D.collides(me.x, me.y, me.r);
+    out.fell = me.y < WY && me.alt === 0 && !me.voyage && !D.collides(me.x, me.y, me.r);
     // Standing on an island, its edge holds you; from one to the next only by air.
     const isle = P.islands[0];
     put(isle.x, isle.y + 60);
@@ -237,6 +237,11 @@ async function solo(seed) {
     D.moveTo(null);
     D.step(dt, 120);
     out.ledge = dist(me, l) < 150 && me.alt === 0;
+    // The original off-island point is above the ocean. Land there last, since swimming
+    // persists across debug coordinate changes and uses different movement and interaction keys.
+    put(500, SKY + 500);
+    D.step(dt, 200);
+    out.splash = me.y < WY && me.alt === 0 && !!me.voyage?.swim && !me.voyage.anchor;
     return out;
   });
   await b.close();
@@ -263,6 +268,7 @@ async function solo(seed) {
     'attackAgain',
     'sky',
     'fell',
+    'splash',
     'onIsle',
     'ring',
     'aeris',

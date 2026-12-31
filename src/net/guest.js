@@ -42,7 +42,7 @@ import { fights } from '../encounters/fights.js';
 import { sceneRunning } from '../encounters/rules.js';
 import { worldRevision } from './joinSeed.js';
 import { seatKey, visitorKey } from './seat.js';
-import { HAZARD_LISTS, THINGS, netBadge } from './replication.js';
+import { HAZARD_LISTS, OWN_AVATAR_SKIP, THINGS, netBadge } from './replication.js';
 import { Interp, applyRemovals, readList } from './sync.js';
 import { jump } from '../player/jump.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
@@ -308,7 +308,11 @@ function netGuestApply(m) {
     if (p.a) {
       const dropping = !!s.avatar.shaftUntil;
       applyRemovals(s.avatar, p.a);
-      if (s !== localSlot && m.full && !Object.hasOwn(p.a, 'jumpZ')) delete s.avatar.jumpZ;
+      // A new encoder cannot repeat deletions lost with the connection (e.g. a finished lantern exercise).
+      // Keep the locally sampled ground height and the owner's predicted movement.
+      if (m.full)
+        for (const k of Object.keys(s.avatar))
+          if (k !== 'z' && !(s === localSlot && OWN_AVATAR_SKIP.has(k)) && !Object.hasOwn(p.a, k)) delete s.avatar[k];
       // Deltas may omit either axis or support, even during a correction. Retain the
       // last authoritative values separately from prediction and interpolation.
       const first = s.hostX === undefined;
@@ -385,7 +389,7 @@ function netGuestApply(m) {
     const gone = new Set(m.dp);
     for (const arr of Object.values(lists)) for (let i = arr.length - 1; i >= 0; i--) if (gone.has(arr[i].hid)) arr.splice(i, 1);
   }
-  applyEvents(m.ev);
+  applyEvents(m.ev, m.full);
 }
 // Smooth display of everything the host moves: render NET.INTERP_MS in the past.
 function netInterpolate() {

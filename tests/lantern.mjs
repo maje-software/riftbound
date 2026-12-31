@@ -79,7 +79,15 @@ try {
           const t = this.getTransform();
           if (Math.abs(t.a - a) + Math.abs(t.d - d) + Math.abs(t.b) + Math.abs(t.c) > 0.001)
             throw Error('Warped town label at ' + v.name);
-          if (Math.abs(t.f / d - (v.y - terrainZ(v.x, v.y) - D.elevationProbe.cam.y)) > 0.01)
+          // Bellhaven uses coordinates local to the quay. The five hill villages use world
+          // coordinates high enough to clear the house. Check the actual painted point on both axes.
+          const projected = t.transformPoint({ x: args[0], y: args[1] });
+          const ground = v.y - terrainZ(v.x, v.y);
+          const labelY = v.house
+            ? Math.min(ground - 396, v.house.y - terrainZ(v.house.x, v.house.y) - 320)
+            : ground - 306;
+          const { cam } = D.elevationProbe;
+          if (Math.abs(projected.x / a - (v.x - cam.x)) > 0.01 || Math.abs(projected.y / d - (labelY - cam.y)) > 0.01)
             throw Error('Unanchored town at ' + v.name);
           labels.add(text);
         }

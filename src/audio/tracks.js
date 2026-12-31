@@ -2,6 +2,7 @@
 // music channel, so the Music volume and the mute (N) apply. Songs load on arrival or just before a timed scene. While a song
 // loads, and if it cannot load, the generated theme plays.
 import { helix } from '../world/helix.js';
+import { worldPaused } from '../core/state.js';
 
 // Where: a theme id from themeAt() in audio/music.js (an instance's name, a region, a district) -> a file.
 const SONGS = {
@@ -123,6 +124,13 @@ export function updateSongs(audio, theme, silent) {
   }
   if (!want || (silent && !songs.has(want))) return false; // several megabytes: not for somebody who hears nothing
   const s = load(audio, want);
+  // Ordinary menu music continues. The closing film, like the throne speech,
+  // must hold at the solo simulation clock. A co-op menu leaves that clock live.
+  if (finale && worldPaused()) {
+    if (!s.el.paused) s.el.pause();
+    s.restart = true;
+    return true;
+  }
   if (s.failed) return false;
   if (silent) {
     // The master volume is already fading out; pause a moment later and keep the place.

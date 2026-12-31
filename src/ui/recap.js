@@ -50,7 +50,7 @@ function present(r) {
 export function renderRecap() {
   const r = localSlot.recap;
   if (!r) {
-    if (panel) panel.hidden = true;
+    if (panel && !panel.hidden) panel.hidden = true;
     return;
   }
   if (r.at !== shown) {
@@ -58,7 +58,8 @@ export function renderRecap() {
     until = r.at + 12;
   }
   if (state.dead) until = state.time + 9;
-  panel.hidden = closed || state.time > until || (!state.started && !state.dead);
+  const hidden = closed || state.time > until || (!state.started && !state.dead);
+  if (panel.hidden !== hidden) panel.hidden = hidden;
   if (panel.hidden) return;
   const status = state.downed ? 'Revive · ' + Math.max(0, Math.ceil(DOWNED_DURATION - state.downedAge)) + 's' : 'Return point';
   const text = status + '  /  ' + r.home;

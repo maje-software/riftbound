@@ -81,6 +81,12 @@ try {
   await pickOrigin(page, 'warrior');
   await startCampaign(page);
   await page.waitForFunction(() => __riftboundDebug.peek().player.originLocked);
+  // The versioned script and the HTML must agree. An older cached page can still play the score.
+  await page.keyboard.press('b');
+  await page.waitForSelector('#bagResults:not(:empty)', { visible: true });
+  await page.click('#closeBag');
+  await page.waitForSelector('#bagPanel', { hidden: true });
+  console.log('Started a fresh campaign and opened the current inventory');
   await page.evaluate(() => {
     __riftboundDebug.act({ type: 'debugHelix', id: 'throne' });
     __riftboundDebug.act({ type: 'godMode' });

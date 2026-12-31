@@ -91,6 +91,7 @@ try {
         t = 0,
         sig = false,
         ult = false,
+        sunder = false,
         used = {},
         timeout = 0,
         was = { x: a.x, y: a.y }; // at the last decision
@@ -116,8 +117,14 @@ try {
           range = dist(e);
         s.live.aimWorld = { x: e.x, y: e.y };
         D.aim(e.x, e.y);
-        D.hold(true);
-        {
+        // A geared Ranger can now finish before Sunder. Defend through the last
+        // phase's opening rotation and resume fire once the wheel actually lands.
+        if (w.marks.some((h) => h.type === 'wheel' && h.hit)) sunder = true;
+        const defend = cls === 'ranger' && !still && w.phase === 3 && !sunder;
+        D.hold(!defend);
+        if (defend) {
+          if (a.hp < 0.73 * a.max) D.cast(3);
+        } else {
           if ((!melee || range < 145) && (!ult || a.ultReady <= state.time)) {
             D.act({ type: 'ultimate' });
             ult = true;
@@ -200,6 +207,7 @@ try {
         seconds: +t.toFixed(2),
         phases: [...phases],
         casts: [...casts],
+        sunder,
         mantle: s.progress.unclaimed?.some((d) => d.item?.name === 'Wyrmheart Mantle'),
       };
     }, still);
@@ -211,6 +219,7 @@ try {
       assert.deepEqual(run.phases, [1, 2, 3]);
       assert(run.seconds > 30 && run.seconds < 176, 'Fight should last through multiple attacks but be winnable before fury');
       assert(run.casts.includes('breath') && run.casts.includes('sanctum') && run.casts.includes('wheel'));
+      if (run.hero === 'ranger') assert(run.sunder, 'Sunder should resolve while the Ranger is alive');
     }
     await p.close();
   }

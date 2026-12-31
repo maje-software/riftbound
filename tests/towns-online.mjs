@@ -99,7 +99,11 @@ try {
         key = 'riftbound.visitor.v1.' + s.visitor + '.' + s.heroId;
       const old = localStorage.getItem(key);
       const ok = saveTransfer(s, () => false);
-      return !ok && localStorage.getItem(key) === old;
+      if (ok || localStorage.getItem(key) !== old) return false;
+      const interrupted = saveTransfer(s, () => {
+        throw Error('Interrupted world save');
+      });
+      return !interrupted && localStorage.getItem(key) === old;
     }),
     true,
   );

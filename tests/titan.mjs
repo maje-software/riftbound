@@ -20,6 +20,8 @@ try {
     const { setSupport } = await import('/src/world/elevation.js');
     const { scenery } = await import('/src/world/breakables.js');
     const { refugeAt } = await import('/src/world/refuges.js');
+    const { waypoints } = await import('/src/world/waypoints.js');
+    const { inStartingZone } = await import('/src/world/dawnGate.js');
     const { groundPoint, canReach } = await import('/src/combat/altitude.js');
     const { onGround } = await import('/src/world/layers.js');
     const { pocketAt } = await import('/src/core/constants.js');
@@ -32,7 +34,11 @@ try {
     };
     check(!startTitan(-999, -999), 'spawn outside world');
     const e = startTitan(14300, 8400, 11) || startTitan(28500, 7900, 11);
+    check(inStartingZone(a.x, a.y) && !f.marks().length && !f.names().length && !f.bar(), 'starter ward leaked Orun');
+    const outside = waypoints.find((w) => w.id === 'forest');
+    D.teleport(outside.x, outside.y);
     check(e && fightOf(e) === f && f.marks().length === 1, 'register titan');
+    check(f.names().length === 1, 'missing Orun name outside the ward');
     check(!startTitan(e.x, e.y), 'duplicate summon');
     const x = e.x,
       y = e.y,

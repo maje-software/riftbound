@@ -1,30 +1,6 @@
 // Helpers for keeping game objects in sync over the network. Knows nothing about the game.
 
-// Deep copy with numbers rounded to 2 decimals (non-finite -> null), so tiny float noise doesn't count as a
-// change and messages stay short.
-export function compact(v) {
-  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
-  if (v === null || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map(compact);
-  const o = {};
-  for (const k in v) {
-    const x = v[k];
-    if (typeof x !== 'function' && x !== undefined) o[k] = compact(x);
-  }
-  return o;
-}
-
-// Everything that other machines send passes here before the game reads it. Names, titles and colours can end up in the markup
-// of the page: the characters that could open a tag or end an attribute become look-alikes.
-export function plain(v) {
-  if (typeof v === 'string') return /[<"]/.test(v) ? v.replaceAll('<', '‹').replaceAll('"', '”') : v;
-  if (v === null || typeof v !== 'object') return v;
-  for (const k of Object.keys(v)) {
-    if (!Array.isArray(v) && /[<"]|^__proto__$/.test(k)) delete v[k];
-    else if (typeof v[k] === 'string' || typeof v[k] === 'object') v[k] = plain(v[k]);
-  }
-  return v;
-}
+export { compact, plain } from '../core/messages.js';
 
 export function applyRemovals(target, patch) {
   if (!patch?.$unset) return;
@@ -76,6 +52,10 @@ export class ListEncoder {
     this.numbers = new Map(); // an entry as text -> its number
   }
   pack(list) {
+    // Rebase both dictionaries once historical variants dwarf the live contents.
+    // Numbered snapshots make the reset and replacement a single ordered update.
+    const reset = this.numbers.size > Math.max(1024, list.length * 2);
+    if (reset) this.numbers.clear();
     const fresh = [];
     const order = list.map((entry) => {
       const text = JSON.stringify(entry);
@@ -86,11 +66,21 @@ export class ListEncoder {
       }
       return n;
     });
-    return { order, fresh };
+    return reset ? { order, fresh, reset: true } : { order, fresh };
+  }
+  // A private UI update can concern only the skill bar or equipment. Rebuilding an identical bag
+  // would also force the receiver to clone every item. An empty first bag must still be sent.
+  packChanged(list) {
+    const packed = this.pack(list);
+    const prev = this.previous;
+    if (!packed.reset && prev && prev.length === packed.order.length && prev.every((n, i) => n === packed.order[i])) return;
+    this.previous = packed.order;
+    return packed;
   }
 }
 // known: everything received so far, by number. Every entry is a copy of its own, also where two are alike.
-export function readList(known, { order, fresh }) {
+export function readList(known, { order, fresh, reset }) {
+  if (reset) known.length = 0;
   known.push(...fresh);
   return order.map((n) => structuredClone(known[n]));
 }

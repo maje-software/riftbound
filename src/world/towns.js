@@ -55,7 +55,12 @@ export const trades = [
   },
 ];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const near = (a, b) => distance(a, b) <= radius && pocketAt(a.x, a.y) === pocketAt(b.x, b.y);
+// Every bed checks every bell on a layout change. Reject distant districts before measuring the circular boundary.
+const near = (a, b) =>
+  Math.abs(a.x - b.x) <= radius &&
+  Math.abs(a.y - b.y) <= radius &&
+  distance(a, b) <= radius &&
+  pocketAt(a.x, a.y) === pocketAt(b.x, b.y);
 const boundary = (c) => ['wall', 'stonewall', 'window', 'gate', 'open'].includes(c?.prop);
 const point = (k) => ({ x: midX(k), y: midY(k) });
 const placeNames = ['Oakfall', 'Sunstead', 'Bellwick', 'Rosemead', 'Stonecross', 'Foxmill', 'Hearthsong', 'Greenglass'];

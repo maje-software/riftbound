@@ -67,7 +67,9 @@ export function drink(i) {
   }
   if (t.give) (progress().tonics ??= {})[it.tonic] = state.time + MINUTES * 60;
   if (t.xp) gainXp(t.xp);
-  if (--it.qty <= 0) bag.splice(i, 1);
+  // Older saves may omit the quantity on a single draught.
+  if (it.qty > 1) it.qty--;
+  else bag.splice(i, 1);
   gameSfx('heal');
   toast(t.name.toUpperCase());
   uiChanged('bag');

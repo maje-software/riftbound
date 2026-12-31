@@ -19,7 +19,7 @@ import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
 import { addDamageNumber, bossSay, burst, gameSfx, reporting } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
-import { alivePlayers } from '../core/party.js';
+import { alivePlayers, participants } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { fightOf } from '../encounters/fights.js';
 import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
@@ -44,8 +44,12 @@ const inFight = (e, avatar) => e.kind !== 'hearthwyrm' || onBellFloor(dens[2], a
 
 // A kill counts for the tasks and the god of everybody who is near. (Elites and residents: their own files do it.)
 function countKill(en) {
-  for (const s of alivePlayers())
-    if (inFight(en, s.avatar) && (s === curSlot || Math.hypot(s.avatar.x - en.x, s.avatar.y - en.y) < 900))
+  // Adjacent instances can be closer than the party radius. Preserve the killer's
+  // credit even if a delayed hit landed after they moved away.
+  const nearby = participants(en);
+  if (!state.dead && !nearby.includes(curSlot)) nearby.push(curSlot);
+  for (const s of nearby)
+    if (inFight(en, s.avatar))
       asPlayer(s, () => {
         killCounts(en);
         findEvidence(en);

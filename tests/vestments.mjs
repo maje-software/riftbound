@@ -28,6 +28,10 @@ try {
         buyOffer(i);
         const it = bag.at(-1);
         check(it.name === w.name && it.set === UNBURNT, 'Vendor ' + i);
+        if (it.equipSlot === 'ring') {
+          equipRelic(bag.length - 1, false, 'trinket');
+          check(bag.at(-1) === it, 'a mismatched slot changed guest equipment');
+        }
         const slot = gear[it.equipSlot] && ['trinket', 'ring'].includes(it.equipSlot) ? it.equipSlot + '2' : it.equipSlot;
         const preview = sheetTotals({ ...it, equipSlot: slot });
         equipRelic(bag.length - 1);

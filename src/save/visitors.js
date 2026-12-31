@@ -47,7 +47,14 @@ function warn(s) {
 }
 // Commit the visitor first, then the host world. A stale campaign or failed write restores the visitor immediately.
 export function saveTransfer(s, saveCampaign) {
-  const saveWorld = () => asPlayer(localSlot, saveCampaign);
+  const saveWorld = () => {
+    try {
+      return asPlayer(localSlot, saveCampaign);
+    } catch (e) {
+      console.warn('The campaign could not be saved during a chest transfer', e);
+      return false;
+    }
+  };
   return s === localSlot || !s.visitor ? saveWorld() : writeVisitor(s, saveWorld);
 }
 export function saveVisitor(s) {
@@ -65,6 +72,7 @@ function writeVisitor(s, saveWorld) {
     if (!decodeCampaign(raw)) return warn(s);
     localStorage.setItem(key, raw);
     if (saveWorld && !saveWorld()) {
+      if (localStorage.getItem(key) !== raw) return warn(s); // another room now owns this revision
       if (previous === null) localStorage.removeItem(key);
       else localStorage.setItem(key, previous);
       return false;
@@ -99,6 +107,9 @@ export function enterVisitor(s, action) {
       // The host restores the world's opened chest IDs when loading its own save.
       const where = restoreCheckpoint(d.checkpoint);
       returnSceptre();
+      // Another tab can reclaim this hero while its previous seat is offline. Retire that copy
+      // before the old connection can resume with the same inventory and a stale save revision.
+      for (const [key, away] of NET.away) if (away.visitor === s.visitor && away.heroId === s.heroId) NET.away.delete(key);
       player.energy = 100;
       player.tp = (player.tp || 0) + 1;
       toast('WELCOME BACK · ' + where.toUpperCase());

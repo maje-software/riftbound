@@ -41,6 +41,17 @@ try {
           .map((k) => localStorage.getItem(k)),
       };
     });
+  // First Flight deliberately hides the meter until the guide is dismissed.
+  const guided = await read();
+  assert.equal(guided.dps, false);
+  await p.evaluate(async () => {
+    const { guideAction } = await import('/src/player/firstFlight.js');
+    const { renderHud, setHudNextAt } = await import('/src/ui/hud.js');
+    guideAction({ op: 'hide' });
+    setHudNextAt(0);
+    renderHud();
+  });
+  await step();
   const a = await read();
   await p.mouse.click(...a.map);
   await step();

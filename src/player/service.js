@@ -72,19 +72,21 @@ const mine = () => serviceOf(progress());
 export const rankOf = (renown) => RANKS.filter((r) => renown >= r.from).pop();
 // A ware for those of a rank: why it can't be bought yet, or ''.
 export const lacksRank = (name) => (mine().renown < RANKS.find((r) => r.name === name).from ? 'For the rank of ' + name : '');
-function orderAt(step) {
+function orderAt(step, credited = 0, banner = false) {
   const n = step < ORDERS.length ? step : LOOP + ((step - ORDERS.length) % (ORDERS.length - LOOP)),
     again = step < ORDERS.length ? 0 : 1 + Math.floor((step - ORDERS.length) / (ORDERS.length - LOOP)),
-    o = ORDERS[n];
-  // Who can't fly, or has no new rings left, gets a banner to take instead.
-  const usable =
-    !o.flying || (progress().skyborne && (progress().rings || []).length + o.goal <= windRings.length) ? o : ORDERS[1];
-  return { ...usable, goal: usable.goal + (usable.goal > 1 ? again * 3 : 0) };
+    o = ORDERS[n],
+    goal = o.goal + (o.goal > 1 ? again * 3 : 0);
+  // Only the outstanding rings need to fit. The goal grows on each tour of duty.
+  if (o.flying && (banner || !progress().skyborne || (progress().rings || []).length + goal - credited > windRings.length))
+    return ORDERS[1];
+  return { ...o, goal };
 }
-export function currentOrder() {
+export function currentOrder(newRing = false) {
   const w = progress().war;
   if (!w?.side || !w.active) return null;
-  return { ...orderAt(w.step), have: w.have };
+  // Exploring records the new ring in the collection just before calling didService.
+  return { ...orderAt(w.step, w.have + Number(newRing), w.bannerOrder), have: w.have };
 }
 function renown(n) {
   const w = mine();
@@ -106,7 +108,7 @@ export function didService(deed) {
     if (deed !== 'kill') grantCurrency('marks', Math.ceil(worth / 4));
     renown(worth);
   }
-  const order = currentOrder();
+  const order = currentOrder(deed === 'ring');
   if (!order || order.deed !== deed || w.have >= order.goal) return;
   w.have++;
   if (w.have >= order.goal) toast(`ORDER FULFILLED · REPORT TO ${FACTIONS[w.side].hold.name}`);
@@ -140,6 +142,8 @@ export function pledge(side) {
   gameSfx(side === 'sun' ? 'oathSun' : 'oathMoon');
 }
 export function envoyOp() {
+  // Another party member may already have confirmed departure while this dialogue was open.
+  if (!progress().war?.side) return;
   for (const s of slots) {
     const q = serviceOf(s.progress);
     Object.assign(q, { side: null, active: false, have: 0, step: 0, renown: Math.floor(q.renown / 2) });
@@ -172,9 +176,12 @@ export function ordersTalk() {
 export function takeOrder() {
   const w = mine();
   if (!w.side || w.active) return;
+  const order = orderAt(w.step);
+  // Learning to fly should not rewrite a banner order the commander already issued.
+  w.bannerOrder = order.deed === 'banner';
   w.active = true;
   w.have = 0;
-  toast('NEW ORDER · ' + orderAt(w.step).title.toUpperCase());
+  toast('NEW ORDER · ' + order.title.toUpperCase());
 }
 // The gear of your rank is yours for free.
 export function serviceRewards() {

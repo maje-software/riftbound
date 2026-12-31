@@ -40,7 +40,8 @@ export const POCKETS = {
   archive: room(5400, 9600, 24400, 31700),
   beacon: room(5400, 9600, 32000, 36000),
   briar: room(5400, 9600, 37000, 41000),
-  helix: room(10800, 24300, 25800, 47200),
+  // The Crown vaults and their fall area extend to y < 26650. The first Helix floor begins at 26763.
+  helix: room(10800, 24300, 26650, 47200),
   hemon: room(5400, 9600, 41600, 47200),
   corsair: room(5400, 24300, 47260, world.h), // the decks of pirate ships (world/corsairDeck.js)
 };

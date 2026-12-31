@@ -121,7 +121,7 @@ function updateBoonPanel() {
   const t = trial(),
     panel = el('boonPanel'),
     active = !!t?.offer.length && !state.dead;
-  panel.hidden = !active;
+  panel.toggleAttribute('hidden', !active);
   const ranks =
     t &&
     Object.keys(t.ranks)
@@ -199,7 +199,7 @@ export function updateRibbon() {
   write('sigCount', !focus ? prettyKey('t') : wait > 0 ? wait.toFixed(1) : '');
   const b = el('weaponArt'),
     artInfo = weaponArt();
-  b.hidden = !artInfo;
+  b.toggleAttribute('hidden', !artInfo);
   if (artInfo) {
     const { name: art, text: desc, cd } = artInfo;
     const itemKey = gear.mainhand.id + '/' + gear.mainhand.name;
@@ -222,7 +222,7 @@ export function updateRibbon() {
   write('dashCount', player.dashCd > 0 ? player.dashCd.toFixed(1) : '');
   el('top').classList.toggle('danger', player.hp < player.max * 0.28 && !state.dead);
   const bearing = el('bearing');
-  bearing.hidden = !pin.at || !onMap() || !state.started;
+  bearing.toggleAttribute('hidden', !pin.at || !onMap() || !state.started);
   if (!bearing.hidden) {
     const dx = pin.at.x - player.x,
       dy = pin.at.y - player.y;
@@ -356,7 +356,7 @@ export function setupRibbon() {
 function updateCrimsonPanel() {
   const view = el('sworn'),
     c = isHemo() ? crimson() : null;
-  view.hidden = !isHemo() || !state.started || state.dead;
+  view.toggleAttribute('hidden', !isHemo() || !state.started || state.dead);
   if (view.hidden) return;
   const group = team();
   if (!view.firstChild || view.querySelectorAll('button').length !== group.length + 1)

@@ -131,6 +131,59 @@ try {
       samples.add(rms);
     }
     check(samples.size === Object.keys(bossCues).length, 'duplicate cues');
+    // Inventory cap matches the campaign reader. Do not spend gold, swallow floor loot or lose a unique reward.
+    const { BAG_LIMIT } = await import('/src/core/validation.js');
+    const { grantPattern, addRelic, equipmentBases, removeCloak } = await import('/src/items/gear.js');
+    const { buyOffer } = await import('/src/items/shop.js');
+    const { drink } = await import('/src/items/tonics.js');
+    const { bag, gear, lootState } = localSlot;
+    const cloak = gear.cloak;
+    bag.length = BAG_LIMIT - 1;
+    bag.fill({ id: 'test', name: 'Full bag' });
+    leaveDraught(player);
+    leaveDraught(player);
+    check(takeNearby() && bag.length === BAG_LIMIT && fieldLoot().length === 1, 'partial pickup lost an item');
+    check(!takeNearby() && !lootHint() && fieldLoot().length === 1, 'blocked loot consumed another interaction');
+    removeCloak();
+    check(cloak && gear.cloak === cloak && bag.length === BAG_LIMIT, 'full bag unequipped cloak');
+    lootState.coins = 500;
+    for (const [shop, index] of [
+      ['vesper', 0],
+      ['smith', 0],
+      ['gambler', 1],
+      ['stores', 3],
+      ['alchemist', 0],
+    ]) {
+      state.shopOpen = shop;
+      buyOffer(index);
+      check(
+        lootState.coins === 500 && bag.length === BAG_LIMIT && !localSlot.progress.pendingItems,
+        shop + ' charged a full bag',
+      );
+    }
+    bag[0] = { id: 'tonic_heal', tonic: 'heal', name: 'Healing Draught' };
+    buyOffer(0);
+    check(bag[0].qty === 2 && bag.length === BAG_LIMIT && lootState.coins < 500, 'full bag could not stack a draught');
+    state.shopOpen = false;
+    const prize = grantPattern(equipmentBases[0], 'Rare');
+    const second = addRelic(equipmentBases[1], 'Rare');
+    const waiting = readHero(JSON.stringify(heroData()))?.progress.pendingItems;
+    check(waiting?.length === 2 && waiting[0].id === prize.id && waiting[1].id === second.id, 'held rewards cannot be saved');
+    asPlayer(slots[1], () => tendDrops());
+    check(localSlot.progress.pendingItems.length === 2, 'another hero received held rewards');
+    delete bag[0].qty;
+    player.hp = player.max / 2;
+    drink(0);
+    check(bag.length === BAG_LIMIT - 1 && player.hp > player.max / 2, 'quantityless single-use draught did not run out');
+    tendDrops();
+    check(bag.at(-1) === prize && localSlot.progress.pendingItems.length === 1, 'first reward was not delivered in order');
+    bag.pop();
+    tendDrops();
+    tendDrops();
+    check(
+      bag.at(-1) === second && !localSlot.progress.pendingItems && bag.length === BAG_LIMIT,
+      'held reward lost or duplicated',
+    );
     return { drops: count, quest: q.title, effects: 4, sounds: samples.size };
   });
   assert.deepEqual(errors, []);

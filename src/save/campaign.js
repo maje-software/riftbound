@@ -1,5 +1,7 @@
 // Builds, saves and restores the campaign record. Export and import are in ui/frontierPanel.js and ui/campaigns.js.
 import { isBreached, restoreBreach } from '../world/breach.js';
+import { helix } from '../world/helix.js';
+import { setupVortex } from '../world/vortexSurvey.js';
 import { returnSceptre } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
@@ -48,6 +50,7 @@ export function campaignData() {
     savedAt: Date.now(),
     sun: writeDay(),
     unsealed: isBreached(),
+    unmaking: helix.unmaking,
     snow: writeSnowstorm(),
     seal: writeSeal(),
     supplies: saveRoutes(),
@@ -104,6 +107,7 @@ export function restoreSavedCampaign(now = false) {
     const d = resumeSlot();
     if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
     restoreWorks(d.works);
+    setupVortex(d.unmaking);
     // Restore felled trees before checking whether the hero can stand at a player-built camp.
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
     restoreHero(migrateHero(d));

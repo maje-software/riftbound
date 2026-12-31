@@ -6,9 +6,8 @@ import { enemies } from '../world/map.js';
 
 const RESTS = 2200; // both ways, from every living player
 // A resting creature notes where it stands and how far the players may travel, all their steps added up, before one of them
-// can be near it. Symbols, so that neither the network nor saves and snapshots see these notes.
-const UNTIL = Symbol('rests until'),
-  AT = Symbol('rests at');
+// can be near it. A symbol, so that neither the network nor saves and snapshots see these notes.
+const REST = Symbol('rest');
 let travel = 0;
 const seen = []; // the living players at the last look
 function look() {
@@ -33,7 +32,10 @@ export function outOfSight(o) {
   return true;
 }
 export function rests(e) {
-  if (travel <= e[UNTIL] && e[AT] === e.x + e.y && e.hp > 0 && e.ai.state === 'idle') return true;
+  const note = e[REST];
+  // A move along a diagonal may keep x + y constant. A status can change without a move.
+  if (note && travel <= note.until && note.x === e.x && note.y === e.y &&
+      e.hp > 0 && e.ai?.state === 'idle' && !e.poison && !(e.stun > 0)) return true;
   if (
     !(e.hp > 0) ||
     e.ai?.state !== 'idle' ||
@@ -50,8 +52,7 @@ export function rests(e) {
   for (const p of seen) spare = Math.min(spare, Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) - RESTS);
   if (spare < 0) return false;
   if (seen.length) {
-    e[UNTIL] = travel + spare;
-    e[AT] = e.x + e.y;
+    e[REST] = { x: e.x, y: e.y, until: travel + spare };
   }
   return true;
 }
@@ -60,12 +61,32 @@ export function rests(e) {
 let list = null,
   count = 0,
   last = null;
-export function lookAround() {
+export function lookAround(indices) {
   if (NET.role === 'guest') return;
   look();
-  list = enemies.filter((e) => !rests(e));
+  list = [];
+  for (let i = 0; i < enemies.length; i++) {
+    if (rests(enemies[i])) continue;
+    list.push(enemies[i]);
+    if (indices) indices.push(i);
+  }
   count = enemies.length;
   last = enemies[count - 1];
+}
+// Reuse the post-movement scan for AI. If a boss summons or removes units during the pass,
+// continue at the next world index just like a live array iterator, including same-tick spawns.
+const turns = [];
+export function visitCreatures(visit) {
+  turns.length = 0;
+  lookAround(turns);
+  const size = count, tail = last;
+  for (const i of turns) {
+    const e = enemies[i];
+    if (!rests(e)) visit(e);
+    if (enemies.length === size && enemies[size - 1] === tail && enemies[i] === e) continue;
+    for (let j = i + 1; j < enemies.length; j++) if (!rests(enemies[j])) visit(enemies[j]);
+    return;
+  }
 }
 export function forgetAwake() {
   list = null;

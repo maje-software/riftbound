@@ -10,7 +10,7 @@ import { inCave, mouths, veins } from '../world/caves.js';
 import { inBasin } from '../world/citadel.js';
 import { inChasm, cavePitAt } from '../world/chasms.js';
 import { wet } from '../world/soundings.js';
-import { inVortex } from '../world/vortex.js';
+import { vortexSite } from '../world/vortex.js';
 import { onBridge } from '../world/rivers.js';
 import { isTrial, ledgeAt, syncSupport } from '../world/elevation.js';
 import { spanAt } from '../world/spans.js';
@@ -85,7 +85,7 @@ function protectedSite(x, y) {
     ledgeAt(x, y) ||
     spanAt(x, y, 38) ||
     onBridge(x, y, 24) ||
-    inVortex(x, y, 60)
+    vortexSite(x, y)
   );
 }
 function onIsle(x, y, axe) {

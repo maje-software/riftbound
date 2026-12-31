@@ -11,20 +11,30 @@ try {
       const { breach: b, breachFight: f, readSeal } = await import('/src/encounters/breach.js');
       const { titan: t } = await import('/src/encounters/titan.js');
       const { slots, state } = await import('/src/core/state.js');
+      const { inStartingZone } = await import('/src/world/dawnGate.js');
+      const { waypoints } = await import('/src/world/waypoints.js');
       const { pin } = await import('/src/render/minimap.js');
       const { fieldLoot } = await import('/src/items/field.js');
       const { setSupport } = await import('/src/world/elevation.js');
       const { updateSignal } = await import('/src/ui/signal.js');
       const { enemies } = await import('/src/world/map.js');
       const { dealSpellDamage, defeatEnemy } = await import('/src/player/combat.js');
-      const summon = () => {
+      const summon = (fromHome = false) => {
         readSeal(0); // the Broken Seal would rest for 45 minutes
+        if (fromHome) {
+          b.next = state.time;
+          f.update(0.01);
+          if (!slots.every((s) => inStartingZone(s.avatar.x, s.avatar.y)) || b.mode !== 'idle' || b.serial)
+            throw Error('Protected party triggered a crisis');
+          const outside = waypoints.find((w) => w.id === 'forest');
+          __riftboundDebug.teleport(outside.x, outside.y);
+        }
         for (let i = 0; i < 40 && b.mode === 'idle'; i++) {
           b.next = state.time;
           f.update(0.01);
         }
         if (b.mode !== 'warning') throw Error('no warning ' + JSON.stringify(b));
-        travel(b);
+        if (!fromHome) travel(b);
       };
       const travel = ({ x, y }) => {
         for (const { avatar: a } of slots) {
@@ -36,10 +46,19 @@ try {
     });
   const wait = (fn) => guest.waitForFunction(fn, { timeout: 16000, polling: 80 });
   const first = await host.evaluate(() => {
-    eventsTest.summon();
+    eventsTest.summon(true);
     return eventsTest.b.nodes.map((n) => [n.x, n.y]);
   });
   await wait(() => eventsTest.b.mode === 'warning' && eventsTest.b.nodes.length === 3);
+  await guest.evaluate(() => {
+    const { f, pin, updateSignal } = eventsTest;
+    updateSignal();
+    const card = document.getElementById('breachCard');
+    card.click();
+    if (!card.hidden || f.marks().length || pin.at?.signal) throw Error('Host crisis leaked into the guest starter ward');
+  });
+  await host.evaluate(() => eventsTest.travel(eventsTest.b));
+  await wait(() => eventsTest.f.marks().length === 1);
   const coords = await guest.evaluate(() => {
     const { b, updateSignal } = eventsTest;
     updateSignal();

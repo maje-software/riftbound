@@ -5,12 +5,13 @@ import { ranged, loadShot } from '../items/loadout.js';
 import { signatureKind, pieceCount } from '../items/regalia.js';
 import { summon } from './minions.js';
 import { specOf } from './talents.js';
-import { asPlayer, gear, player, slots, state } from '../core/state.js';
+import { asPlayer, gear, player, skills, slots, state } from '../core/state.js';
 import { toast, burst } from '../core/events.js';
 import { receiveHealing } from './healing.js';
 import { beginCast } from './mounts.js';
 import { flashFx, foesNear, shoot, strike, stun } from './strike.js';
 import { mayCast } from './ready.js';
+import { deepFreezeRadius } from './abilities/mage.js';
 
 export const weapons = [
   { id: 'axe', name: 'Coalbreaker', stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
@@ -192,10 +193,12 @@ export function extraCast(i, path, from) {
     else if (i === 0) player.energy = Math.min(100, player.energy + 2);
   }
   if (i === 1) {
-    for (const t of foesNear(x, y, 180, false, from))
+    // Cold Snap keeps the original outer band (180 minus 149.5) as Bitter Cold expands Deep Freeze.
+    const radius = path === 1 ? deepFreezeRadius(skills[1].talents) + 30.5 : 180;
+    for (const t of foesNear(x, y, radius, false, from))
       if (path === 1) stun(t, 2.4);
       else strike(t, player.shotDamage * 0.45, 1);
-    flashFx('arcane', x, y, 180, 0.29);
+    flashFx('arcane', x, y, radius, 0.29, { z });
   }
   if (i === 3) {
     if (path === 1) receiveHealing(player.max * 0.08);

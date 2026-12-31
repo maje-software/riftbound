@@ -1,13 +1,14 @@
 // Physical starter boundaries and the walkable ground used by the flight of the firebird.
 import { addWall, collides, freeSpot, forgetTrees } from './collision.js';
-import { respawnPoint, fellTrees, traders, startingBloodAltar, sealSite } from './map.js';
-import { banditCamps, campfire } from './emberwatch.js';
+import { respawnPoint, fellTrees, traders, startingBloodAltar, sealSite, enemies, cows } from './map.js';
+import { insideOutline, segmentHitsCircle } from '../core/math.js';
+import { banditCamps, campfire, forestCrews } from './emberwatch.js';
 import { camps } from './homelands.js';
 import { chests } from './chests.js';
 import { discoveries } from './discoveries.js';
 import { waypoints } from './waypoints.js';
 import { people } from '../quests/people.js';
-import { terrainZ } from './elevation.js';
+import { setSupport, terrainZ } from './elevation.js';
 
 export const wards = [];
 // Width, north and south extents, direction of departure, road offset, banner and illuminated trim.
@@ -20,11 +21,14 @@ const plans = {
 };
 export const dawnWard = (home) => wards.find((w) => w.home === home);
 export const separation = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// The Southern Road skirts Wintercairn, then curves around the Thorn Circle onto
+// a river bridge. Taper the two facing walls so the road stays outside both towns.
+const eastAt = (w, y) => w.x + (w.home === 'glade' ? 980 + (y - w.y) * 0.46 : w.width);
+const southAt = (w, x) => w.y + (w.home === 'cairn' ? 300 + (x - w.x) * 0.15 : w.south);
 export function insideWard(w, p, pad = 0) {
-  const dx = Math.abs(p.x - w.x),
-    dy = p.y - w.y;
-  const end = dy < 0 ? w.north : w.south;
-  return dx <= w.width + pad && Math.abs(dy) <= end + pad && dx + Math.abs(dy) <= w.width + end - w.cut + pad * 1.4;
+  const dx = Math.max(w.x - w.width - p.x, p.x - eastAt(w, p.y)),
+    dy = Math.max(w.y - w.north - p.y, p.y - southAt(w, p.x));
+  return dx <= pad && dy <= pad && dx + dy <= pad * 1.4 - w.cut;
 }
 // Starting zones are quiet: no crisis, road event or night hunter begins in one, and none of them follows a hero inside.
 // pad: how far outside the walls still counts.
@@ -38,15 +42,17 @@ function street(x, y) {
   }
   return score;
 }
-function gateway(w, offset) {
+function gateway(w, offset, outposts) {
   const y = w.y + (w.dir > 0 ? w.south : -w.north);
   let best = -Infinity,
     x = w.x + offset;
   for (let k = 0; k < 40; k++) {
     const shift = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 46;
-    if (Math.abs(shift + offset) > w.width - w.cut - 240) continue;
     const u = w.x + offset + shift;
-    const score = street(u, y) - k * 0.36;
+    if (u < w.x - w.width + w.cut + 240 || u > eastAt(w, y) - w.cut - 240) continue;
+    // The two ends at the arch cannot bend. Leave room for the gateposts and the guards.
+    const blocked = outposts.some((s) => Math.abs(s.x - u) < 270 && Math.abs(s.y - y) < 150);
+    const score = street(u, y) - k * 0.36 - (blocked ? 60 : 0);
     if (score > best) {
       best = score;
       x = u;
@@ -87,17 +93,17 @@ function curtain(w, a, b, sites) {
 function enclose(w, sites) {
   const { x, y, width, north, south, cut, gate } = w;
   const l = x - width,
-    r = x + width,
+    r = eastAt(w, y + south),
     t = y - north,
-    b = y + south;
+    b = southAt(w, x + width);
   const corners = [
     [l + cut, t],
-    [r - cut, t],
-    [r, t + cut],
-    [r, b - cut],
-    [r - cut, b],
-    [l + cut, b],
-    [l, b - cut],
+    [eastAt(w, t) - cut, t],
+    [eastAt(w, t + cut), t + cut],
+    [eastAt(w, b - cut), b - cut],
+    [r - cut, southAt(w, r - cut)],
+    [l + cut, southAt(w, l + cut)],
+    [l, southAt(w, l) - cut],
     [l, t + cut],
   ].map(([x, y]) => ({ x, y }));
   for (const [i, a] of corners.entries()) {
@@ -109,6 +115,29 @@ function enclose(w, sites) {
       curtain(w, right, end, sites);
     } else curtain(w, a, end, sites);
     w.towers.push(a);
+  }
+}
+// The walls go up after creatures have been placed. Move only a trapped spawn,
+// in small rings on its original side of the wall, without advancing the seed.
+function clearSpawns(w, nearby) {
+  const outline = w.sections.map((s) => [s.x, s.y]);
+  for (const e of nearby) {
+    const { x, y, r = 14 } = e;
+    if (!w.sections.some((s) => segmentHitsCircle(s.x, s.y, s.x2, s.y2, x, y, s.r + r))) continue;
+    const inside = insideOutline(outline, x, y);
+    search: for (let d = 2; d <= 240; d += 2)
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12,
+          u = x + d * Math.cos(a),
+          v = y + d * Math.sin(a);
+        if (collides(u, v, r + 2) || insideOutline(outline, u, v) !== inside) continue;
+        if (nearby.some((o) => o !== e && Math.hypot(o.x - u, o.y - v) < (o.r || 14) + r)) continue;
+        if (e.homeX === x && e.homeY === y) Object.assign(e, { homeX: u, homeY: v });
+        if (e.goalX === x && e.goalY === y) Object.assign(e, { goalX: u, goalY: v });
+        if (e.patrol) e.patrol = e.patrol.map((p) => (p.x === x && p.y === y ? { ...p, x: u, y: v } : p));
+        setSupport(Object.assign(e, { x: u, y: v }));
+        break search;
+      }
   }
 }
 function lantern(w, x, y, index, sites) {
@@ -146,8 +175,12 @@ function lantern(w, x, y, index, sites) {
   post.steps = index === 2 && steps.length >= 4 ? [steps[0], steps[1], steps[2], steps[3], [0, 0]] : [steps[0] || [0, 0]];
   return post;
 }
-export function setupDawnGates() {
-  const sites = [...people, ...waypoints, ...traders, ...chests, ...discoveries, ...banditCamps, startingBloodAltar, sealSite];
+export function setupDawnGates(outposts) {
+  // Garrison camps without caches still need their entire guard ring clear of the wall.
+  const sites = [
+    ...people, ...waypoints, ...traders, ...chests, ...discoveries, ...banditCamps, ...forestCrews,
+    ...outposts.filter((s) => !s.chest), startingBloodAltar, sealSite,
+  ];
   for (const c of [{ ...respawnPoint, home: 'ember' }, ...camps]) {
     const { x, y, home } = c;
     if (!plans[home]) continue;
@@ -167,11 +200,13 @@ export function setupDawnGates() {
       sections: [],
       towers: [],
     };
-    const nearby = sites.filter((o) => Math.abs(o.x - x) < width + 300 && Math.abs(o.y - y) < Math.max(north, south) + 300);
-    w.gate = gateway(w, offset);
+    const local = (o) => Math.abs(o.x - x) < width + 300 && Math.abs(o.y - y) < Math.max(north, south) + 300;
+    const nearby = sites.filter(local);
+    w.gate = gateway(w, offset, outposts);
     const g = w.gate;
     forgetTrees(fellTrees((o) => Math.abs(o.x - g.x) < 200 && Math.abs(o.y - g.y) < 320));
     enclose(w, nearby);
+    clearSpawns(w, [...enemies.filter(local), ...cows.filter(local)]);
     w.lanterns = [
       lantern(w, x - width * 0.61, y + dir * 395, 0, nearby),
       lantern(w, x + width * 0.59, y - dir * 420, 1, nearby),

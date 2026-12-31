@@ -41,3 +41,17 @@ Suites with several parts take `--only <part>` and name the parts when they do n
 Compare the first mismatch with a clean copy of the starting revision. A run that matches its recording leaves the full snapshots on this machine (`tests/golden/replay.full*.json`, ignored by Git). When a later run differs, the message names the first fields that changed against them.
 
 For an intentional simulation change, review the differences before recording the affected scenario with `npm run test:replay -- --record` or `npm run test:coop -- --record` against the running dev server. Check the resulting diff and replay it. The co-op replay uses simulated inputs. Exercise real networking separately. Reserve soak tests for suspected long-session problems.
+
+
+## Release quality checks
+
+The regular runner now includes `first-flight` and `field-interface`. See the [audit notes](docs/quality-audit.md) for why the recorded worlds changed. The suite is still manually invoked. Use an isolated profile and matching copies of the game when testing online. The four-player reconnect test starts its own relay and fault proxies. Avoid simultaneous heavy profiling during timing-sensitive online checks.
+
+| Risk | Focused check |
+| --- | --- |
+| Starter walls, land access, resting wolves and camps | `tests/land.mjs`, `tests/outposts.mjs`, `tests/first-flight.mjs`, `tests/first-light.mjs` |
+| Inventory focus, scrolling, filters and original indices on later pages | `tests/field-interface.mjs`, `tests/kit-layout.mjs`, `tests/vestments.mjs` |
+| Full bags, compatibility, transfers and profile revisions | `tests/field-loot.mjs`, `tests/wayfinder.mjs`, `tests/visitors.mjs`, `tests/towns-online.mjs` |
+| Host authority, choosing a hero and resynchronisation | `tests/delta.mjs`, `tests/reward-ownership.mjs`, `tests/reconnect.mjs` |
+| Breach survey and construction in existing worlds | `tests/earthworks.mjs`, `tests/earthworks-online.mjs` |
+| Last words, music, mute and raid reset | `tests/orison.mjs`, `tests/orison-online.mjs` |

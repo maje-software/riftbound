@@ -614,3 +614,81 @@
   font: inherit;
   margin-top: 3px;
 }
+
+/* The item grid scrolls independently so the search field and close button stay in reach. */
+#bagPanel .inventory-head {
+  margin-bottom: 10px;
+}
+.bag-controls,
+.bag-counts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 14px var(--label);
+  color: #c7d6e6;
+}
+.bag-controls select {
+  margin-left: 4px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  color: #fbe8c4;
+  background: #0c1624;
+  border: 1px solid #887653;
+}
+.bag-counts {
+  justify-content: space-between;
+  border-bottom: 1px solid #b1965b55;
+  padding: 10px 2px 7px;
+  color: #bdd3e4;
+  letter-spacing: .04em;
+}
+#bagWallet {
+  color: #ffda80;
+}
+#bagItems .bag-item:focus-visible {
+  outline: 2px solid #ffda80;
+  outline-offset: 1px;
+}
+#bagPanel .bag-help {
+  border-top: 1px solid #b1965b55;
+  margin: 4px 0 0;
+  padding-top: 9px;
+  font-size: 12px;
+  color: #c0cfda;
+}
+@media (max-height: 650px), (max-width: 460px) {
+  #bagPanel .inventory-card {
+    max-height: calc(100dvh - 44px);
+    padding: 12px;
+  }
+  #bagPanel .inventory-head h2 {
+    font-size: 18px;
+  }
+  #bagPanel .inventory-head button {
+    padding: 6px 10px;
+  }
+  #bagPanel .inventory-head {
+    margin-bottom: 7px;
+  }
+  #bagItems .bag-item {
+    padding: 8px 3px 6px;
+  }
+  #bagItems .bag-item b {
+    font-size: 14px;
+  }
+}
+
+#bagPages:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 5px;
+  font: 600 14px var(--label);
+  color: #ffda80;
+}
+#bagPages button {
+  padding: 6px 12px;
+}
+#bagPages button:disabled {
+  opacity: .55;
+}

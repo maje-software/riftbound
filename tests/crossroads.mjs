@@ -19,6 +19,7 @@ try {
     const { enemies } = await import('/src/world/map.js');
     const { setSupport } = await import('/src/world/elevation.js');
     const { waypoints } = await import('/src/world/waypoints.js');
+    const { inStartingZone } = await import('/src/world/dawnGate.js');
     const { attune } = await import('/src/encounters/frontier.js');
     const { cast } = await import('/src/player/spells.js');
     const { hurtPlayer } = await import('/src/player/damage.js');
@@ -108,7 +109,13 @@ try {
     enemies.length = 0;
     state.time = 17;
     f.update(1 / 60);
+    check(inStartingZone(a.x, a.y) && road.phase === 'waiting' && !road.turn && !members().length, 'Starter road event');
+    const outside = waypoints.find((w) => w.id === 'forest');
+    D.teleport(outside.x, outside.y);
+    state.time = road.next + 1;
+    f.update(1 / 60);
     check(road.phase === 'offer', 'First visit failed ' + JSON.stringify(road));
+    check(!inStartingZone(road.x, road.y, 600), 'Bell too close to a starter ward');
     view(road.cartX, road.cartY + 57);
     return [a.classId, road.place, road.x, road.y, road.cartX, road.cartY, interactHint()];
   });

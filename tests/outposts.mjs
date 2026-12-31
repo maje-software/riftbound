@@ -95,18 +95,31 @@ try {
       'pull did not enlist defenders',
     );
     d.use(helper);
+    // Nobody is near the cleared fort. Leaving the ordinary streaming radius
+    // should retire the dead guards even within the live squad's 300-unit buffer.
+    const left = pack[0].respawn;
+    move(fort, 2200);
+    check(guards(fort).length === 0, 'cleared fort retained a squad in the outer buffer');
+    state.time += 2;
+    move(fort);
+    check(guards(fort).length === fort.count && pack[0].respawn <= left - 2 && pack[0].respawn > 0, 'cooldown lost on return');
     move(west, 320);
     d.use(null);
     check(guards(fort).length === 0, 'distant guards retained');
     move(fort);
     check(
-      guards(fort).every((e) => !e.hp),
+      guards(fort).length === fort.count && guards(fort).every((e) => !e.hp),
       'fast return reset kills',
     );
     move(west, 320);
     state.time += 105;
     move(fort);
-    check(guards(fort).every((e) => e.hp > 0) && chestOpened(c), 'respawn or shared lock lost');
+    check(
+      guards(fort).length === fort.count && guards(fort).every((e) => e.hp > 0) && chestOpened(c),
+      'respawn or shared lock lost',
+    );
+    move(fort, 2200);
+    check(guards(fort).length === fort.count, 'living guards reset at the edge');
     check(enemies.filter((e) => e.outpost).length < 160, 'active packs growing');
     return {
       sites: outposts.length,

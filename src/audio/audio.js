@@ -2,7 +2,7 @@
 import { helix, aboard } from '../world/helix.js';
 import { synthNoise, synthTone } from './synthesis.js';
 import { orisonLibrary } from './orisonLibrary.js';
-import { followOrison, stopOrison } from './orisonScore.js';
+import { followLastWords, followOrison, stopOrison } from './orisonScore.js';
 import { oceanField, seaSound } from './ocean.js';
 import { breakers } from './surf.js';
 import { nightScore, evening } from './evening.js';
@@ -309,8 +309,10 @@ export function updateAudio() {
     theme = musicTheme(player.x, player.y, intense, ac.currentTime),
     helixScore = theme.startsWith('helix'),
     orison = theme === 'helixSeal' || theme === 'helixOrison' || theme === 'helixAnnihilation',
+    film = theme === 'helixFall',
+    closing = followLastWords(audio, film && audible() && !worldPaused() ? helix.timer : -1, clip, lineBuffer),
     speaking = lastTower(orison && alive && audible()),
-    radio = helixScore && frontSettings.voices && (orison ? speaking : helixRadio()),
+    radio = helixScore && frontSettings.voices && (orison ? speaking : film ? closing : helixRadio()),
     scoreLevel = orison ? (radio && !(helix.phase === 3 && helix.morph > 0) ? 0.72 : 1) : radio ? 0.63 : 1;
   set(audio.music, alive ? frontSettings.music * scoreLevel : 0);
   set(audio.fx, alive ? frontSettings.fx : 0);
@@ -352,6 +354,7 @@ function followWindow() {
   if (!document.hidden) return void ac.resume().catch(() => {});
   stopRaid();
   stopOrison(audio);
+  followLastWords(audio, -1);
   master.level = 0;
   master.gain.setTargetAtTime(0, ac.currentTime, 0.04);
   winding = setTimeout(() => {

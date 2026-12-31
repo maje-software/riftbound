@@ -24,7 +24,8 @@ export function protect(seconds) {
 export function settleBlow(dmg, label, fatalFall, afterwards) {
   takeBlow(dmg, label, fatalFall);
   afterwards();
-  if (player.hp > 0 || (!fatalFall && graceSaves())) return;
+  if (player.hp > 0) return;
+  if (!fatalFall && graceSaves()) return protect(1.5);
   state.dead = true;
   endScreen();
 }

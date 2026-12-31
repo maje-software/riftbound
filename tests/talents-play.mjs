@@ -108,6 +108,20 @@ check(r.cooldown === 0.92, `Sweeping Strikes 1/2: Cleave cooldown x0.92 (${r.coo
 check(r.spentBeforeLimit === 30 && r.limit === 30, `no more points than levels (${r.spentBeforeLimit} -> ${r.limit})`);
 check(r.inFight === 30, `no reset during a fight (${r.inFight})`);
 check(r.reset[0] === 0 && r.reset[1] && r.reset[2] === '0,0,0' && r.reset[3] === 0, `reset gives everything back ${r.reset}`);
+const fallen = await p.evaluate(async () => {
+  const { player, state } = await import('/src/core/state.js');
+  const { applyTalents } = await import('/src/player/talents.js');
+  const { gainXp } = await import('/src/player/progress.js');
+  player.talentRanks = { 'warrior.guardian.iron-body': 5 };
+  applyTalents();
+  const { max, talentHp, level } = player;
+  state.dead = state.downed = true;
+  player.hp = 0;
+  // Two levels guarantee that the rounded share of health from Iron Body changes.
+  for (let i = 0; i < 2; i++) gainXp(player.nextXp - player.xp);
+  return player.level === level + 2 && player.max > max && player.talentHp > talentHp && player.hp === 0;
+});
+check(fallen, 'a fallen hero should gain max health and stay down after earning shared XP');
 console.log(JSON.stringify(r));
 await b.close();
 if (problems.length) {

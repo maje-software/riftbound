@@ -1,5 +1,6 @@
 // Testing catalogue. Only local recipe IDs cross the wire, never stats, quantities or a target player.
 import { bag, newPlayerTemplate, player, state } from '../core/state.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { emit, uiChanged } from '../core/events.js';
 import { trimTalents } from '../player/talents.js';
 import { gainXp, changeLevel } from '../player/progress.js';
@@ -173,7 +174,7 @@ function grantSet(name, heavy) {
   const size = debugSets().get(name);
   if (!size) return;
   const start = bag.length;
-  if (start + size > 10000) return feedback('Make room in your bag first');
+  if (start + size > BAG_LIMIT) return feedback('Make room in your bag first');
   for (const entry of debugItems().values()) {
     const it = entry.item;
     if (it.set !== name) continue;
@@ -208,7 +209,7 @@ export function debugGrant({ id, level, set }) {
   }
   const entry = debugItems().get(id);
   if (!entry) return;
-  if (bag.length >= 10000) return feedback('Bag full');
+  if (bag.length >= BAG_LIMIT) return feedback('Bag full');
   const why = entry.can?.();
   if (why) return feedback(why);
   entry.give();

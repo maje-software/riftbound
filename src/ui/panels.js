@@ -1,4 +1,6 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { NET } from '../core/session.js';
+import { talking } from './dialogue.js';
 import { chestAt } from '../world/coffers.js';
 import { equipmentSlot, handLabel, twoHanded, fitsPicker, weaponLock, family, paired } from '../items/loadout.js';
 import { labels, title, unit, tierNote, itemCard, itemHoverTip, previewPattern } from './itemCards.js';
@@ -28,6 +30,10 @@ export { itemHoverTip };
 export let activePanel = null;
 // Let rapid menu changes take effect even if the close action is still waiting for the next tick.
 export function waitingForMenu() {
+  // On a guest the host may still be reporting a window that was just closed.
+  // Use the local windows for shortcuts. Movement and actions still obey the host.
+  if (NET.role === 'guest')
+    return !!(activePanel || frontTab || talking() || document.getElementById('talents').style.display === 'grid');
   return state.talentsPaused && !localSlot.actions.some((a) => a.type === 'menuPause' && !a.open);
 }
 export function togglePanel(which) {
@@ -136,10 +142,14 @@ function showItemTooltip(el, x, y, other = false, drop) {
   itemHoverTip.style.top = Math.max(pad, Math.min(innerHeight - h - pad, top)) / zoom + 'px';
 }
 
-let bagFilter = 'All',
+// Keep the DOM and high-density icon work bounded even on a long-running campaign.
+const PAGE_SIZE = 48;
+let page = 0,
+  bagFilter = 'All',
   browse;
 function endBrowse() {
   if (!browse) return;
+  page = browse.page;
   document.getElementById('bagSearch').value = browse.query;
   browse = null;
   document.getElementById('bagPicker').hidden = true;
@@ -148,13 +158,14 @@ function endBrowse() {
 }
 function browseSlot(slot) {
   const field = document.getElementById('bagSearch');
-  browse = { slot, query: field.value };
+  browse = { slot, query: field.value, page };
+  page = 0;
   field.value = '';
   document.getElementById('bagPicker').hidden = false;
   document.getElementById('bagFilter').parentElement.hidden = true;
   document.querySelector('#bagPanel h2').textContent = labels[slot] + ' · Bag';
   togglePanel('bagPanel');
-  document.querySelector('#bagPanel .inventory-card').scrollTop = 0;
+  document.getElementById('bagItems').scrollTop = 0;
 }
 export function renderBag() {
   if (activePanel === 'bagPanel') hideTooltip();
@@ -191,12 +202,24 @@ export function renderBag() {
         ['Legendary', 'Epic', 'Rare', 'Common', 'Poor'].indexOf(b.it.rarity || 'Common'),
     );
   document.getElementById('bagWallet').textContent = `◈ ${lootState.coins} gold`;
-  if (!indices.length && (browse || query)) {
-    const empty = query ? 'No matching items' : 'No other gear for ' + labels[browse.slot] + ' in your bag.';
+  const filtered = browse || query || bagFilter !== 'All';
+  const total = indices.length + (indices.length === 1 ? ' item' : ' items');
+  document.getElementById('bagResults').textContent = filtered ? 'Showing ' + indices.length + ' of ' + bag.length : total;
+  const pages = Math.ceil(indices.length / PAGE_SIZE);
+  page = Math.max(0, Math.min(page, pages - 1));
+  document.getElementById('bagPages').hidden = pages <= 1;
+  document.querySelector('#bagPanel .bag-help').hidden = pages > 1;
+  document.getElementById('bagPage').textContent = (page + 1) + ' / ' + Math.max(1, pages);
+  document.getElementById('bagPrev').disabled = !page;
+  document.getElementById('bagNext').disabled = page + 1 >= pages;
+  if (!indices.length && filtered) {
+    const empty = query || !browse ? 'No matching items' : 'No other gear for ' + labels[browse.slot] + ' in your bag.';
     document.getElementById('bagItems').innerHTML = '<p class="muted" style="grid-column:1/-1">' + empty + '</p>';
     return;
   }
-  const slots = Array.from({ length: browse ? indices.length : Math.max(8, indices.length) }, (_, j) => indices[j] || null);
+  // A page contains the original bag indices. Clicking through a filter must never equip a neighbour.
+  const slots = indices.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  if (!browse && pages <= 1) while (slots.length < 8) slots.push(null);
   document.getElementById('bagItems').innerHTML = slots.map((entry, j) => (entry ? bagTile(entry) : emptyTile(j))).join('');
 }
 const emptyTile = (i) =>
@@ -457,7 +480,7 @@ export function setupPanels() {
     endBrowse();
     document.getElementById('bagFilter').value = bagFilter = 'All';
     document.getElementById('bagSearch').value = '';
-    renderBag();
+    resetResults();
   };
   document.addEventListener('keydown', (e) => {
     if ((activePanel || state.shopOpen) && e.key === 'Tab') {
@@ -512,9 +535,21 @@ export function setupPanels() {
     if (!b || !state.shopOpen) return;
     queueAction({ type: 'buy', index: Number(b.dataset.buy), quote: Number(b.dataset.price) });
   });
-  document.getElementById('bagSearch').addEventListener('input', renderBag);
+  const shelf = document.getElementById('bagItems');
+  function showPage(n) {
+    page = n;
+    shelf.scrollTop = 0;
+    renderBag();
+  }
+  const resetResults = () => showPage(0);
+  document.getElementById('bagPrev').onclick = () => showPage(page - 1);
+  document.getElementById('bagNext').onclick = () => showPage(page + 1);
+  shelf.addEventListener('scroll', () => {
+    if (shelf.contains(tooltipTarget) && document.activeElement !== tooltipTarget) hideTooltip();
+  });
+  document.getElementById('bagSearch').addEventListener('input', resetResults);
   document.getElementById('bagFilter').addEventListener('change', (e) => {
     bagFilter = e.target.value;
-    renderBag();
+    resetResults();
   });
 }

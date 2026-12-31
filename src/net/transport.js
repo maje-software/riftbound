@@ -12,11 +12,31 @@ import { clock } from '../debug/console.js';
 import { closing, kindOf, lineNote, packetIn, packetOut, packetWhole, watchLine } from '../debug/packets.js';
 import { plain } from './sync.js';
 
-const PIECE = 45000; // the relay refuses messages over 64 KB: longer ones travel in pieces
-const MOST_PIECES = 64; // nothing the game sends is longer than that
+const PIECE = 63 * 1024; // leave room for the envelope inside the relay's 64 KiB byte limit
 const SILENT = 8; // seconds without any answer: the line is dead, even if the browser hasn't noticed
 const GIVE_UP = 90; // seconds of trying before an answer like "no such room" is believed
 const ago = (at) => ((Date.now() - at) / 1000).toFixed(1) + ' s';
+
+// A chunk is a JSON string inside a second message. Count its escaped quotes, backslashes
+// and UTF-8 characters. Keep both halves of an astral code point together.
+function splitPacket(body) {
+  const chunks = [];
+  let start = 0,
+    size = 0;
+  for (let i = 0; i < body.length; i++) {
+    const c = body.codePointAt(i);
+    const bytes = c > 0xffff ? 4 : c > 0x7ff ? 3 : c > 127 || c === 34 || c === 92 ? 2 : 1;
+    if (size + bytes > PIECE) {
+      chunks.push(body.slice(start, i));
+      start = i;
+      size = 0;
+    }
+    size += bytes;
+    if (c > 0xffff) i++;
+  }
+  chunks.push(body.slice(start));
+  return chunks;
+}
 
 export function connectRelay(opts) {
   // ?relay=... in the address wins; then the relay baked into a production build; else a local relay on :8787.
@@ -25,6 +45,7 @@ export function connectRelay(opts) {
     import.meta.env?.VITE_RELAY_URL ||
     `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:8787`;
   const isHost = !opts.room;
+  const maxPieces = isHost ? 64 : 128; // only the host sends a full world with a potentially large inventory
   let ws = null,
     stopped = false,
     welcomed = false, // ever been in the room
@@ -52,11 +73,11 @@ export function connectRelay(opts) {
       if (!t.open || ws.readyState !== 1) return;
       const body = JSON.stringify(d);
       packetOut(d, to, body.length);
-      if (body.length <= PIECE) return put(`{"t":"send","to":${JSON.stringify(to)},"d":${body}}`);
-      const id = ++pieceId,
-        of = Math.ceil(body.length / PIECE);
-      for (let i = 0; i < of; i++)
-        put(JSON.stringify({ t: 'send', to, d: { piece: id, i, of, s: body.slice(i * PIECE, (i + 1) * PIECE) } }));
+      // A UTF-16 code unit takes at most three bytes. Skip the scan on regular snapshots.
+      const chunks = body.length * 3 > PIECE && splitPacket(body);
+      if (!chunks || chunks.length === 1) return put(`{"t":"send","to":${JSON.stringify(to)},"d":${body}}`);
+      const piece = ++pieceId;
+      chunks.forEach((s, i) => put(JSON.stringify({ t: 'send', to, d: { piece, i, of: chunks.length, s } })));
     },
     close: stop,
   };
@@ -69,6 +90,7 @@ export function connectRelay(opts) {
   function stop() {
     stopped = true;
     t.open = false;
+    pieces.clear();
     clearInterval(pingTimer);
     clearTimeout(retryTimer);
     try {
@@ -80,6 +102,7 @@ export function connectRelay(opts) {
     const old = ws;
     ws = null;
     t.open = false;
+    pieces.clear();
     if (old) {
       old.onopen = old.onmessage = old.onclose = old.onerror = null;
       try {
@@ -121,7 +144,7 @@ export function connectRelay(opts) {
   function whole(d, from) {
     if (!d || d.piece === undefined) return d;
     const { piece, i, of, s } = d;
-    if (!Number.isInteger(i) || !Number.isInteger(of) || i < 0 || i >= of || of > MOST_PIECES || typeof s !== 'string')
+    if (!Number.isInteger(i) || !Number.isInteger(of) || i < 0 || i >= of || of > maxPieces || typeof s !== 'string')
       return undefined;
     let p = pieces.get(from);
     if (p?.id !== piece || p.of !== of) pieces.set(from, (p = { id: piece, of, parts: [], have: 0 }));
@@ -129,8 +152,13 @@ export function connectRelay(opts) {
     p.parts[i] = s;
     if (p.have < of) return undefined;
     pieces.delete(from);
-    const text = p.parts.join(''),
+    const text = p.parts.join('');
+    let message;
+    try {
       message = JSON.parse(text);
+    } catch {
+      return; // a gap in the numbered stream triggers a full resend
+    }
     packetWhole(from, text.length, message);
     return message;
   }
@@ -187,6 +215,7 @@ export function connectRelay(opts) {
           opts.onPeerLeave?.(m.id);
           break;
         case 'host-away':
+          pieces.clear();
           opts.onHostAway?.();
           break;
         case 'host-left':

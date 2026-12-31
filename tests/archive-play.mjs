@@ -92,7 +92,8 @@ try {
       const step = (n) => D.step(TICK, n),
         tickRate = Math.round(1 / TICK);
       const { archiveDoor, archiveSeals, archivePoint: pt, archiveWall, archiveHall: r } = await import('/src/world/archive.js');
-      const { archive: w, sheltered } = await import('/src/encounters/archive.js');
+      const { archive: w, sheltered, strikes } = await import('/src/encounters/archive.js');
+      const { shapes, touches, shapeLife, AFTERGLOW } = await import('/src/combat/shapes.js');
       const { hypot, abs, cos, sin, PI, atan2 } = Math;
       const dist = (p, q = a) => hypot(p.x - q.x, p.y - q.y);
       const pillars = r.pillars.map(([x, y]) => pt(x, y));
@@ -125,6 +126,40 @@ try {
       };
       const nearest = (pts) => pts.sort((p, q) => dist(p) - dist(q))[0];
       const polar = (p, angle, d) => ({ x: p.x + d * cos(angle), y: p.y + d * sin(angle) });
+      // The encounter now layers rotating beams, blades and mirrored faults on top of the book.
+      // Read only visible tells. Try the eight movement directions against the next second
+      // of the pattern, preferring the normal chapter strategy when the route is clear.
+      function sidestep(goal) {
+        const threats = shapes.filter((h) => h.reckoning && h.age >= 0 && h.age < shapeLife(h) - AFTERGLOW);
+        if (!threats.length || w.marks.some((m) => m.type === 'eye')) return goal;
+        let best = Infinity, choice = goal;
+        for (const p of [goal, a, ...Array.from({ length: 8 }, (_, i) => polar(a, i * PI / 4, 240))]) {
+          let cost = 0;
+          for (let i = 1; i <= 10; i++) {
+            const t = i / 10, u = Math.min(1, (240 * t) / (dist(p) || 1));
+            const q = { x: a.x + u * (p.x - a.x), y: a.y + u * (p.y - a.y) };
+            if (archiveWall(q.x, q.y, a.r)) {
+              cost += 1000;
+              break;
+            }
+            cost += dist(q, goal) / 240;
+            for (const h of threats) {
+              const age = h.age + t;
+              if (age >= h.delay && age <= shapeLife(h) - AFTERGLOW && touches(h, q.x, q.y, a.r + 10, age))
+                cost += 100 / i;
+            }
+            for (const m of w.marks) {
+              const when = m.age + t - m.wait;
+              if (when >= 0 && when < m.life && strikes(m, q, when)) cost += (m.type === 'ward' ? 2500 : 85) / i;
+            }
+          }
+          if (cost < best) {
+            best = cost;
+            choice = p;
+          }
+        }
+        return choice;
+      }
       const go = (p) => {
         D.teleport(p.x, p.y);
         step(3);
@@ -145,7 +180,8 @@ try {
         prev = '',
         phase = 0,
         seconds = 0;
-      const trace = [],
+      const wards = new Set(),
+        trace = [],
         casts = new Set(),
         phases = new Set(),
         used = {};
@@ -160,6 +196,7 @@ try {
         }
         phases.add(w.phase);
         casts.add(e.cast);
+        for (const m of w.marks) if (m.type === 'ward') wards.add(m.index);
         if (a.hp < lastHP || prev !== e.cast || phase !== e.phase) {
           trace.push(
             [
@@ -180,8 +217,14 @@ try {
         const range = dist(e);
         s.live.aimWorld = { x: e.x, y: e.y };
         D.aim(e.x, e.y);
-        D.hold(true);
-        {
+        // Current weapon cadence can end chapter three before the wards. Stop
+        // dealing burst damage and resume when the numbered wards appear.
+        const focusWards = cls === 'ranger' && !still && w.phase === 3 && e.hp < 0.18 * e.max &&
+          !casts.has('rewrite');
+        D.hold(!focusWards);
+        if (focusWards) {
+          if (a.hp < 0.73 * a.max) D.cast(3);
+        } else {
           if ((!melee || range < 145) && (!ult || a.ultReady <= state.time)) {
             D.act({ type: 'ultimate' });
             ult = true;
@@ -280,7 +323,7 @@ try {
           if(margin)target=margin.vertical?{x:margin.x,y:a.y}:{x:a.x,y:margin.y};
           if(w.marks.some(m=>m.type==='wave'&&Math.abs(m.wait-m.age+dist(m)/m.speed-.18)<.13)&&!a.jumpT)D.act({type:'jump'});
         }
-        move(still ? a : target);
+        move(still ? a : sidestep(target));
         step(n);
       }
       return {
@@ -291,6 +334,7 @@ try {
         godMode: !!a.godMode,
         health: a.hp,
         trace: trace.slice(-18),
+        wards: [...wards],
         casts: [...casts],
         phases: [...phases],
         reward: s.progress.unclaimed?.some(({ item: i }) => i?.name === 'The Thirteenth Hour'),
@@ -301,6 +345,7 @@ try {
     if (scenarios[scenario] === 'win') {
       assert(run.won && run.reward && !run.dead && !run.godMode, 'Ranger should clear all chapters with live damage');
       assert.deepEqual(run.phases, [1, 2, 3]);
+      assert.deepEqual(run.wards, [1, 2, 3]);
       assert(run.seconds > 60 && run.seconds < 210);
       for (const cast of ['tiles', 'eye', 'hands', 'wave', 'rewrite']) assert(run.casts.includes(cast), cast);
     }

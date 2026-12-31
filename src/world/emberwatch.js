@@ -16,6 +16,8 @@ export const cottages = [],
   stakes = [],
   towers = [];
 export const campfire = { x: 0, y: 0 };
+// Keep the opening hunt separate from wild wolves without changing creature saves or snapshots.
+export const watchPack = new WeakSet();
 // Offsets from the clearing: [dx, dy, width, height].
 const PLAN = [
   [-390, -200, 130, 108],
@@ -72,7 +74,9 @@ export function setupEmberwatch() {
   ]) {
     const { x, y } = freeSpot(sx + dx, sy + dy, 32);
     if (collides(x, y, 20)) continue;
-    enemies.push(easyMob('stalker', x, y));
+    const wolf = easyMob('stalker', x, y);
+    watchPack.add(wolf);
+    enemies.push(wolf);
   }
   outerWatch(sx, sy);
   // Warden Hale stands by the fire.
@@ -122,6 +126,7 @@ function outerWatch(sx, sy) {
 
 // Place each crew together just beyond the watch's beast hunt. Search outwards from its trail
 // after all other sites have settled, so it never rerolls a tree, chest or existing enemy.
+export const forestCrews = [];
 export function setupForestBandits(outposts) {
   for (const [dx, dy] of [
     [180, -1810],
@@ -151,6 +156,8 @@ export function setupForestBandits(outposts) {
         )
       )
         continue;
+      // Reserve the entire ambush before raising the walls so a crew can still answer its scout.
+      forestCrews.push({ x: cx, y: cy });
       for (const [j, [x, y]] of crew.entries()) {
         const bandit = mobAt(
           'bandit',

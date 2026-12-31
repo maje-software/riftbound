@@ -3,6 +3,7 @@ import { bag, curSlot, player, state } from '../core/state.js';
 import { NET } from '../core/session.js';
 import { burst, emit, gameSfx, toast, uiChanged } from '../core/events.js';
 import { pocketAt } from '../core/constants.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { inFight, sceneRunning } from '../encounters/rules.js';
 import { pay } from '../items/loot.js';
 import { giveTonic } from '../items/tonics.js';
@@ -88,13 +89,13 @@ function transfer(a, commit) {
     dest = storing ? box.items : bag;
   let count = 0;
   if (a.op === 'takeAll') {
-    for (let i = src.length - 1; i >= 0; i--) if (move(src, i, dest, 10000, false)) count++;
+    for (let i = src.length - 1; i >= 0; i--) if (move(src, i, dest, BAG_LIMIT, false)) count++;
   } else if (storing || a.op === 'take') {
     const it = src[a.index];
     if (!Number.isInteger(a.index) || !it || it.id !== a.id || it.name !== a.name || (it.qty || 1) !== a.qty)
       return toast('That item changed. Choose again.');
     if (!storable(it)) return toast('Story items stay with their hero');
-    if (move(src, a.index, dest, storing ? CAPACITY : 10000, a.one === true)) count++;
+    if (move(src, a.index, dest, storing ? CAPACITY : BAG_LIMIT, a.one === true)) count++;
   } else return;
   if (!count) return toast(storing ? 'Chest full' : 'No room in your bag');
   // Host and guest inventories live in separate saves. Keep the old arrays until both records have been written.
@@ -139,7 +140,7 @@ export function townAction(a, commit) {
   )
     return toast('The town changed. Check its offers.');
   const t = h.trade;
-  if (t.tonic && bag.length >= 10000 && !bag.some((it) => it.tonic === t.tonic)) return toast('Bag full');
+  if (t.tonic && bag.length >= BAG_LIMIT && !bag.some((it) => it.tonic === t.tonic)) return toast('Bag full');
   if (!pay({ coin: priceAt(h) })) return toast('Not enough gold');
   if (t.stock) deposit(t.stock);
   else giveTonic(t.tonic);

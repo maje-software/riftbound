@@ -16,6 +16,7 @@ async function setup(page) {
       N: 'core/session',
       T: 'world/waypoints',
       TP: 'player/teleport',
+      U: 'world/vortex',
     }))
       window[n] = await import('/src/' + file + '.js');
     window.k = W.keyAt(5850, 7350);
@@ -130,11 +131,22 @@ try {
   assert.ok(await host.evaluate(() => W.stores.stone > 0));
   await host.evaluate(() => order('torch', k + W.ROW));
   await host.waitForFunction(() => W.tile(k + W.ROW)?.prop === 'torch', { timeout: 5000 });
+  // A new guest starts on the seed's original survey. A legacy chest has made
+  // the host choose a different breach site, which must arrive with the world.
+  const site = await host.evaluate(async () => {
+    const { setupVortex } = await import('/src/world/vortexSurvey.js');
+    const { x, y } = U.vortex;
+    W.change(W.keyAt(x, y), { prop: 'coffer' });
+    setupVortex();
+    if (!U.vortex.ready || (x === U.vortex.x && y === U.vortex.y)) throw Error('No alternate site');
+    return [U.vortex.x, U.vortex.y];
+  });
   const returned = await pair.enter(pair.code);
   await returned.waitForFunction(() => W.tile(k + W.ROW)?.prop === 'torch' && W.tile(k - W.ROW)?.prop === 'open', {
     timeout: 7000,
   });
   assert.equal(await returned.evaluate((id) => F.scenery[id].hp, tree.id), 0);
+  assert.deepEqual(await returned.evaluate(() => [U.vortex.x, U.vortex.y]), site);
   assert.deepEqual(await returned.evaluate(() => dump()), await host.evaluate(() => dump()));
   // The grid may arrive before this rejoining player finishes choosing their character.
   await host.waitForFunction(() => S.slots[1]?.avatar.originLocked, { timeout: 5000 });

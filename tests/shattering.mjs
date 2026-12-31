@@ -18,6 +18,8 @@ try {
     const { state, player } = await import('/src/core/state.js');
     const { enemies } = await import('/src/world/map.js');
     const { refugeAt } = await import('/src/world/refuges.js');
+    const { waypoints } = await import('/src/world/waypoints.js');
+    const { inStartingZone } = await import('/src/world/dawnGate.js');
     const { pin } = await import('/src/render/minimap.js');
     const { updateSignal } = await import('/src/ui/signal.js');
     const { fieldLoot } = await import('/src/items/field.js');
@@ -34,6 +36,7 @@ try {
         step();
       }
       check(b.mode === 'warning' && b.type === type, 'no event ' + type);
+      check(!inStartingZone(b.x, b.y, 700), 'crisis too near a starter ward');
       check(!D.collides(b.x, b.y, 55) && !refugeAt(b.x, b.y, 330), 'dangerous location');
       check(
         b.nodes.every((n) => !D.collides(n.x, n.y, 30) && !refugeAt(n.x, n.y, 74)),
@@ -52,6 +55,12 @@ try {
     check(card.hidden, 'card before warning');
     // The Broken Seal rests for 45 minutes of play, also at the start of a new world. Its turn stays empty.
     state.time = 50;
+    step();
+    const home = { x: player.x, y: player.y };
+    check(inStartingZone(home.x, home.y) && b.mode === 'idle' && b.serial === 0, 'starter ward consumed an event');
+    const outside = waypoints.find((w) => w.id === 'forest');
+    D.teleport(outside.x, outside.y);
+    state.time = b.next;
     step();
     check(b.mode === 'idle' && b.serial === 1 && b.next > state.time + 120, 'the Broken Seal opened a new world');
     for (const junk of [undefined, null, -1, '0', 1e9]) {
@@ -73,6 +82,14 @@ try {
     card.click();
     check(pin.at?.signal === 1, 'failed to pin');
     const start = { x: player.x, y: player.y };
+    D.teleport(home.x, home.y);
+    updateSignal();
+    card.click();
+    check(!pin.at && card.hidden && !f.marks().length, 'signal leaked inside starter ward');
+    D.teleport(start.x, start.y);
+    updateSignal();
+    card.click();
+    check(!card.hidden && pin.at?.signal === 1, 'signal did not return outside the ward');
     D.teleport(start.x, start.y + D.DEEP);
     updateSignal();
     check(!pin.at && card.hidden && !f.marks().length, 'signal leaked underground');

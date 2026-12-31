@@ -131,6 +131,18 @@ try {
     elementHit(upper, 1, 0, 'frost');
     elementHit(upper, 1, 0, 'fire');
     check(!lower.soakedUntil, 'steam crossed the deck');
+    // Cold Snap reaches past an upgraded Deep Freeze. The outer band stuns without dealing bonus damage.
+    const { skills } = await import('/src/core/state.js');
+    const { cast: castSkill } = await import('/src/player/spells.js');
+    D.teleport(68040, 39400);
+    setSupport(player, 'bridge');
+    const [inner, outer, far] = [213, 261, 302].map((dx) => setSupport({ ...make(0), x: player.x + dx, y: player.y }, 'bridge'));
+    enemies.splice(0, enemies.length, inner, outer, far, lower);
+    skills[1].talents = [3, 0, 0];
+    skills[1].path = 1;
+    castSkill(1);
+    check(inner.received > 0 && inner.stun === 2.4, 'Cold Snap did not hold the whole upgraded radius');
+    check(!outer.received && outer.stun === 2.4 && !far.stun && !lower.stun, 'Cold Snap outer band or deck clearance');
     return { arcs: count('conduction'), steam: count('steam'), shatters: count('shatter') };
   });
   assert.deepEqual(errors, []);

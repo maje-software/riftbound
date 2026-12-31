@@ -351,9 +351,35 @@ try {
     flushEvents();
     a.updateAudio();
     check(h.mode === 'fall' && !audio.orison && !audio.orisonLibrary && !won.playing.size, 'Combat score in defeat cinematic');
+    const { clip } = await import('/src/audio/bossVoices.js');
+    const { songNow } = await import('/src/audio/tracks.js');
+    const last = await clip('voice/helix-victory');
+    for (let i = 0; i < 48; i++) tick();
+    flushEvents();
+    a.updateAudio();
+    const line = audio.lastWords?.node;
+    check(last && line?.source.buffer === last && songNow()?.file === 'helix-fall.mp3', 'Missing closing speech or score');
+    const filmTime = h.timer;
+    queueAction({ type: 'menuPause', open: true });
+    __riftboundDebug.step(dt, 5);
+    a.updateAudio();
+    check(h.timer === filmTime && !audio.lastWords && !songNow(), 'Paused film leaked speech or score');
+    queueAction({ type: 'menuPause', open: false });
+    __riftboundDebug.step(dt);
+    a.updateAudio();
+    const resumed = audio.lastWords?.node;
+    check(resumed && resumed !== line && songNow()?.file === 'helix-fall.mp3', 'Closing film did not resume');
+    check(Math.abs(resumed.end - resumed.when - (last.duration - (h.timer - 0.42))) < 0.001, 'Closing line restarted');
+    for (const [at, key] of [[3.04, 'below'], [5.53, 'free']]) {
+      const expected = await clip('voice/helix-' + key);
+      while (h.timer < at) tick();
+      flushEvents();
+      a.updateAudio();
+      check(expected && audio.lastWords?.node?.source.buffer === expected, 'Missing closing line ' + key);
+    }
     teleportTo(730, 550);
     a.updateAudio();
-    check(!audio.orison && !audio.orisonLibrary, 'Leaked score after evacuation');
+    check(!audio.orison && !audio.orisonLibrary && !audio.lastWords, 'Leaked score or speech after evacuation');
   });
   assert.deepEqual(errors, []);
   console.log('ORISON stereo cuts, both wraps, speech, knocks, phase gates, skip, pause, mute, retry and teardown passed');

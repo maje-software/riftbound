@@ -4,7 +4,8 @@ import { marketDiscount } from '../world/prosperity.js';
 import { clearControls } from '../core/actions.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { fitDrop, hand, weaponLock } from './loadout.js';
-import { player, state } from '../core/state.js';
+import { bag, player, state } from '../core/state.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { inFight } from '../encounters/rules.js';
 import { present } from '../player/ready.js';
 import { addRelic, equipmentBases, POWER } from './gear.js';
@@ -62,13 +63,17 @@ export function closeShop() {
 export function offerLock(offer) {
   const reason = offer.can?.();
   const base = offer.base || offer;
+  if (bag.length >= BAG_LIMIT) {
+    const tonic = offer.tonic || offer.bundleTonic;
+    if (base.equipSlot || offer.randomGear || (tonic && !bag.some((it) => it.tonic === tonic))) return 'Bag full';
+  }
   if (reason || !hand(base.equipSlot)) return reason || '';
   const item = { ...base, name: offer.name };
   fitDrop(item, player.classId);
   return weaponLock(player.classId, item);
 }
 export function buyOffer(i, quote) {
-  if (!state.shopOpen || !Number.isInteger(i)) return;
+  if (state.dead || !state.shopOpen || !Number.isInteger(i)) return;
   const vendor = VENDORS[state.shopOpen];
   const o = (vendor?.wares || offers)[i];
   if (!o) return;

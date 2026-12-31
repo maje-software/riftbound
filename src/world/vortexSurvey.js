@@ -1,5 +1,6 @@
 // Survey after the last seeded outpost, before a saved world is applied. No draws from any generation stream.
-import { vortex } from './vortex.js';
+import { setVortex, vortex, vortexSite } from './vortex.js';
+import { eachTile } from './earthworks.js';
 import { people } from '../quests/people.js';
 import { chests } from './chests.js';
 import { mouths } from './caves.js';
@@ -29,11 +30,31 @@ function site(x, y, occupied) {
   return true;
 }
 
-export function setupVortex() {
-  if (vortex.ready) return;
+function built(x, y) {
+  let found = false;
+  eachTile(x - 620, y - 430, 1240, 940, (c) => {
+    if ((c.prop || c.base || c.level || c.roof) && vortexSite(c.x, c.y, x, y)) found = true;
+  });
+  return found;
+}
+
+// Revisit a restored world only when a legacy structure would be swallowed, or
+// to retain a previously chosen alternate after the old structure was dismantled.
+export function setupVortex(saved) {
+  const current = !saved || (saved.x === vortex.x && saved.y === vortex.y);
+  if (vortex.ready && current && !built(vortex.x, vortex.y)) return;
   const occupied = [...chests, ...mouths, ...people, ...outposts, ...enemies, ...npcs, ...traders].filter(
     (a) => a.x > 22500 && a.x < 37000 && a.y > 8000 && a.y < 34000,
   );
+  const trySite = (x, y) => {
+    if (x < 25200 || x > 34600 || y > 31800 || (Math.abs(x - 28800) < 870 && y > 22500)) return false;
+    if (built(x, y) || !site(x, y, occupied)) return false;
+    setVortex(x, y);
+    return true;
+  };
+  // Saved coordinates must be on the original survey grid and pass all the same checks.
+  const onGrid = (v, origin) => Number.isSafeInteger(v) && (v - origin) % 245 === 0 && Math.abs(v - origin) < 64 * 245;
+  if (onGrid(saved?.x, 29980) && onGrid(saved.y, 25580) && trySite(saved.x, saved.y)) return;
   // Sweep outwards from the empty ground east of the road to the Throne. Avoid the Nightgate approach.
   for (let ring = 0; ring < 64; ring++) {
     for (let i = -ring; i <= ring; i++) {
@@ -42,14 +63,11 @@ export function setupVortex() {
           [i, side * ring],
           [side * ring, i],
         ]) {
-          const x = 29980 + dx * 245,
-            y = 25580 + dy * 245;
-          if (x < 25200 || x > 34600 || y > 31800 || (Math.abs(x - 28800) < 870 && y > 22500)) continue;
-          if (!site(x, y, occupied)) continue;
-          Object.assign(vortex, { x, y, ready: true });
-          return;
+          if (trySite(29980 + dx * 245, 25580 + dy * 245)) return;
         }
       }
     }
   }
+  // A completely built-over region must not destroy an existing settlement.
+  setVortex(0, 0);
 }

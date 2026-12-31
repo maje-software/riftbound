@@ -3,6 +3,7 @@ import { worldSeed } from '../core/seed.js';
 import { bag, gear, curSlot, lootState, player, skills, state } from '../core/state.js';
 import { newProgress } from '../core/progress.js';
 import { pocketAt } from '../core/constants.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { restoreIdentity } from '../items/identities.js';
 import { fitHands } from '../items/loadout.js';
 import { meltOldWallet } from '../items/loot.js';
@@ -135,6 +136,7 @@ function carryTimers(d) {
   }
   for (const timers of [tonics, rumours])
     for (const id in timers) if (!((timers[id] = carry(timers[id], 0)) > state.time)) delete timers[id];
+  d.clock = state.time; // Repeating the migration must not subtract the old session's clock a second time.
 }
 // Upgrade decoded hero data before either restore path applies talents. Safe to repeat.
 export function migrateHero(d) {
@@ -201,6 +203,8 @@ export function migrateHero(d) {
       delete player.talentRanks[old];
     }
   d.bag = d.bag.filter((it) => it.id !== 'item_shard_001'); // Ember Shards are gone from the game
+  // A legacy weapon no longer legal in that hand may have moved into a full bag.
+  if (d.bag.length > BAG_LIMIT) (d.progress.pendingItems ??= []).push(...d.bag.splice(BAG_LIMIT));
   delete d.progress.unclaimed; // older saves still list what lay on the ground
   return d;
 }

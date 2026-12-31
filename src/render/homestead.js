@@ -1,5 +1,5 @@
 // Cut banks, walkable surfaces and modular buildings. The palette uses the same artwork as the world.
-import { ctx as g, cam, W, H, onSurface } from './canvas.js';
+import { ctx as g, cam, W, H, onSurface, stillCanvas } from './canvas.js';
 import { player, state, slotById } from '../core/state.js';
 import { homePoint } from '../world/waypoints.js';
 import { DEEP } from '../core/constants.js';
@@ -99,6 +99,28 @@ function column(x, y, height) {
     oval(x, py + 3.5, 1.6, 1.6, gold);
   }
   slope([x - 7, y - height + 4, x, y - height - 4, x + 7, y - height + 4], gold);
+}
+// The artwork depends only on material and adjacent edges. Store each combination once at
+// the highest display density. Draw fading pieces directly: opacity applies per stroke there.
+// Lamps, banners, smoke, door trim, occupants, depth and light sources still run every frame.
+const patterns = new Map();
+function pattern(kind, edges, draw, x, y, w, h) {
+  if (g.globalAlpha !== 1) return draw(kind, ...edges);
+  let mask = 0;
+  for (const edge of edges) mask = mask * 2 + (edge ? 1 : 0);
+  const key = kind + mask;
+  let image = patterns.get(key);
+  if (!image) {
+    image = stillCanvas(w * 2, h * 2);
+    onSurface(image.getContext('2d'), () => {
+      g.scale(2, 2);
+      g.translate(-x, -y);
+      g.lineJoin = g.lineCap = 'round';
+      draw(kind, ...edges);
+    });
+    patterns.set(key, image);
+  }
+  g.drawImage(image, x, y, w, h);
 }
 function wall(kind, vertical, left, right) {
   if (vertical) {
@@ -293,7 +315,9 @@ function prop(kind, c) {
   const joins = (d) => raisedWall(tile(k + d)?.prop) || tile(k + d)?.prop === 'open';
   if (raisedWall(kind)) {
     const vertical = k && !joins(-1) && !joins(1) && (joins(-ROW) || joins(ROW));
-    wall(kind, vertical, joins(vertical ? -ROW : -1), joins(vertical ? ROW : 1));
+    const edges = [vertical, joins(vertical ? -ROW : -1), joins(vertical ? ROW : 1)];
+    if (c) pattern(kind, edges, wall, -48, -88, 96, 120);
+    else wall(kind, ...edges);
   } else if (kind === 'open') {
     column(-26, 1, 55);
     column(26, 1, 55);
@@ -503,7 +527,7 @@ function geology(c) {
       b = naturalZ(x + 30, y - 30),
       d = naturalZ(x - 30, y + 30);
     g.transform(1, (a - b) / 60, 0, 1 + (a - d) / 60, x, y - z - height);
-    floor(c.base);
+    pattern(c.base, [], floor, -32, -32, 64, 64);
     if (c.base === 'deck') bridgeTrim(c);
     g.restore();
   }
@@ -516,7 +540,8 @@ function upright(c, kind = c.prop) {
     const range = Math.hypot(player.x - c.x, player.y - c.y);
     if (range < 139) g.globalAlpha *= Math.max(0.09, (range - 67) / 72);
     const south = tile(c.k + ROW);
-    roof(kind, tile(c.k - 1)?.roof, tile(c.k + 1)?.roof, south?.roof, tile(c.k - ROW)?.roof);
+    const edges = [tile(c.k - 1)?.roof, tile(c.k + 1)?.roof, south?.roof, tile(c.k - ROW)?.roof];
+    pattern(kind, edges, roof, -40, -112, 80, 112);
     if (!south?.roof && [c.prop, south?.prop].some((p) => p === 'open' || p === 'gate')) dormer(kind === 'slate');
   } else prop(kind, c);
   g.restore();

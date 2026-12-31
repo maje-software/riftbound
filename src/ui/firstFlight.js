@@ -2,6 +2,7 @@
 import './firstFlight.css';
 import { equipmentSlot, gearChange, weaponLock } from '../items/loadout.js';
 import { player, state, bag, gear } from '../core/state.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { progress } from '../core/record.js';
 import { queueAction } from '../core/actions.js';
 import { nightKiteNear } from '../encounters/nightKite.js';
@@ -69,7 +70,7 @@ function canEquipReward(name) {
     if ((it.order && it.order !== id) || (it.bound && it.bound !== id)) return false;
     const slot = equipmentSlot(id, gear, it);
     if (weaponLock(id, it, slot, gear)) return false;
-    return bag.length < 10000 || Object.keys(gearChange(slot, it)).filter((key) => gear[key]).length <= 1;
+    return bag.length < BAG_LIMIT || Object.keys(gearChange(slot, it)).filter((key) => gear[key]).length <= 1;
   });
 }
 function findLesson(w, f) {
@@ -208,7 +209,7 @@ let card,
 const heard = new Set();
 function silence() {
   hushVoice('lark');
-  subtitle.hidden = true;
+  subtitle.toggleAttribute('hidden', true);
   spoken = null;
 }
 function narrate(id, quiet) {
@@ -216,7 +217,7 @@ function narrate(id, quiet) {
   heard.add(id);
   spoken = { id, until: performance.now() + Math.max(4800, lines[id].length * 68) };
   subtitle.querySelector('span').textContent = lines[id];
-  subtitle.hidden = false;
+  subtitle.toggleAttribute('hidden', false);
   if (!quiet) say('lark', 'voice/lark-' + id, 0.96);
 }
 function highlight(id) {
@@ -311,8 +312,8 @@ export function updateFirstFlight() {
     owner.append(links);
     lastHTML = '';
   }
-  card.hidden = !guide;
-  resume.hidden = !(inside && live && f.hidden && !creating);
+  card.toggleAttribute('hidden', !guide);
+  resume.toggleAttribute('hidden', !(inside && live && f.hidden && !creating));
   el('hud').classList.toggle('guided', !!guide);
   el('hud').classList.toggle('waking', guide?.id === 'wake');
   el('hud').classList.toggle('larkExercise', !!guide && (!!player.flightTest || guide.id === 'fight'));

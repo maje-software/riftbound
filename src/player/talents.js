@@ -192,7 +192,8 @@ export function applyTalents() {
     now = Math.round((base * talentGives('hp', a)) / 100);
   if (now !== before) {
     a.max = Math.max(1, base + now);
-    a.hp = Math.min(a.max, Math.max(1, a.hp + now - before));
+    // Shared XP and lingering attacks can level a fallen hero. Only a revive or respawn can return them to positive HP.
+    if (a.hp > 0) a.hp = Math.min(a.max, Math.max(1, a.hp + now - before));
     a.talentHp = now;
   }
 }

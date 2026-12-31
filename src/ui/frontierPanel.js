@@ -10,7 +10,7 @@ import { chartKey, survey } from '../core/scout.js';
 import { statePlan } from '../render/stateCharts.js';
 import { courtName } from '../world/states.js';
 import { surfaceKey } from '../render/worldChart.js';
-import { forgeView, setShelf } from './armours.js';
+import { forgeInspection, forgeView, setShelf } from './armours.js';
 import { showStable, stableFrame } from './stables.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -391,7 +391,9 @@ export function setupFrontierPanel() {
       return;
     }
     if (b.dataset.op) {
-      queueAction({ type: 'frontAction', op: b.dataset.op, id: b.dataset.id, tier: Number(b.dataset.id) });
+      const { op, id } = b.dataset;
+      const sale = op === 'salvage' ? forgeInspection(Number(b.closest('[data-forge-item]')?.dataset.forgeItem))?.sale : null;
+      queueAction({ type: 'frontAction', op, id, tier: Number(id), ...sale });
       return;
     }
     if (b.dataset.resetbind) {

@@ -22,6 +22,8 @@ const suites = [
   ['flying, sky, caves', 'tests/realms.mjs', ['--only', 'solo']],
   ['the raid: The Cleansing Maw', 'tests/maw.mjs'],
   ['Armored Matriarch: every rule', 'tests/matriarch.mjs', ['--only', 'solo']],
+  ['First Flight route and campaign handoff', 'tests/first-flight.mjs'],
+  ['Idle HUD and inventory access', 'tests/field-interface.mjs'],
   ['spatial queries and player isolation', 'tests/spatial.mjs'],
   ['network delta resets and protocol limits', 'tests/delta.mjs'],
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],

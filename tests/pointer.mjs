@@ -20,6 +20,7 @@ try {
       { drawnAim } = await import('/src/render/pointer.js');
     const { mouseWorld } = await import('/src/core/state.js'),
       { terrainZ } = await import('/src/world/elevation.js');
+    const { hovered } = await import('/src/render/hover.js');
     const { enemies } = await import('/src/world/map.js');
     let count = 0;
     for (const [z, x, y] of [
@@ -56,16 +57,25 @@ try {
         a.x += 8;
         followPlayer();
         D.render();
+        if (hovered() !== e) throw Error('Wrong hover target at ' + x);
         if (!drawnAim.known || Math.abs(drawnAim.x - cam.x - u / z) > 0.01) throw Error('Hover lag at ' + x);
         if (mouseWorld.x !== aim.x || mouseWorld.y !== aim.y) throw Error('Drawing changed simulation input');
         count++;
       }
       if (plates.length !== 3 || plates.some(([dx, dy]) => dx !== 18 || dy !== 14))
         throw Error('Plate drift ' + x + ' ' + JSON.stringify(plates));
-      a.x += 120;
+      // The starter patrol now walks under this pixel after a 120-unit pan. Pan the other
+      // way first to keep the empty-ground check, then verify a direct change of target.
+      a.x += x === 6190 ? -120 : 120;
       followPlayer();
       D.render();
-      if (plates.length !== 3) throw Error('Old target stayed selected');
+      if (plates.length !== 3 || hovered()) throw Error('Old target stayed selected');
+      if (x === 6190) {
+        a.x += 240;
+        followPlayer();
+        D.render();
+        if (plates.length !== 4 || hovered()?.kind !== 'bandit') throw Error('Stationary pointer missed the patrol');
+      }
       event('pointerleave');
       D.render();
       if (canvas.style.cursor === 'none' || drawnAim.known) throw Error('Pointer was trapped');

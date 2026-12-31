@@ -16,6 +16,7 @@ import {
   greatLock,
   greatCost,
   salvageGold,
+  salvageQuote,
 } from '../items/forge.js';
 import { rarityColors } from '../items/gear.js';
 import {
@@ -49,8 +50,9 @@ import { safe } from './html.js';
 // Keep references only for the visible shelf. Never put multiplayer item data in attributes.
 const inspections = [];
 export const forgeInspection = (i) => inspections[i];
-function inspectItem(item, mode, cost) {
-  const i = inspections.push({ item, mode, cost }) - 1;
+function inspectItem(item, mode, cost, index) {
+  const sale = mode === 'salvage' ? { index, quote: salvageQuote(item) } : undefined;
+  const i = inspections.push({ item, mode, cost, sale }) - 1;
   return ' data-tooltip="' + safe(item.name) + '" data-forge-item="' + i + '"';
 }
 const shelves = {
@@ -303,11 +305,12 @@ export function forgeView(btn) {
     body =
       '<p>Salvage permanently removes an item from your bag. Legendary items, set pieces and special effects are protected.</p>' +
       (bag
-        .filter(canSalvage)
+        .map((it, index) => ({ it, index }))
+        .filter(({ it }) => canSalvage(it))
         .map(
-          (it) =>
+          ({ it, index }) =>
             '<article class="forgeItem"' +
-            inspectItem(it, 'salvage') +
+            inspectItem(it, 'salvage', undefined, index) +
             '>' +
             itemArt(it) +
             '<div><b>' +

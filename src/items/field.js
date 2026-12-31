@@ -5,6 +5,7 @@ import { relicName } from './identities.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { bag, player, state } from '../core/state.js';
+import { BAG_LIMIT } from '../core/validation.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { closeEnough, groundPoint } from '../combat/altitude.js';
@@ -87,6 +88,14 @@ export function returnSceptre() {
   if (progress().bosses.includes('blood')) leaveSceptre(player);
 }
 export function tendDrops() {
+  const pending = progress().pendingItems;
+  if (pending?.length && bag.length < BAG_LIMIT) {
+    const arrived = pending.splice(0, BAG_LIMIT - bag.length);
+    bag.push(...arrived);
+    if (!pending.length) delete progress().pendingItems;
+    uiChanged('bag');
+    toast('IN YOUR BAG · ' + arrived[0].name.toUpperCase() + (arrived.length > 1 ? ' + ' + (arrived.length - 1) : ''));
+  }
   const list = fieldLoot();
   for (let i = list.length - 1; i >= 0; i--) {
     const d = list[i];
@@ -154,13 +163,18 @@ function inReach(d) {
 }
 function nearby() {
   if (player.alt > 0 || player.fallT > 0 || player.jumpT > 0 || state.downed || state.dead) return [];
-  return fieldLoot()
+  const drops = fieldLoot()
     .filter(inReach)
     .sort(
       (a, b) =>
         Number(!!b.quest) - Number(!!a.quest) ||
         Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y),
     );
+  // Keep all quest evidence and the nearest items that fit. A full pack must not hide the next E interaction.
+  const room = BAG_LIMIT - bag.length;
+  if (drops.length <= room) return drops;
+  let taken = 0;
+  return drops.filter((d) => d.quest || taken++ < room);
 }
 export function lootHint() {
   const list = nearby(),

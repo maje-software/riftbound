@@ -1,6 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
 import { drawGravemaw, drawBells } from '../encounters/gravemaw.draw.js';
-import { drawNightKite } from './nightKite.js';
 import { drawMech } from './helixMechs.js';
 import {drawCourtFoe} from '../encounters/hemon.draw.js';
 import { drawTitan, drawTitanGround, drawTitanHazards } from '../encounters/titan.draw.js';
@@ -60,7 +59,7 @@ export function encounterArt() {
     maw: { rigid:true, ground: drawMawGate, mob: drawMawMob, reach: 330 },
     // The arena paving must go underneath the shared telegraphs.
     arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog, reach: 148 },
-    nightKite: { mob: drawNightKite, reach: 300 },
+    nightKite: { mob: drawElite, reach: 300 },
     roadwatch: { mob: drawRoadFoe, reach: 198 },
     elites: { ground: () => drawShapes(inView), mob: drawElite, reach: 170 },
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },

@@ -136,6 +136,12 @@ export async function openPair({ classes = [], query = '&seed=12345', setup, dri
     const host = await enter('new', classes[0], browsers[0]);
     const code = await host.$eval('#roomInfo .code', (e) => e.textContent);
     const guest = await enter(code, classes[1]);
+    // Closing the guest's title screen queues a choice. Until the host applies
+    // both choices, a homeland teleport can overwrite the test's first move.
+    await host.waitForFunction(() => {
+      const { slots } = __riftboundDebug.peek();
+      return slots.length === 2 && slots.some((s) => s.remote) && slots.every((s) => s.avatar.originLocked);
+    });
     return { host, guest, code, errors, enter, close };
   } catch (e) {
     await close();

@@ -156,6 +156,16 @@ try {
       { skills: [null, null, null, null, null] },
       { gear: { head: { stats: 'wrong' } } },
       { progress: { ...d.progress, visited: 'bad' } },
+      { progress: { ...d.progress, faith: 'ember' } },
+      { progress: { ...d.progress, war: 'moon' } },
+      { progress: { ...d.progress, war: { side: 'unknown' } } },
+      { progress: { ...d.progress, war: { side: 'sun', gear: 7 } } },
+      { progress: { ...d.progress, tonics: 'swift' } },
+      { progress: { ...d.progress, rumours: { fox: 'active' } } },
+      { progress: { ...d.progress, rings: {} } },
+      { progress: { ...d.progress, nectar: {} } },
+      { progress: { ...d.progress, titles: 'bad' } },
+      { progress: { ...d.progress, pendingItems: [null] } },
       { progress: { ...d.progress, hearth: { seed: 12345, k: -4 } } },
       { progress: { ...d.progress, story: { on: { q: null }, done: {} } } },
       { avatar: { ...d.avatar, xp: 'bad' } },
@@ -164,6 +174,33 @@ try {
     return [bad, localStorage.getItem(key) === before, readSlot(true)?.seed];
   }, second);
   assert.deepEqual(corrupt, [false, true, two.seed]);
+  const durations = await p.evaluate(async () => {
+    const { readSlot } = await import('/src/save/archive.js');
+    const { migrateHero } = await import('/src/save/hero.js');
+    const d = readSlot();
+    d.clock = 100;
+    Object.assign(d.progress, { faith: { ends: 160 }, tonics: { swift: 155 }, rumours: { fox: 119, bear: 99 } });
+    migrateHero(d);
+    migrateHero(d);
+    const { faith, tonics, rumours } = d.progress;
+    const left = (t) => +(t - d.clock).toFixed(3);
+    return [left(faith.ends), left(tonics.swift), left(rumours.fox), 'bear' in rumours];
+  });
+  assert.deepEqual(durations, [60, 55, 19, false]);
+  const oldHands = await p.evaluate(async () => {
+    const { BAG_LIMIT } = await import('/src/core/validation.js');
+    const { readSlot, decodeCampaign } = await import('/src/save/archive.js');
+    const { migrateHero } = await import('/src/save/hero.js');
+    const d = readSlot();
+    d.avatar.classId = 'warrior';
+    d.gear.mainhand = { id: 'hammer', name: 'Hammer', equipSlot: 'mainhand', weapon: 'hammer' };
+    d.gear.offhand = { id: 'buckler', name: 'Shield', equipSlot: 'offhand' };
+    d.bag = Array(BAG_LIMIT).fill({ id: 'item_potion_001', name: 'Potion' });
+    const migrated = migrateHero(d);
+    const saved = decodeCampaign(JSON.stringify(migrated));
+    return [saved?.bag.length === BAG_LIMIT, saved?.gear.offhand, saved?.progress.pendingItems?.map((it) => it.id)];
+  });
+  assert.deepEqual(oldHands, [true, null, ['buckler']]);
   await title(18350);
   await p.waitForSelector('#recoverSave');
   await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#recoverSave')]);

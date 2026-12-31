@@ -27,3 +27,32 @@ assert.throws(() => asPlayer(guest, () => {
 assert.deepEqual(localSlot.progress.claimed, []);
 assert.equal(curSlot, localSlot);
 console.log('Spatial query order, generation changes and isolated slot setup passed.');
+
+// Resting is a proximity optimisation. It must never suppress changed status, diagonal teleports or summons.
+globalThis.location = new URL('http://localhost/');
+const { enemies } = await import('../src/world/map.js');
+const { forgetAwake, lookAround, rests, visitCreatures } = await import('../src/enemies/rest.js');
+const unit = (x) => ({ x, y: 0, hp: 1, ai: { state: 'idle' } });
+const far = unit(3000), first = unit(0), second = unit(50), summoned = unit(90);
+enemies.length = 0;
+enemies.push(far, first, second);
+lookAround();
+assert.equal(rests(far), true);
+far.poison = { left: 1 };
+assert.equal(rests(far), false);
+far.poison = null;
+far.x = far.y = 1500;
+assert.equal(rests(far), false, 'moving diagonally can preserve the coordinate sum');
+const visited = [];
+visitCreatures((e) => {
+  visited.push(e);
+  if (e === first) enemies.push(summoned);
+});
+assert.deepEqual(visited, [far, first, second, summoned]);
+visited.length = 0;
+visitCreatures((e) => {
+  visited.push(e);
+  if (e === first) enemies.splice(2, 1);
+});
+assert.deepEqual(visited, [far, first, summoned]);
+forgetAwake();

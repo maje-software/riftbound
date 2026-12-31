@@ -139,7 +139,6 @@ export function graceSaves() {
   if (!f?.god || faithRank(f) < GRACE_RANK || (f.grace ?? -1e9) > state.time - GRACE_EVERY) return false;
   f.grace = state.time;
   player.hp = Math.max(1, Math.round(player.max * 0.3));
-  player.inv = Math.max(player.inv || 0, 1.5);
   toast(`${FAITHS[f.god].sign} ${FAITHS[f.god].name.toUpperCase()} CATCHES YOU`);
   burst(player.x, player.y - 20, FAITHS[f.god].color, 46);
   gameSfx('heal');

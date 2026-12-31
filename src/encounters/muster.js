@@ -19,7 +19,7 @@ import { provinces, provinceAt } from '../world/provinces.js';
 import { strongholds } from '../world/strongholds.js';
 import { CITY } from '../world/city.js';
 import { harbours } from '../world/harbours.js';
-import { campfire, cottages } from '../world/emberwatch.js';
+import { campfire, cottages, watchPack } from '../world/emberwatch.js';
 import { camps } from '../world/homelands.js';
 import { hour } from '../world/day.js';
 import { collides, tryMove } from '../world/collision.js';
@@ -317,6 +317,9 @@ function sentinel(e) {
 }
 export function answerBreach(o, guards = awake()) {
   if (!ordinary(o)) return;
+  // The lamplighter's patrol overlooks the western den. While Hale needs six
+  // kills, leave the resting pack alone. A charging wolf is still intercepted.
+  if (watchPack.has(o) && o.ai.state === 'idle' && slots.some((s) => s.progress.story?.on?.ember1?.step === 0)) return;
   for (const e of guards) {
     if (
       !sentinel(e) ||

@@ -51,6 +51,8 @@ try {
     const { player, state } = await import('/src/core/state.js');
     const { enemies } = await import('/src/world/map.js');
     const { road, roadFight: f } = await import('/src/encounters/roadwatch.js');
+    const { inStartingZone } = await import('/src/world/dawnGate.js');
+    const { waypoints } = await import('/src/world/waypoints.js');
     const { updateMob } = await import('/src/enemies/mobs.js');
     const { weather, updateWeather } = await import('/src/render/weather.js');
     const { updateAudio, audio } = await import('/src/audio/audio.js');
@@ -94,12 +96,19 @@ try {
     D.teleport(start.x, start.y);
     state.time = 17;
     f.update(1 / 60);
+    check(inStartingZone(player.x, player.y) && road.phase === 'waiting' && !road.turn, 'Night event inside a starter ward');
+    const outside = waypoints.find((w) => w.id === 'forest');
+    D.teleport(outside.x, outside.y);
+    state.time = road.next + 1;
+    f.update(1 / 60);
     check(road.phase === 'offer' && road.vendor === 'nightcart' && road.moon, 'Night cart missing');
+    check(!inStartingZone(road.cartX, road.cartY, 600), 'Night cart too close to a starter ward');
     f.reset();
     state.time = road.next + 1;
     f.update(1 / 60);
     const boss = enemies.find((e) => e.type === 'nightglass' && e.roadwatch);
     check(road.mode === 'hunt' && boss?.rare, 'Night hunt missing');
+    check(!inStartingZone(boss.x, boss.y, 600), 'Night hunt too close to a starter ward');
     D.teleport(boss.x + 166, boss.y + 66);
     followPlayer();
     D.render();

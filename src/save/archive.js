@@ -1,7 +1,8 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
 // What older records need to be brought up to date is in migrateHero(), save/hero.js.
-import { nonnegative, numbers, record, validItem as item } from '../core/validation.js';
+import { BAG_LIMIT, nonnegative, numbers, record, validItem as item } from '../core/validation.js';
 import { validKey, validWorks } from '../world/earthworks.js';
+import { FACTIONS } from '../world/front.js';
 import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
 import { newKey } from '../net/seat.js';
 
@@ -83,7 +84,8 @@ export function decodeCampaign(raw) {
     if (a[k] != null && (typeof a[k] !== 'string' || !/^[a-z0-9_-]*$/i.test(a[k]))) return null;
   if (
     !list(d.bag, item) ||
-    d.bag.length > 10000 ||
+    d.bag.length > BAG_LIMIT ||
+    (p.pendingItems != null && !list(p.pendingItems, item)) ||
     !record(d.gear) ||
     Object.values(d.gear).some((o) => o !== null && !item(o)) ||
     !list(d.skills, skill) ||
@@ -104,8 +106,12 @@ export function decodeCampaign(raw) {
     (p.hearth != null && (!record(p.hearth) || !Number.isSafeInteger(p.hearth.seed) || !validKey(p.hearth.k))) ||
     !ids(p.waypoints) ||
     !ids(p.bosses) ||
-    ['visited', 'claimed', 'discoveries'].some((k) => p[k] != null && !ids(p[k])) ||
-    (p.events != null && !record(p.events)) ||
+    ['visited', 'claimed', 'discoveries', 'rings', 'nectar', 'titles'].some((k) => p[k] != null && !ids(p[k])) ||
+    // Legacy saves may omit these. Validate before importing because restore writes to the timer and faction records.
+    ['events', 'faith', 'war'].some((k) => p[k] != null && !record(p[k])) ||
+    ['tonics', 'rumours'].some((k) => p[k] != null && !numbers(p[k])) ||
+    (p.war?.side != null && (typeof p.war.side !== 'string' || !Object.hasOwn(FACTIONS, p.war.side))) ||
+    (p.war?.gear != null && !ids(p.war.gear)) ||
     (p.story != null &&
       (!record(p.story.done) ||
         !record(p.story.on) ||

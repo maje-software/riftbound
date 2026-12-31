@@ -156,6 +156,28 @@ try {
     return { sets, trees };
   });
   assert.deepEqual(summary, { sets: 6, trees: 18 });
+  // The shared chest can bring in a second player's relic with the same serial.
+  // A double click on the second row must leave both its neighbours in the bag.
+  const coins = await page.evaluate(async () => {
+    const { bag, lootState } = await import('/src/core/state.js');
+    const ring = { id: 'shadow_relic_20000', name: 'Thorn Band', rarity: 'Common', equipSlot: 'ring' };
+    for (const attack of [7, 4, 4]) bag.push({ ...ring, stats: { attack } });
+    return lootState.coins;
+  });
+  await page.keyboard.press('f');
+  await step();
+  await page.click('[data-shelf=salvage]');
+  await step();
+  await page.$$eval('[data-op=salvage][data-id=shadow_relic_20000]', (rows) => {
+    rows[1].click();
+    rows[1].click();
+  });
+  await step();
+  const sold = await page.evaluate(async () => {
+    const { bag, lootState } = await import('/src/core/state.js');
+    return { coins: lootState.coins, attacks: bag.filter((it) => it.id === 'shadow_relic_20000').map((it) => it.stats.attack) };
+  });
+  assert.deepEqual(sold, { coins: coins + 2, attacks: [7, 4] });
   assert.deepEqual(errors, []);
   console.log('Class sets, all 18 specialisations, weapon awakenings, haste, vendor gates and forge tabs passed.');
 } finally {

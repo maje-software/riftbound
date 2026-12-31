@@ -97,10 +97,10 @@ export function updateGarrisons() {
   }
   if (moved || slots.length !== lastSize) {
     for (const site of active.values()) {
-      if (
-        !slots.some(({ avatar: p }) => Math.abs(site.x - p.x) < radius + 300 && Math.abs(site.y - p.y) < radius + 300)
-      )
-        sleep(site);
+      // Keep living squads across brief reversals at the edge. A cleared camp
+      // only has respawn clocks, which wake() advances by the time spent away.
+      const reach = site.squad.some((e) => e.hp > 0) ? radius + 300 : radius;
+      if (!slots.some(({ avatar: p }) => Math.abs(site.x - p.x) < reach && Math.abs(site.y - p.y) < reach)) sleep(site);
     }
     lastSize = slots.length;
   }

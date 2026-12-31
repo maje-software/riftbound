@@ -149,10 +149,23 @@ try {
   await moving("after a guest's line hung 6 s");
 
   // 3. A guest's line is cut: it says so, comes back by itself, as the same player.
-  await host.evaluate((id) => {
-    window.__riftboundDebug.peek().slots.find((s) => s.id === id).progress.reconnectMark = 42;
+  await host.evaluate(async (id) => {
+    const { asPlayer, slotById } = await import('/src/core/state.js');
+    const { openShop } = await import('/src/items/shop.js');
+    const s = slotById(id);
+    s.progress.reconnectMark = 42;
+    asPlayer(s, () => openShop());
   }, ids[1]);
+  check(
+    await until(guests[1], () => document.getElementById('merchantPanel').style.display === 'grid'),
+    'the guest could not open the merchant before the cut',
+  );
   await wait(500);
+  // Model the guest missing the host's final deletion of a lantern exercise. The next full
+  // packet has no delta history and must still clear both owner and onlooker copies.
+  await guests[1].evaluate(() => {
+    for (const s of __riftboundDebug.peek().slots) s.avatar.flightTest = { index: 0, note: 0 };
+  });
   lines[2].cut();
   check(await until(guests[1], () => !!window.__riftboundDebug.net().lost, 3000), 'a guest whose line was cut was not told so');
   check(
@@ -162,6 +175,14 @@ try {
   results.cutGuestBackAs = (await info(guests[1])).myId;
   check(results.cutGuestBackAs === ids[1], `the guest came back as player ${results.cutGuestBackAs}, not ${ids[1]}`);
   await wait(1000);
+  check(
+    await guests[1].evaluate(() => __riftboundDebug.peek().slots.every((s) => !s.avatar.flightTest)),
+    'the full snapshot left stale lantern exercises on a returning guest',
+  );
+  check(
+    await guests[1].evaluate(() => document.getElementById('merchantPanel').style.display === 'none'),
+    'a stale merchant panel blocked the guest after reconnecting',
+  );
   await moving("after a guest's line was cut");
 
   // 4. A guest's line dies without a sound and the player reloads the page: same character, same progress.

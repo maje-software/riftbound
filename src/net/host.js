@@ -26,6 +26,7 @@ import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { emit, eventVisibleTo } from '../core/events.js';
 import { eidOf } from '../core/ids.js';
 import { clamp } from '../core/math.js';
+import { choosingHero } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
 import { NET, PARTY_LIMIT, freeFlight, toldOf } from '../core/session.js';
 import { PLAYER_COLORS, addPlayer, asPlayer, player, slotById, slots, state } from '../core/state.js';
@@ -84,7 +85,6 @@ function welcomeBack(slot, from, key) {
     NET.away.delete(key);
     slots.push(slot);
     slot.color = PLAYER_COLORS[freeColor(PLAYER_COLORS.indexOf(slot.color), slot)];
-    for (const o of NET.peers.values()) for (const k of ['a', 's', 'm']) o.enc.forget(k + slot.id);
     emit({ type: 'toast', text: `${slot.name.toUpperCase()} IS BACK`, pid: 0 });
   }
   slot.actions.length = 0;
@@ -158,6 +158,7 @@ function guestState(s, d) {
     s.acked = d.ak;
     s.ackedAt = now;
   }
+  if (choosingHero(s)) return; // keep snapshots flowing to the picker without moving a placeholder
   // The guest should have followed the last teleport long ago: it doesn't know of it.
   if (follows) s.tpWrongAt = 0;
   else if (!s.tpWrongAt) s.tpWrongAt = now;
@@ -241,6 +242,7 @@ function takePose(s, d) {
 }
 function guestActs(s, d) {
   if (!d.a || !guestMay(d.a.type)) return;
+  if (choosingHero(s) && d.a.type !== 'character') return;
   const a = { ...d.a };
   if (a.type === 'character' && s.visitor) return enterVisitor(s, a);
   if (pointOf(a.aim)) s.live.aimWorld = pointOf(a.aim);
@@ -249,6 +251,7 @@ function guestActs(s, d) {
 }
 // The guest decided it was hit by a bullet or a telegraph; the host owns the HP number, and knows who is protected.
 function guestHit(s, d) {
+  if (choosingHero(s)) return;
   asPlayer(s, () => {
     const fall = !!d.fall;
     if (player.shaftUntil || (fall && !(player.fallT >= 0.7))) return;
@@ -276,6 +279,7 @@ const FROM_GUESTS = {
     s.color = PLAYER_COLORS[freeColor(d.color, s)];
   },
   aura(s, d) {
+    if (choosingHero(s)) return;
     asPlayer(s, () => confirmPulse(d.hid));
   },
 };
@@ -330,6 +334,8 @@ export function netHostPeerLeft(peer) {
   saveVisitor(s);
   NET.peers.delete(peer);
   slots.splice(slots.indexOf(s), 1);
+  // The other guests discard this actor. Release its history now, including Hemomancer state, so a return sends it all.
+  for (const o of NET.peers.values()) for (const k of ['a', 's', 'm', 'blood']) o.enc.forget(k + s.id);
   if (s.key) {
     // Retain the hero for reconnects, release the old receiver's bulky snapshot caches.
     resync(s);
@@ -441,7 +447,7 @@ function packOwn(g) {
   // once when the guest's own panels are told to look again. Of it, too, only the chapters that changed go out.
   if (slowly) out.progress = enc.diff('progress', compact(g.progress), true) || undefined;
   // One potion drunk must not send a long bag again.
-  if (g.privDirty) out.bag = g.bagList.pack(compact(g.bag));
+  if (g.privDirty) out.bag = g.bagList.packChanged(compact(g.bag));
   g.privDirty = false;
   return out;
 }

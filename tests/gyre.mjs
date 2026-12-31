@@ -18,6 +18,8 @@ try {
   const result = await p.evaluate(async () => {
     const { rooms, stairs, sea, vaults, gyreGates } = await import('/src/world/tide.js');
     const { inChasm } = await import('/src/world/chasms.js');
+    const { pocketAt } = await import('/src/core/constants.js');
+    const { decks } = await import('/src/world/helix.js');
     const { throne } = await import('/src/world/umbrage.js');
     const { tideFight } = await import('/src/encounters/tide.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
@@ -62,6 +64,9 @@ try {
     kill(units()[0]);
     check(sea.stage === 1 && sea.mode === 'approach' && tideFight.hint().includes('RETURN'), 'lock outlived boss');
     visit(rooms[1]);
+    // Aim between gates while counting. A stationary Ranger still deals passive weapon
+    // contact damage to a herald that approaches directly into the resting weapon.
+    D.aim(player.x + 100, player.y + 100);
     for (const e of units()) kill(e);
     const sister = units()[0];
     check(sister?.index === 1 && sea.crownWaveAt === state.time, 'Sister or floor cascade missing');
@@ -74,7 +79,7 @@ try {
       for (const h of shapes) if (h.lowPulse) circles.add(h.hid);
       if (i % 8 === 5) D.render();
     }
-    check(seen.size === 12 && heralds().length === 12, 'portal count ' + seen.size);
+    check(seen.size === 12 && heralds().length === 12, 'portal count ' + seen.size + ', live heralds ' + heralds().length);
     check(circles.size >= 18, 'too few circles ' + circles.size);
     check(
       heralds().some((e) => Math.hypot(e.x - e.hx, e.y - e.hy) > 450 && e.turn > 0),
@@ -158,11 +163,18 @@ try {
       { x: rooms[0].x, y: rooms[0].y + rooms[0].r - 25 },
       { x: vaults[1].x, y: vaults[1].y + vaults[1].r - 25 },
     ];
+    // The southern vault and the fall beyond it used to enter the Helix pocket,
+    // resetting the Crown raid. Keep the north rim of every Helix room intact too.
+    for (const v of vaults)
+      for (const dy of [-v.r, 0, v.r + 120]) check(pocketAt(v.x, v.y + dy) === 'rift', 'vault crossed rooms');
+    for (const room of decks.flat())
+      check(pocketAt(room.x, room.y - room.r) === 'helix', 'Helix crossed rooms');
     for (const start of legs) {
       sea.stage = 2;
       sea.mode = 'approach';
       visit(start);
       player.godMode = true;
+      check(sea.stage === 2 && !collides(start.x, start.y, player.r), 'lost Crown floor');
       check(!inChasm(start.x, start.y) && inChasm(start.x, start.y + 60), 'invalid edge');
       D.keys({ s: true });
       tick(42);

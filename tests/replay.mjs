@@ -90,7 +90,10 @@ const result = await page.evaluate((rounds) => {
       if (P.dead && !wasDead) deaths++;
       wasDead = P.dead;
       if (simT >= nextCp - 1e-9) {
-        checkpoints.push({ label, t: +simT.toFixed(2), s: JSON.stringify(D.snapshot()) });
+        // The endurance run still serialises every checkpoint. It never compares or records
+        // them, so avoid retaining hundreds of MB and sending them in one DevTools message.
+        const s = JSON.stringify(D.snapshot());
+        checkpoints.push({ label, t: +simT.toFixed(2), ...(rounds > 1 ? { size: s.length } : { s }) });
         nextCp += CP;
       }
     }
@@ -175,18 +178,30 @@ const result = await page.evaluate((rounds) => {
     const { x, y } = P.sealSite;
     D.teleport(x, y);
     D.interact();
-    step(
-      110,
-      fighter(
-        [
-          { x: x + 165, y },
-          { x, y: y - 165 },
-          { x: x - 165, y },
-          { x, y: y + 165 },
-        ],
-        (e) => Math.hypot(e.x - x, e.y - y) < 345,
-      ),
+    const hunt = fighter(
+      [
+        { x: x + 165, y },
+        { x, y: y - 165 },
+        { x: x - 165, y },
+        { x, y: y + 165 },
+      ],
+      (e) => Math.hypot(e.x - x, e.y - y) < 345,
     );
+    step(110, (i) => {
+      // The tenth kill determines where the god arrives. Follow it beyond the hunting
+      // circle, strafe the radial volleys and use the normal dash against imminent marks.
+      const god = P.ritual.entity;
+      if (!god || P.ritual.state !== 'fighting') return hunt(i);
+      const p = P.player;
+      D.aim(god.x, god.y);
+      D.hold(true);
+      if (i % 10 === 0) {
+        const angle = Math.atan2(p.y - god.y, p.x - god.x) + 0.48;
+        D.moveTo(god.x + Math.cos(angle) * 125, god.y + Math.sin(angle) * 125);
+        if (P.ritual.marks.some((m) => m.left < 0.3 && Math.hypot(m.x - p.x, m.y - p.y) < m.r + p.r)) D.dash();
+      }
+      if (i % 45 === 0) D.cast(Math.floor(i / 45) % 5);
+    });
 
     label = 'arena' + R;
     buff();
@@ -272,7 +287,7 @@ const sum = result.summary;
 for (const [ok, msg] of [
   [sum.bloodState === 'defeated', 'Amathis was not defeated'],
   [sum.ritual === 'defeated', "N'Zhaloth was not defeated"],
-  [sum.arenaBestWave >= 1, 'no arena wave was cleared'],
+  [sum.arenaBestWave >= 5, 'fewer than five arena waves cleared'],
   [sum.blows >= 3, `the hero who stood still was hit ${sum.blows} times`],
   [sum.nullPhases === 3 && sum.nullVictories >= 1, `NULL: ${sum.nullPhases} phases played, ${sum.nullVictories} victories`],
 ])
@@ -283,6 +298,8 @@ if (errors.length) {
 }
 
 if (rounds > 1) {
+  if (result.checkpoints.length !== Math.floor(sum.simSeconds / 5) || result.checkpoints.some((c) => !(c.size > 0)))
+    throw Error('Incomplete soak checkpoints');
   console.log(`Soak run (${rounds} rounds) passed: no errors, all lists within limits`);
   process.exit(0);
 }

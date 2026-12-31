@@ -609,7 +609,7 @@ function finalTurn(c, dt, party) {
   for (const s of party) asPlayer(s, faceThrone);
   h.timer += dt;
   const crossed = (at) => from < at && h.timer >= at;
-  for (const [at, key] of lastWords) if (crossed(at)) helixLine(key, recipients(), true);
+  for (const [at, key] of lastWords) if (crossed(at)) helixLine(key, recipients(), true, true);
   for (const at of breaking) if (crossed(at)) sound('helix-fracture');
   if (crossed(ripTime)) sound('helix-thunder');
   if (crossed(unmakingTime)) sound('helix-abyss');

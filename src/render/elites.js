@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { drawNightKite } from './nightKite.js';
 import { paintHorror } from './horrors.js';
 import { paintCorsair } from './corsairs.js';
 import { wildBeast } from './wildCourt.js';
@@ -315,6 +316,8 @@ const WIDE = { horror: 30, beast: 28, wyrm: 40, rider: 26 },
 const LEADER = { font: 'bold 10px Georgia', size: 10, edge: '#0b0a12cc', width: 3 },
   LORD = { ...LEADER, font: 'bold 12px Georgia', size: 12 };
 export function drawElite(e) {
+  // The kite paints its own arrival, body and shadows. Roster previews take this route too.
+  if (e.type === 'nightKite') return drawNightKite(e);
   const d = ROSTER[e.type],
     s = d.size,
     t = state.time + (e.seed || 0),

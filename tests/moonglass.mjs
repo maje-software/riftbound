@@ -121,6 +121,22 @@ try {
     L.grantCurrency('frostCrystal', 4);
     F.frontAction({ op: 'enchant', id: 'mainhand' });
     check(a.shotDamage === actual.attack + 3, 'enchant attack');
+    const { BAG_LIMIT } = await load('core/validation');
+    const wallet = C.lootState.coins;
+    const bagSize = C.bag.length;
+    C.bag.length = BAG_LIMIT;
+    C.bag.fill({ id: 'test', name: 'Full bag' }, bagSize);
+    F.frontAction({ op: 'craft', tier: 0 });
+    check(!G.progress().pendingItems && C.lootState.coins === wallet && C.bag.length === BAG_LIMIT, 'paid for a full bag');
+    C.bag.length = bagSize;
+    // Old campaigns can contain unenhanced clothes with no stats property.
+    delete C.gear.cloak.stats;
+    const attack = a.shotDamage;
+    F.frontAction({ op: 'enchant', id: 'cloak' });
+    check(
+      C.gear.cloak.stats?.attack === 3 && a.shotDamage === attack + 3 && C.lootState.coins === wallet - 14,
+      'legacy gear enchantment did not charge and apply exactly once',
+    );
     const gem = Object.values(V.VENDORS)
       .flatMap((v) => v.wares)
       .find((w) => w.name === 'Deep Sapphire');

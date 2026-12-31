@@ -160,6 +160,24 @@ try {
   await h.click('[data-room-testing]');
   await g.waitForFunction(() => !session.testing && !st.player.godMode);
   await shot(g, 'back');
+  await g.close();
+  await h.bringToFront();
+  await h.waitForFunction(() => __riftboundDebug.peek().slots.length === 1, { polling: 100 });
+  // A fresh tab with its own seat can still own this visitor ID while the first tab is offline.
+  const reclaimed = await h.evaluate(async () => {
+    const { NET } = await import('/src/core/session.js');
+    const { addPlayer } = await import('/src/core/state.js');
+    const { enterVisitor, guestRoster } = await import('/src/save/visitors.js');
+    const old = [...NET.away.values()][0];
+    const next = addPlayer('Returning guest');
+    next.visitor = old.visitor;
+    const [saved] = guestRoster(next);
+    enterVisitor(next, { hero: saved.id, bodyId: saved.bodyId, styleCode: saved.styleCode });
+    const another = addPlayer('Another guest');
+    another.visitor = old.visitor;
+    return [next.heroId === old.heroId, next.visitorState, NET.away.has(old.key), guestRoster(another).length];
+  });
+  assert.deepEqual(reclaimed, [true, 'saved', false, 0]);
   assert.deepEqual(errors, []);
   console.log('Returning guest, solo export, room testing, private recap and separate inventory passed.');
 } finally {

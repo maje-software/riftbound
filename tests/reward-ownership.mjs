@@ -13,7 +13,7 @@ try {
     const { NET } = await import('/src/core/session.js');
     const state = await import('/src/core/state.js');
     const { state: clock, asPlayer, slots, pickups, projectiles, stormZones } = state;
-    const { forEachParticipant, ownerOf } = await import('/src/core/party.js');
+    const { alivePlayers, everyoneDown, forEachParticipant, ownerOf } = await import('/src/core/party.js');
     const { DUNGEON_BOUNDS } = await import('/src/core/constants.js');
     const { netHostReceive, netHostPeerLeft } = await import('/src/net/host.js');
     const { worldRevision } = await import('/src/net/joinSeed.js');
@@ -43,8 +43,8 @@ try {
     // Only the transport is stubbed. Join and reconnect through the same host handlers as the relay.
     NET.role = 'host';
     NET.conn = { send() {} };
-    const join = (peer) => netHostReceive({
-      k: 'hello', key: 'guest-seat', seed: D.worldSeed, revision: worldRevision(), classId: 'mage', raceId: 'human',
+    const join = (peer, key = 'guest-seat') => netHostReceive({
+      k: 'hello', key, seed: D.worldSeed, revision: worldRevision(), classId: 'mage', raceId: 'human',
     }, peer);
     join(2);
     const guest = NET.peers.get(2);
@@ -171,6 +171,76 @@ try {
     hero.energy = 100;
     request(1);
     check(waits[1] > expected && hero.energy < 100, 'normal cost and recovery did not resume after expiry');
+
+    // The host grants Grace. The guest's normal post-hit timer alone may expire before the grace period ends.
+    guest.progress.faith = { god: 'root', devotion: 180 };
+    Object.assign(hero, { hp: 1, inv: 0, safeUntil: 0, barrier: 0, shell: 0 });
+    const hit = () => netHostReceive({ k: 'hit', dmg: 8, inv: 0.1, label: 'Follow-up' }, 3);
+    hit();
+    const saved = hero.hp;
+    check(saved === Math.round(hero.max * 0.3) && hero.safeUntil === clock.time + 1.5, 'guest Grace did not grant protection');
+    clock.time += 0.5;
+    hit();
+    check(hero.hp === saved, 'guest was hit during Grace protection');
+    clock.time += 1.1;
+    hit();
+    check(hero.hp < saved, 'guest protection never expired');
+
+    // A guest sees rounded stats and sanitised names. Only the quoted slot
+    // may be salvaged, even when three heroes brought matching serials.
+    const { compact, plain, ListEncoder, readList } = await import('/src/net/sync.js');
+    const { salvageQuote } = await import('/src/items/forge.js');
+    const { applyActions } = await import('/src/core/actions.js');
+    const { waypoints } = await import('/src/world/waypoints.js');
+    const home = waypoints.find((w) => w.id === 'home');
+    moveGuest(home.x, home.y);
+    guest.progress.waypoints = ['home'];
+    const wire = (d) => plain(JSON.parse(JSON.stringify(d)));
+    const item = { id: 'gear_origin_ranger', name: 'Wooden <Bow> "Dawn"', rarity: 'Poor', equipSlot: 'mainhand' };
+    const index = guest.bag.length + 1, gold = guest.lootState.coins;
+    for (const attack of [3, 1.337, 1.337]) guest.bag.push({ ...item, stats: { attack } });
+    const seen = readList([], wire(new ListEncoder().pack(compact(guest.bag))))[index];
+    const quote = asPlayer(guest, () => salvageQuote(seen));
+    const sell = (i) => {
+      netHostReceive(wire({ k: 'act', a: { type: 'frontAction', op: 'salvage', index: i, id: seen.id, quote } }), 3);
+      asPlayer(guest, applyActions);
+    };
+    sell(index - 1);
+    check(guest.lootState.coins === gold, 'mismatched salvage quote was accepted');
+    sell(index);
+    sell(index);
+    check(guest.lootState.coins === gold + 1 && guest.bag.length === index + 1, 'guest sale failed or repeated');
+    check(guest.bag[index - 1]?.stats.attack === 3 && guest.bag[index]?.stats.attack === 1.337, 'wrong guest item sold');
+
+    // Ordinary kills used to count for a follower of the Mother across the raid wall.
+    const { defeatEnemy } = await import('/src/player/combat.js');
+    guest.progress.faith = { god: 'mother', devotion: 0 };
+    const killAtGate = () => defeatEnemy({ ...model, ...gate, hp: 0, rewarded: false });
+    moveGuest(gate.x, gate.y + 220);
+    killAtGate();
+    check(guest.progress.faith.devotion === 0, 'cross-instance kill granted devotion');
+    moveGuest(gate.x, gate.y - 220);
+    killAtGate();
+    check(guest.progress.faith.devotion === 0.25, 'nearby kill in the same instance missed devotion');
+
+    // A guest still choosing an origin can acknowledge snapshots, but cannot fight or keep a wipe waiting.
+    join(4, 'picker');
+    const picker = NET.peers.get(4),
+      start = picker.avatar.x;
+    picker.seq = 1;
+    netHostReceive({ k: 'state', x: start + 10, y: picker.avatar.y, tp: picker.avatar.tp, ak: 1, hold: true }, 4);
+    netHostReceive({ k: 'act', a: { type: 'cast', slot: 0 } }, 4);
+    check(picker.acked === 1 && picker.avatar.x === start && !picker.live.holdAttack, 'character picker movement or ack');
+    check(!picker.actions.length && !alivePlayers().includes(picker), 'character picker fighting');
+    if (!host.sim.dead) endScreen();
+    check(host.sim.downed && !everyoneDown(), 'survivor still playing');
+    netHostPeerLeft(3);
+    check(everyoneDown(), 'character picker counted as last survivor');
+    step(150);
+    check(!host.sim.dead && host.avatar.hp > 0 && !picker.avatar.originLocked, 'wipe or character choice stalled');
+    netHostReceive({ k: 'act', a: { type: 'character', classId: 'mage', raceId: 'human' } }, 4);
+    step(1);
+    check(picker.avatar.originLocked && alivePlayers().includes(picker), 'chosen hero still excluded');
     return problems;
   });
   assert.deepEqual([...errors, ...failures], []);

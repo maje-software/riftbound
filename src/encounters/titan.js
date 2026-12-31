@@ -37,8 +37,8 @@ export const COLLAPSE = 2.5,
 const colour = '#78edff';
 const tau = Math.PI * 2;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const surface = (a) => onGround(a) && !pocketAt(a.x, a.y);
-const vulnerable = (a) => surface(a) && !(a.fallT > 0 || a.alt > 0.3 || refugeAt(a.x, a.y) || inStartingZone(a.x, a.y));
+const surface = (a) => onGround(a) && !pocketAt(a.x, a.y) && !inStartingZone(a.x, a.y);
+const vulnerable = (a) => surface(a) && !(a.fallT > 0 || a.alt > 0.3 || refugeAt(a.x, a.y));
 const active = () => titan.mode === 'roam' || titan.mode === 'hunt';
 const near = (s) => surface(s.avatar) && distance(titan, s.avatar) < range + 180;
 const baseHp = (level) => Math.round(820 + level * 101 + level * level * 0.66);

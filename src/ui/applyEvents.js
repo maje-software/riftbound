@@ -41,8 +41,16 @@ export function flushEvents() {
 }
 // The windows that the events changed are drawn once, at the end: a chest with five things in it draws the bag once.
 const stale = new Set();
-export function applyEvents(list) {
+export function applyEvents(list, resync = false) {
   for (const e of list) applyEvent(e);
+  // Relinking can reset the host's shop and station without a matching one-shot close event.
+  // Otherwise the merchant panel can stay over the game after the host has stopped accepting its buttons.
+  if (resync) {
+    const { shopOpen, talentsPaused } = localSlot.sim;
+    if (!!shopOpen !== (merchantPanel.style.display === 'grid')) applyUiChange(shopOpen ? 'openShop' : 'closeShop');
+    if (!talentsPaused && document.getElementById('talents').style.display === 'grid') applyUiChange('closeTalents');
+    if (!talentsPaused && frontTab === 'town') closeFrontPanel(false);
+  }
   for (const draw of stale) draw();
   stale.clear();
 }

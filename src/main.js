@@ -177,7 +177,7 @@ finishChests();
 clearGateways();
 setupForestBandits(outposts);
 setupVortex();
-setupDawnGates();
+setupDawnGates(outposts);
 setupBreach(releaseHorrors);
 await buildStage('Painting the ground', 0.97);
 await groundReady();

@@ -100,7 +100,12 @@ function trails(chart) {
       .map((m) => [
         m.name,
         m,
-        'Press ' + prettyKey('e') + ' at the sinkhole to jump in. Steer onto a ledge or fall down the middle.',
+        'Press ' +
+          prettyKey('e') +
+          ' at the sinkhole to jump in. ' +
+          (m.name === 'Hollowroot Descent'
+            ? 'Follow the tunnels east to Widow’s Well, then southeast to the Bone Market.'
+            : 'Steer onto a ledge or fall down the middle.'),
       ]),
     ...descents.map((m) => [m.name + ' ↓', m, 'Press ' + prettyKey(' ') + ' by the turquoise sigil to grab the magic rope.']),
     ...mouths

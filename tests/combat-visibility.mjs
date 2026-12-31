@@ -14,6 +14,7 @@ try {
     const { gateAt, bladeAt } = await import('/src/combat/encirclement.js');
     const { combatFocus } = await import('/src/render/combatFocus.js');
     const { threatEdges, waveSpans } = await import('/src/render/threatEdges.js');
+    const { beam: drawLane } = await import('/src/render/spellfront.js');
     const { drawDanger } = await import('/src/render/shapes.js');
     const { drawCombat } = await import('/src/render/actors.js');
     const { showNumber } = await import('/src/render/contact.js');
@@ -28,12 +29,14 @@ try {
     const g = c.getContext('2d', { willReadFrequently: true });
     const ink = (x, y) => g.getImageData(260 + Math.round(x), 260 + Math.round(y), 1, 1).data[3];
     const clear = () => g.clearRect(0, 0, c.width, c.height);
-    const paint = (s) => {
+    const paint = (s, scale = 1) => {
       shapes.length = 0;
       shapes.push(s);
       clear();
       g.save();
-      g.translate(260 - player.x, 260 - player.y + (player.z || 0));
+      g.translate(260, 260);
+      g.scale(scale, scale);
+      g.translate(-player.x, -player.y + (player.z || 0));
       const json = JSON.stringify(s);
       onSurface(g, () => threatEdges({ shape: s, left: 0.12 }));
       g.restore();
@@ -56,6 +59,15 @@ try {
       a: 0,
     };
     const ring = { ...base, kind: 'donut', age: 0.9, r: 114, r0: 65 };
+    // Reuse the same layer at several sizes. Expanding it again must not revive stale edges.
+    for (const scale of [0.37, 0.56, 0.82, 0.49, 0.82]) {
+      paint(ring, scale);
+      check(ink(65 * scale, 0) && !ink(0, 0), 'Misplaced inner edge at ' + scale);
+      paint({ ...ring, r: 590, r0: 410 }, scale);
+      check(!ink(65 * scale, 0), 'Stale warning at ' + scale);
+      paint({ ...ring, r: 590 }, scale);
+      check(ink(65 * scale, 0), 'Culled inner edge with distant outer rim');
+    }
     paint(ring);
     check(ink(65, 0) && ink(-114, 0) && !ink(0, 0), 'Lost donut edge or closed hole');
     for (const age of [-0.01, shapeLife(ring) - 0.1]) {
@@ -65,6 +77,25 @@ try {
     const beam = { ...base, kind: 'beam', len: 220, half: 23, spin: Math.PI };
     paint(beam);
     check(beamAngle(beam) === Math.PI / 2 && ink(23, 121) && !ink(121, 23), 'Beam facing and age');
+    paint({ ...beam, x: base.x - 450, len: 610, spin: 0 });
+    check(ink(0, 23), 'Culled a beam with distant endpoints');
+    // Check the full painted strip too, including the clipped fallback for very narrow beams.
+    for (const half of [1, 4, 26]) {
+      for (const live of [false, true]) {
+        clear();
+        const a = 0.4;
+        g.save();
+        g.translate(260, 260);
+        g.rotate(a);
+        onSurface(g, () => drawLane('archive', -160, 320, half, 0.6, live));
+        g.fillRect(198, -2, 4, 4);
+        g.restore();
+        const at = (x, y) => ink(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a));
+        check(at(0, 0) && at(42, 1 - half) && at(-42, half - 1), 'Missing lane or rails');
+        check(!at(42, -half - 3) && !at(-42, half + 3) && !at(163, 0) && !at(-163, 0), 'Beam overrun');
+        check(at(200, 0), 'Beam leaked its transform or clip');
+      }
+    }
     const gate = { ...base, kind: 'gate', reach: 135, half: 17, span: 195, drift: 48, offset: -9, gap: 50 };
     paint(gate);
     const p = gateAt(gate, gate.age);

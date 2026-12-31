@@ -30,10 +30,14 @@ function track(s, dx, dy) {
   switch (s.kind) {
     case 'circle':
     case 'pool':
-    case 'donut':
+    case 'donut': {
+      // Allow room for the widest outline and the personal warning teeth at 2x.
+      const d = Math.hypot(dx, dy);
+      if (Math.abs(d - r) > range + 26 && !(s.kind === 'donut' && Math.abs(d - s.r0) <= range + 26)) return false;
       circle(0, 0, r);
       if (s.kind === 'donut') circle(0, 0, s.r0);
       break;
+    }
     case 'cone':
       g.moveTo(0, 0);
       g.arc(0, 0, r, s.a - s.w, s.a + s.w);
@@ -42,7 +46,11 @@ function track(s, dx, dy) {
     case 'line':
     case 'beam': {
       const a = s.kind === 'line' ? s.a : beamAngle(s);
-      if (Math.abs(Math.cos(a) * dy - Math.sin(a) * dx) > range + s.half) return false;
+      const cos = Math.cos(a),
+        sin = Math.sin(a);
+      const along = -cos * dx - sin * dy;
+      if (along < -range - 12 || along > s.len + range + 12) return false;
+      if (Math.abs(cos * dy - sin * dx) > range + s.half) return false;
       g.rotate(a);
       g.rect(0, -s.half, s.len, s.half * 2);
       break;
@@ -145,14 +153,19 @@ function trace(s, urgent, scale) {
     stroke('#fff8db', (urgent ? 1.45 : 0.96) * scale);
     if (urgent) teeth(s, dx, dy, scale);
   }
+  return true;
 }
 
 function draw(warning) {
   g.lineJoin = 'round';
   const scale = Math.min(2, Math.max(1, 0.94 / zoom));
   const first = warning?.shape;
-  for (const s of shapes) if (s !== first && (s.helix || s.reckoning || s.warns)) trace(s, false, scale);
-  if (first) trace(first, true, scale);
+  let painted = false;
+  for (const s of shapes) {
+    if (s !== first && (s.helix || s.reckoning || s.warns) && trace(s, false, scale)) painted = true;
+  }
+  if (first && trace(first, true, scale)) painted = true;
+  return painted;
 }
 
 // Stroke solid lines on a small native-resolution layer. One radial mask fades all of them together.
@@ -169,19 +182,20 @@ export function threatEdges(warning) {
     h = Math.min(g.canvas.height, 2 * size);
   const left = Math.max(0, Math.min(g.canvas.width - w, Math.floor(x) - size));
   const top = Math.max(0, Math.min(g.canvas.height - h, Math.floor(y) - size));
+  // Allocate in blocks as a flying player zooms back in. Resizing a canvas
+  // discards its backing store, even when assigning the same dimension.
   if (!layer) layer = liveCanvas(w, h);
-  // Keep the allocation during a smooth change of zoom.
-  if (w > layer.width || h > layer.height) {
-    layer.width = Math.max(layer.width, w);
-    layer.height = Math.max(layer.height, h);
-  }
+  if (w > layer.width) layer.width = Math.min(g.canvas.width, Math.ceil(w / 128) * 128);
+  if (h > layer.height) layer.height = Math.min(g.canvas.height, Math.ceil(h / 128) * 128);
   const brush = layer.getContext('2d');
   brush.resetTransform();
-  brush.clearRect(0, 0, layer.width, layer.height);
+  brush.clearRect(0, 0, w, h);
   brush.save();
   brush.setTransform(m.a, 0, 0, m.d, x - left, y - top);
+  let painted = false;
   onSurface(brush, () => {
-    draw(warning);
+    painted = draw(warning);
+    if (!painted) return;
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'destination-in';
     g.fillStyle = keep('threat mask', () => {
@@ -193,6 +207,7 @@ export function threatEdges(warning) {
     g.fillRect(-range, -range, 2 * range, 2 * range);
   });
   brush.restore();
+  if (!painted) return;
   g.save();
   g.resetTransform();
   g.drawImage(layer, 0, 0, w, h, left, top, w, h);

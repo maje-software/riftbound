@@ -196,6 +196,12 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
   g.globalAlpha = alpha * (live ? 0.95 : 0.24 + 0.15 * f);
   g.fillStyle = hot;
   g.fillRect(0, -r, length, 2 * r);
+  // Filaments and travelling symbols can cross an end or a side. Keep the full
+  // mask for them. The six straight rails already fit, except on very narrow
+  // lanes or when a caller sends a charge outside its usual range. Masking
+  // those long rotated rectangles again softens both edges and is costly.
+  const contained = r >= 4 && f >= 0 && f <= 1;
+  if (contained) g.save();
   g.beginPath();
   g.rect(0, -r, length, 2 * r);
   g.clip();
@@ -241,6 +247,7 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
   const spacing = flame ? 92 : tide ? 114 : 128;
   g.globalAlpha = alpha * (live ? 0.78 : 0.56 + 0.37 * f);
   for (let u = (t * speed) % spacing; u < length; u += spacing) if (u > from - 40 && u < to + 40) seal(kind, u, r, t, c);
+  if (contained) g.restore();
   for (const s of [-1, 1]) {
     g.globalAlpha = alpha;
     g.fillStyle = ink;

@@ -6,6 +6,7 @@ import puppeteer, { openGame, pickOrigin, startCampaign } from './browser.mjs';
 const samples = Number(process.env.COMBAT_FRAMES || 100);
 const out = process.env.SHOTS;
 const movie = process.env.COMBAT_MOVIE === '1';
+const pacing = process.argv.includes('--pacing');
 const quick = process.argv.includes('--volley');
 const scenes = ['explore', 'pack', 'crowd', 'assault', 'siege', 'seraph', 'annihilation', 'critical', 'overlap'];
 const frames = ['arrows500', 'arrows1000', 'arrows2000', 'arrows4000', 'enemy1000', 'mixed500'];
@@ -126,6 +127,7 @@ try {
       draw();
     }
     window.combatLab = {
+      fly: () => debug.keys({ 6: true }),
       setup,
       draw,
       advance,
@@ -186,7 +188,12 @@ try {
     };
   });
   // Measure one batch at a time. Readback forces paints to complete before the following measurement.
-  for (const name of quick ? frames : [...scenes, ...frames]) {
+  if (pacing) {
+    if (!out) throw Error('Set SHOTS to a fresh output directory for the pacing comparison');
+    await measurePacing();
+  }
+  const traced = quick ? frames : [...scenes, ...frames];
+  for (const name of pacing ? [] : traced) {
     const stress = frames.includes(name);
     const before = await page.evaluate((name) => {
       combatLab.setup(name);
@@ -252,6 +259,66 @@ try {
       state.projectiles + state.hostile,
     );
     if (out) fs.writeFileSync(out + '/combat.json', JSON.stringify(results));
+  }
+  // Keep tracing, screenshots and explicit collections out of the hot loop. Snapshot state between
+  // batches so two captures can be checked for identical attacks, positions, timings and shot counts.
+  async function measurePacing() {
+    const extended = Number(process.env.PACING_FRAMES || 1100);
+    assert.ok(Number.isInteger(extended) && extended > 0);
+    for (const scene of [...scenes, 'arrows500', 'arrows2000', 'enemy1000']) {
+      const before = await page.evaluate((name) => {
+        const lab = combatLab;
+        lab.setup(name);
+        for (let k = 0; k < 4; k++) lab.sample();
+        return lab.state();
+      }, scene);
+      const total = scene === 'annihilation' || scene === 'critical' ? extended : 100;
+      const trace = [],
+        snapshots = [],
+        heap = [];
+      let cpu = 0;
+      while (trace.length < total) {
+        const start = await metrics();
+        const rows = await page.evaluate(
+          (at, n, fly) => {
+            const lab = combatLab;
+            const batch = [];
+            for (let i = 0; i < n; i++) {
+              if (fly && i + at === 316) lab.fly();
+              batch.push(lab.sample());
+            }
+            return batch;
+          },
+          trace.length,
+          Math.min(100, total - trace.length),
+          scene === 'annihilation',
+        );
+        const end = await metrics();
+        cpu += (end.TaskDuration - start.TaskDuration) * 1000;
+        trace.push(...rows);
+        heap.push(end.JSHeapUsedSize);
+        const state = await page.evaluate(() => combatLab.state());
+        if (scenes.indexOf(scene) >= 3) {
+          assert.equal(state.mode, 'battle');
+          assert.equal(state.phase, Math.min(3, scenes.indexOf(scene) - 3));
+          assert.ok(state.boss?.[2] > 0 && state.player[2] > 0);
+        }
+        snapshots.push(state);
+      }
+      results[scene] = { before, snapshots, trace, cpu: cpu / total, heap };
+      fs.writeFileSync(out + '/pacing.json', JSON.stringify(results));
+      console.log(scene, total, 'frames', Math.round(cpu / total), 'ms CPU per frame');
+      await page.screenshot({ path: out + '/' + scene + '.png' });
+      if (frames.includes(scene)) {
+        const initial = Number(scene.match(/\d+/)[0]);
+        assert.ok(trace.every((r) => r[3] + r[4] === initial));
+        const after = await page.evaluate(() => {
+          combatLab.advance(149);
+          return combatLab.state();
+        });
+        assert.equal(after.projectiles + after.hostile, 0);
+      }
+    }
   }
   assert.deepEqual(errors, []);
 } finally {

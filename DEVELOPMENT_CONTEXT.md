@@ -14,7 +14,7 @@ Local Codex, ChatGPT and the development partner share decisions through Git. Ch
 | Combat, classes, gear, progression or NPC hostility | [Gameplay and balance](docs/gameplay.md) |
 | Campaign, geography, traversal, dungeons or boss mechanics | [World and encounters](docs/world.md) |
 | Simulation, networking, saves, rendering or performance evidence | [Engineering and benchmarks](docs/engineering.md) |
-| Projectile simulation, combat legibility and Helix performance | [Combat rendering and checks](docs/combat.md) |
+| Projectile simulation, combat legibility and Helix performance | [Combat rendering and checks](docs/combat.md) · [Frame-time stability](docs/frame-pacing.md) |
 | Regression evidence, starter walls, storage and the current join revision | [Release quality pass](docs/quality-audit.md) |
 | Priorities, release decisions, partner coordination or gaps in history | [Team handoff and decision record](docs/handoff.md) |
 

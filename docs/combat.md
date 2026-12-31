@@ -1,5 +1,7 @@
 # Combat visibility and projectile performance
 
+The [follow-up measurements](frame-pacing.md) cover long Annihilation and Overload runs, beam clipping and warning masks.
+
 ## Drawing order
 
 Draw world telegraphs first. Draw the enemies, friendly missiles and effects, then hostile cores over explosions, loot and gore. [Nearby edges](../src/render/threatEdges.js) sit above big bodies, teammates and discharge effects, just under the local hero. They follow the [same clock and dimensions](../src/combat/shapes.js) as the ground marks. The inner and outer edges of a donut and both sides of a moving opening matter. Keep gaps empty. The personal warning gets the strongest line and attack-side teeth on circles and rings. The existing player-radius tolerances and hit tests still decide contact. The artwork cannot promise safety.

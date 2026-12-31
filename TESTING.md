@@ -31,6 +31,22 @@ Use the same browser, seed, viewport, flags and profiler on both builds. Close o
 
 Compare `combat.json` before and after each run. Each trace row contains update, draw and combined milliseconds, then friendly shots, hostile shots, shapes and cosmetic particles. Check counts, boss health, cast geometry, phase and elapsed time before comparing timings. Cosmetic particles can vary. See [the measurements](docs/combat.md) for limits and reproduction details.
 
+### Long combat runs
+
+Use `--pacing` for repeated comparisons without a CPU trace, forced collection or draw-call wrappers. Each run opens a new browser. The server should serve one revision at a time. Use the same test script on both and give each run its own output directory. For example, with the baseline server on port 5173 and the candidate on port 5174, run the clients sequentially.
+
+```sh
+SHOTS=/tmp/old1 node tests/combat-profile.mjs http://localhost:5173/ --pacing
+SHOTS=/tmp/new1 node tests/combat-profile.mjs http://localhost:5174/ --pacing
+SHOTS=/tmp/new2 node tests/combat-profile.mjs http://localhost:5174/ --pacing
+SHOTS=/tmp/old2 node tests/combat-profile.mjs http://localhost:5173/ --pacing
+node tests/combat-compare.mjs /tmp/old1 /tmp/old2 -- /tmp/new1 /tmp/new2
+```
+
+Each `pacing.json` includes 1,100 samples per final stage and 100 per control scene. Set `PACING_FRAMES` identically to adjust the two long stages. This changes the subsequent attack sequence. The scripted Ranger holds wings from tick 317 of Annihilation to survive the purge. Overload begins below 10% HP. Each sample includes one simulation tick, one draw and a one-pixel readback. Screenshots and heap samples are outside the frame timer.
+
+The [comparison tool](tests/combat-compare.mjs) checks combat state every 100 frames and shot and shape counts on every tick before printing CSV. Supply equal numbers of complete runs on both sides of `--`. Compare individual pairs as well as pooled runs. Times use milliseconds and nearest-rank percentiles. For fewer than 1,000 frames P99.9 equals the maximum. CPU is renderer main-thread task time per sample. Sampled JS heap excludes graphics memory. See the [frame-time analysis](docs/frame-pacing.md) for interpretation.
+
 ## ORISON listening room
 
 After Pages finishes deploying, run [Verify ORISON on live Pages](.github/workflows/orison-pages.yml) manually in Actions. The [browser check](tests/orison-pages.mjs) uses a fresh solo profile, meters the music and effects buses through the full address and takes the boss to the final health gate. It checks that the four weapon channels fit the boss card and that at least one is active. To check a local production build, pass its URL with a trailing slash to `node tests/orison-pages.mjs`.

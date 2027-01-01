@@ -24,12 +24,12 @@ import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state, worl
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual, nearSeal } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
-import { cancelBlow, quarry } from '../enemies/attacks.js';
+import { cancelBlow } from '../enemies/attacks.js';
 import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
 import { updateGarrisons } from '../enemies/garrisons.js';
-import { comeBack, putHome, updateMob } from '../enemies/mobs.js';
-import { awake, trackOpponent, forgetAwake, lookAround, outOfSight, visitCreatures } from '../enemies/rest.js';
+import { comeBack, putHome, updatePursuer } from '../enemies/mobs.js';
+import { awake, forgetAwake, lookAround, outOfSight, visitCreatures } from '../enemies/rest.js';
 import { attractLoot } from '../items/loot.js';
 import { guestUpdate } from '../net/guest.js';
 import { updateBladeContact } from '../player/combat.js';
@@ -121,6 +121,7 @@ function takeInput() {
   for (const s of slots)
     asPlayer(s, () => {
       state.input = { keys: { ...s.live.keys }, holdAttack: s.live.holdAttack, aimX: s.live.aimX, aimY: s.live.aimY };
+      if (s.live.forwardAttack) state.input.forwardAttack = true;
       if (s.live.aimWorld) state.input.aimWorld = { ...s.live.aimWorld };
       applyActions();
     });
@@ -229,9 +230,7 @@ function tickCreature(en, dt, someoneOutside) {
   } else if (en.hp > 0 && en.ai?.state === 'return' && outOfSight(en)) {
     putHome(en); // nobody sees how it gets there; some never would, with a river in between
   } else {
-    const target = quarry(en);
-    asPlayer(target, () => updateMob(en, dt));
-    if (en.ai?.state === 'combat') trackOpponent(en, target);
+    updatePursuer(en, dt);
     keepPeace(en, x, y, answerBreach);
   }
 }

@@ -11,7 +11,7 @@ import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
 import { ART_COST, weaponArt } from '../player/armory.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 import { itemArt } from './icons.js';
-import { keyHtml as key } from './bindings.js';
+import { keyHtml as key, touchControls } from './bindings.js';
 import { learned, nextSkill, requirement } from '../player/training.js';
 import { safe } from './html.js';
 
@@ -93,7 +93,7 @@ export function spellbook() {
     w = weaponArt();
   const haste = 1 + statTotals().haste / 100;
   const next = nextSkill();
-  const touch = matchMedia('(max-width:700px)').matches;
+  const touch = touchControls();
   const attack = key('mouse0');
   const entry = (pic, binding, title, meta, desc, extra = '', slot = -1) => {
     const ability = slot >= 0;
@@ -125,7 +125,9 @@ export function spellbook() {
     '<div class="codex"><h3>' +
     cl.name +
     ' · Field manual</h3><p>' +
-    (touch ? 'Touch and hold your target' : 'Hold <kbd>' + (attack === 'LMB' ? 'Left mouse' : attack) + '</kbd>') +
+    (touch
+      ? 'Hold your target to aim or hold Attack while moving'
+      : 'Hold <kbd>' + (attack === 'LMB' ? 'Left mouse' : attack) + '</kbd> or <kbd>' + key('j') + '</kbd>') +
     ' to repeat ' +
     skillCard(cl, 0).name +
     ' for free. ' +

@@ -2,6 +2,15 @@
 import { input, localSlot, state } from '../core/state.js';
 import { safe } from './html.js';
 
+// Match the visible direction and action pads, including phones turned sideways.
+let padQuery;
+export function touchControls() {
+  padQuery ??= matchMedia(
+    '(max-width:700px), (orientation:landscape) and (max-width:940px) and (max-height:540px) and (pointer:coarse)',
+  );
+  return padQuery.matches;
+}
+
 const movement = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const actions = {
   w: 'Move up',
@@ -15,7 +24,7 @@ const actions = {
   e: 'Interact / talk',
   home: 'Return to the Blood Court',
   r: 'Potion',
-  j: 'Primary attack',
+  j: 'Primary attack · tap or hold',
   i: 'Ignite wood',
   v: 'Specialisation',
   u: 'Ultimate',

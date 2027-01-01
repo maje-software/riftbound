@@ -9,7 +9,7 @@ import { queueAction } from '../core/actions.js';
 import { nightKiteNear } from '../encounters/nightKite.js';
 import { talking } from './dialogue.js';
 import { campaignLead, records, tracking } from './tracker.js';
-import { keyHtml, prettyKey } from './bindings.js';
+import { keyHtml, prettyKey, touchControls } from './bindings.js';
 import { safe } from './html.js';
 import { say, hushVoice } from '../audio/bossVoices.js';
 import { classOf } from '../player/origins.js';
@@ -31,11 +31,10 @@ import { lines } from './larkLines.js';
 import { basics, powers } from './combatHelp.js';
 
 const el = (id) => document.getElementById(id);
-const mobile = () => matchMedia('(max-width:700px)').matches;
 const touch = { ' ': 'Jump', shift: 'Dash', mouse0: 'Attack', 7: 'Build', r: 'Potion', t: 'Talents', b: 'Bag' };
-const key = (id) => '<kbd>' + ((mobile() && touch[id]) || keyHtml(id)) + '</kbd>';
+const key = (id) => '<kbd>' + ((touchControls() && touch[id]) || keyHtml(id)) + '</kbd>';
 const move = () => {
-  if (mobile()) return 'the arrows';
+  if (touchControls()) return 'the arrows';
   const walk = ['w', 'a', 's', 'd'].map(key).join('');
   return walk + ' or ' + (prettyKey('mouse2') === 'RMB' ? '<kbd>Right mouse</kbd>' : key('mouse2'));
 };
@@ -94,7 +93,7 @@ function combatLesson(d, secondary, prey, count) {
   const drill = prey?.drill;
   const tally = drill ? '' : `<span class="lessonCount">Enemies driven off ${count}</span>`;
   if (!secondary) {
-    const attack = mobile()
+    const attack = touchControls()
       ? 'Touch and hold the target'
       : 'Hold ' + (prettyKey('mouse0') === 'LMB' ? '<kbd>Left mouse</kbd>' : key('mouse0'));
     if (drill) {
@@ -106,7 +105,7 @@ function combatLesson(d, secondary, prey, count) {
     return hint('hunt', d.names[0], `${attack} to attack for free. ${basics[id]} ${tally}`, prey);
   }
   const card = skillCard(d, 1);
-  const activate = mobile() ? 'Tap ' + safe(card.name) : 'Press ' + key('2');
+  const activate = touchControls() ? 'Tap ' + safe(card.name) : 'Press ' + key('2');
   const cost = castCost(1);
   const price = Math.round(cost * 10) / 10;
   const readyIn = Math.ceil(state.skillCooldowns[1]);
@@ -154,7 +153,7 @@ function woodLesson(f, task, target, giver, building) {
         );
   if (task.step === 1) {
     if (missed(f, 'repair')) return null;
-    const leave = building ? `Leave Build with ${mobile() ? '<b>Combat</b>' : key('7')}. ` : '';
+    const leave = building ? `Leave Build with ${touchControls() ? '<b>Combat</b>' : key('7')}. ` : '';
     return hint(
       'repair',
       'Light the signal',
@@ -176,8 +175,8 @@ function woodLesson(f, task, target, giver, building) {
         ? 'The marked tree is in reach.'
         : `Walk <b>${toward}</b> to the marked tree.`;
   }
-  const enter = building ? '' : mobile() ? 'Tap <b>Build</b>. ' : `Open Build ${key('7')}. `;
-  const hold = mobile() ? 'Touch and hold the trunk' : `Hold ${key('mouse0')} on the trunk`;
+  const enter = building ? '' : touchControls() ? 'Tap <b>Build</b>. ' : `Open Build ${key('7')}. `;
+  const hold = touchControls() ? 'Touch and hold the trunk' : `Hold ${key('mouse0')} on the trunk`;
   const carried =
     Number.isInteger(task.have) && task.have > 0 ? ` <b>${task.have} of 5</b> saved. One tree supplies the rest.` : '';
   return hint('timber', 'Dry Wood', `${point} ${enter}Choose <b>Gather</b>. ${hold} until it falls.${carried}`, target);
@@ -288,7 +287,7 @@ function findLesson(w, f, building) {
       return hint(
         'weapon',
         'Your first weapon',
-        `Press ${key('b')} to open your bags. ${mobile() ? 'Tap' : 'Right-click'} <b>${weapon}</b> to try it on.`,
+        `Press ${key('b')} to open your bags. ${touchControls() ? 'Tap' : 'Right-click'} <b>${weapon}</b> to try it on.`,
         giver,
       );
     // Shared kills may have finished the hunt. Let the hero claim their reward first,

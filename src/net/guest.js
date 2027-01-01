@@ -443,7 +443,8 @@ function guestAction(a) {
     if (!NET.snapN || torn || !player.originLocked || rejectLocked(a)) return;
   }
   if (a.type === 'dash' && !sceneRunning()) dash(a.allowSkip !== false);
-  if (aims(a.type)) {
+  if (a.type === 'attack' && Number.isFinite(a.heading)) player.face = a.heading;
+  else if (aims(a.type)) {
     a = { ...a, aim: a.aim || aimWorldNow() };
     player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
     Object.assign(mouseWorld, a.aim, { known: true });
@@ -490,7 +491,7 @@ export function guestUpdate(dt) {
       const last = via.at(-1);
       if (!last || last[0] !== player.x || last[1] !== player.y) via.push([player.x, player.y]);
     }
-    if (state.input.holdAttack) {
+    if (state.input.holdAttack && !me.live.forwardAttack) {
       const a = aimWorldNow();
       player.face = Math.atan2(a.y - player.y, a.x - player.x);
     }
@@ -538,6 +539,7 @@ export function netGuestSend(dt) {
       ft: a.fallT ? +a.fallT.toFixed(3) : undefined,
       bank: a.alt ? +(a.bank || 0).toFixed(2) : undefined,
       hold: !!input.holdAttack,
+      forward: input.forwardAttack || undefined,
       aim: { x: Math.round(aim.x), y: Math.round(aim.y) },
     },
     'host',

@@ -10,7 +10,7 @@ import { light } from './gradients.js';
 const { sin, cos, PI } = Math;
 const mist = '#81ffee',
   flame = '#ff6034';
-const colors = { archer: '#ffc25a', skeletonArcher: mist, demonArcher: '#d594ff' };
+const colors = { bandit: '#ff7552', archer: '#ffc25a', skeletonArcher: mist, demonArcher: '#d594ff' };
 
 function maul() {
   piece(

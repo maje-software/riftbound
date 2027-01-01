@@ -5,6 +5,8 @@ import { validHunts } from '../items/hunts.js';
 import { PATROL } from '../quests/book/patrol.js';
 import { BAG_LIMIT, nonnegative, numbers, record, validItem as item } from '../core/validation.js';
 import { validKey, validWorks } from '../world/earthworks.js';
+import { validPost } from '../world/cranePost.js';
+import { validFlourStage } from '../world/flour.js';
 import { FACTIONS } from '../world/front.js';
 import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
 import { newKey } from '../net/seat.js';
@@ -113,6 +115,8 @@ export function decodeCampaign(raw) {
   }
   if (d?.version !== 1 || !Number.isSafeInteger(d.seed) || !record(d.avatar) || !record(d.progress) || !fields(d)) return null;
   if (d.works != null && !validWorks(d.works)) return null;
+  if (d.cranePost !== undefined && !validPost(d.cranePost)) return null;
+  if (d.flour !== undefined && !validFlourStage(d.flour)) return null;
   const a = d.avatar,
     p = d.progress;
   if (

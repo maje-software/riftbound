@@ -42,13 +42,13 @@ export function castCost(i, empowered = rushReady(i)) {
 }
 
 // moved: a network guest has already moved itself (Charge, Blink) and says where to.
-export function castSlot(index, moved = null) {
+export function castSlot(index, moved = null, aimed = false) {
   if (!Number.isInteger(index) || index < 0 || index >= skills.length || !mayCast()) return;
   if (index !== 0 && rejectLocked({ type: 'cast', slot: index, moved })) return;
   state.selectedSkill = index;
-  // Remote aims have already been unprojected on the sender's camera. A guest who sent none keeps the last one: this camera
-  // is only that of the player at this machine (also while they scout with the map).
-  const target = state.input.aimWorld || (mouseWorld.known && curSlot === localSlot && cursorPoint());
+  // applyAction already set the guest's cursor and facing for this cast. A newer movement sample or
+  // another cast in the same tick may have changed the live aim. Only use this camera for the local player.
+  const target = !aimed && (state.input.aimWorld || (mouseWorld.known && curSlot === localSlot && cursorPoint()));
   if (target) {
     mouseWorld.x = target.x;
     mouseWorld.y = target.y;

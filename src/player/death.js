@@ -8,7 +8,7 @@ import { wayhouses } from '../world/wayhouses.js';
 import { denAt } from '../world/bellCaves.js';
 import { closeEnough } from '../combat/altitude.js';
 import { port } from '../world/tide.js';
-import { clearControls } from '../core/actions.js';
+import { clearControls } from '../core/input.js';
 import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME, SKY, pocketAt, DUNGEON_GATE, MAW_GATE } from '../core/constants.js';
 import { burst, emit, reporting, setShake, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, everyoneDown } from '../core/party.js';

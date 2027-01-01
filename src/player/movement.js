@@ -10,7 +10,7 @@ import { openLip } from '../world/brinks.js';
 import { falling, ledgeRisk, unmakingFall } from './precipice.js';
 import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
-import { clearControls } from '../core/actions.js';
+import { clearControls, keysPoint } from '../core/input.js';
 import { cameraFor } from '../core/camera.js';
 import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, STRIDE, world } from '../core/constants.js';
 import { gameSfx } from '../core/events.js';
@@ -64,12 +64,6 @@ export function abilityMove(dx, dy) {
     if (tryMove(player, x, y)) break;
   }
 }
-// Where the movement keys point, [0, 0] when none is held.
-function keysPoint() {
-  const k = state.input.keys,
-    on = (a, b) => (k[a] || k[b] ? 1 : 0);
-  return [on('d', 'arrowright') - on('a', 'arrowleft'), on('s', 'arrowdown') - on('w', 'arrowup')];
-}
 // The place under the current player's cursor. A guest sends it ready-made. For the player at this screen it depends on the
 // picture, which can stand elsewhere while they look around; everybody else looks through a camera of their own.
 export function cursorPoint() {
@@ -110,13 +104,29 @@ export function dash(allowSkip = true) {
   player.dashX = dx / length;
   player.dashY = dy / length;
 }
-// The attack button is held down: aim at the cursor and strike as soon as the last blow has recovered.
+// Direction-pad attacks use the hero's heading. A stale cursor must not select a tree
+// behind the player or change the angle of an arrow released after the press.
+export function strikeForward(heading) {
+  player.face = heading;
+  const known = mouseWorld.known;
+  mouseWorld.known = false;
+  try {
+    cast();
+  } finally {
+    mouseWorld.known = known;
+  }
+}
+// The attack button is held down: strike as soon as the last blow has recovered.
 export function holdAttack() {
-  if (!state.input.holdAttack || dazed() || state.dead) return;
+  if (!state.input.holdAttack || dazed() || state.dead || player.voyage) return;
+  if (state.input.forwardAttack) {
+    if (!state.skillCooldowns[0]) strikeForward(player.face);
+    return;
+  }
   const { x, y } = cursorPoint();
   Object.assign(mouseWorld, { x, y, known: true });
   player.face = Math.atan2(y - player.y, x - player.x);
-  cast();
+  if (!state.skillCooldowns[0]) cast();
 }
 // After the own player moved. Blows are the host's business: a guest only sends that the button is held.
 function afterMove() {

@@ -138,25 +138,45 @@
   margin-bottom: 12px;
 }
 @media (min-width: 530px) and (max-height: 480px) {
-  #frontPanel:is([data-view='guide'], [data-view='quests']) > section > header {
+  #frontPanel[data-view='map'] > section.panel {
+    width: min(95vw, 980px);
+    padding: 8px;
+  }
+  #frontPanel .postEntry {
+    gap: 5px;
+    margin-bottom: 6px;
+    padding: 6px 9px;
+  }
+  #frontPanel .postEntry > div {
+    flex-basis: 100%;
+    font-size: 14px;
+  }
+  #frontPanel .postEntry p {
+    font-size: 12px;
+    margin: 2px 0 0;
+  }
+  #frontPanel .postEntry button {
+    padding: 5px 8px;
+  }
+  #frontPanel:is([data-view='guide'], [data-view='quests'], [data-view='map']) > section > header {
     margin-bottom: 2px;
     padding-bottom: 4px;
   }
-  #frontPanel:not(.pausedPanel):is([data-view='guide'], [data-view='quests']) > section > nav {
+  #frontPanel:not(.pausedPanel):is([data-view='guide'], [data-view='quests'], [data-view='map']) > section > nav {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     margin-bottom: 4px;
     padding: 4px 6px;
   }
-  #frontPanel:not(.pausedPanel):is([data-view='guide'], [data-view='quests']) > section > nav [data-tab='settings'] {
+  #frontPanel:not(.pausedPanel):is([data-view='guide'], [data-view='quests'], [data-view='map']) > section > nav [data-tab='settings'] {
     grid-column: auto;
   }
   #frontPanel[data-view='guide'] #guideSearch {
     margin: 2px 0 5px;
     padding: 7px 12px;
   }
-  #frontPanel:is([data-view='guide'], [data-view='quests']) [data-tab] :is(.engraving, kbd),
-  #frontPanel:is([data-view='guide'], [data-view='quests']) header .kicker {
+  #frontPanel:is([data-view='guide'], [data-view='quests'], [data-view='map']) [data-tab] :is(.engraving, kbd),
+  #frontPanel:is([data-view='guide'], [data-view='quests'], [data-view='map']) header .kicker {
     display: none;
   }
   #frontPanel[data-view='guide'] .guidePage article {

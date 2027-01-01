@@ -34,6 +34,14 @@ function ease(t, from, to) {
 function angleBetween(a, b, k) {
   return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 }
+function track(id, cue) {
+  if (id === 'warrior' && cue?.impact) return 'shoulder';
+  if (cue?.slot === 5 && legend[cue.weapon]) return legend[cue.weapon];
+  if (id === 'shadowstalker' && cue?.slot === 0 && cue.close) return 'cross';
+  return tracks[id]?.[cue?.slot];
+}
+const sharedMotion = ['x', 'y', 'lean', 'lift', 'reach', 'spread', 'freeX', 'freeY', 'second', 'guard', 'wind'];
+
 export function gesture(a, t, pose, dead, cue, ride) {
   const id = a.classId || 'warrior',
     form = heldForm(a.look?.mainhand, id),
@@ -51,14 +59,7 @@ export function gesture(a, t, pose, dead, cue, ride) {
   const age = cue?.age ?? 2,
     slot = cue?.slot,
     ult = slot === 7,
-    move =
-      warrior && cue?.impact
-        ? 'shoulder'
-        : slot === 5 && legend[cue.weapon]
-          ? legend[cue.weapon]
-          : rogue && slot === 0 && cue?.close
-            ? 'cross'
-            : tracks[id]?.[slot],
+    move = track(id, cue),
     duration = ult ? 0.91 : cue?.finisher ? 0.47 : slot === 0 ? 0.34 : move === 'stream' ? 0.92 : 0.56,
     focus = 1 - ease(age, duration * 0.63, duration),
     resting =
@@ -81,12 +82,7 @@ export function gesture(a, t, pose, dead, cue, ride) {
   // At each contact the mass settles over the support foot, then rises into passing.
   const settle = Math.cos(2 * phase - 0.74) * run,
     bob = run * 0.94 - settle * 1.66,
-    rest = (1 - run) * (1 - focus),
-    cast = age / (ult ? 1.63 : 1),
-    gather = ease(cast, 0, 0.09) * (1 - ease(cast, 0.09, 0.17)),
-    drive = ease(cast, 0.083, 0.16) * (1 - ease(cast, 0.2, 0.45)),
-    thrust = ease(cast, 0, 0.053) * (1 - ease(cast, 0.074, 0.26)),
-    rebound = ease(cast, 0.08, 0.15) * (1 - ease(cast, 0.15, 0.31));
+    rest = (1 - run) * (1 - focus);
   const rig = {
     face,
     dir,
@@ -137,7 +133,38 @@ export function gesture(a, t, pose, dead, cue, ride) {
     rig.spread = 1.9;
   }
   if (ranger) rig.bow = bowFrame(10);
-  if (!focus || !move) return finish(a, t, rig, drift, dead, portrait, cue);
+  if (focus && move) {
+    // The skill leads with the shoulders, then yields to the swing already in
+    // progress. Keep the actual attack's facing, contact flashes and bow release.
+    const skill = cue.skill;
+    const blend = skill ? 1 - ease(skill.age, 0.08, 0.17) : 0;
+    const lead = blend && { ...rig, cast: track(id, skill) };
+    stroke(a, rig, cue, local);
+    if (lead) {
+      stroke(a, lead, skill, local);
+      for (const key of sharedMotion) rig[key] = mix(rig[key], lead[key], blend);
+      // Both angles already start at the same local grip. Picking a new shortest
+      // arc each frame can flip a southward cleave as it crosses the raised blade.
+      if (!ranger) rig.angle = mix(rig.angle, lead.angle, blend);
+      if (blend > 0.5) rig.cast = lead.cast;
+    }
+  }
+  return finish(a, t, rig, drift, dead, portrait, cue);
+}
+
+function stroke(a, rig, cue, local) {
+  const { form, dir, cast: move, step, run, focus } = rig;
+  const { age, slot } = cue;
+  const id = a.classId || 'warrior',
+    warrior = id === 'warrior',
+    ranger = id === 'ranger',
+    rogue = id === 'shadowstalker',
+    ult = slot === 7,
+    cast = age / (ult ? 1.63 : 1),
+    gather = ease(cast, 0, 0.09) * (1 - ease(cast, 0.09, 0.17)),
+    drive = ease(cast, 0.083, 0.16) * (1 - ease(cast, 0.2, 0.45)),
+    thrust = ease(cast, 0, 0.053) * (1 - ease(cast, 0.074, 0.26)),
+    rebound = ease(cast, 0.08, 0.15) * (1 - ease(cast, 0.15, 0.31));
   // Anticipation, impulse and overshoot are separate channels. The wrists follow
   // the weapon track; the pelvis and the second hand can lead or lag that motion.
   let target = rig.angle,
@@ -382,7 +409,6 @@ export function gesture(a, t, pose, dead, cue, ride) {
   rig.second *= focus;
   rig.reach *= focus;
   rig.lift *= focus;
-  return finish(a, t, rig, drift, dead, portrait, cue);
 }
 // Lead hand offsets measured from the belt. Mirroring happens once at the root.
 const guards = {

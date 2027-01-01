@@ -30,7 +30,7 @@ import {
   sealSite,
   mountainSolids,
 } from './map.js';
-import { atSea, buildRelief, belfryGate, districts, onPeak, planFaces, reach } from './relief.js';
+import { atSea, buildRelief, belfryGate, districts, onPeak, planFaces, reach, rockAt } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
 import { hatch } from './works.js';
@@ -183,13 +183,17 @@ function rescueCreature(e) {
   const r = Math.max(30, e.r || 20),
     land = ashore(e, r),
     near = freeSpot(land.x, land.y, r);
+  // A padded foot probe can cross the silhouette and sample the far edge.
+  // Check the actor's actual radius and the sight ray origin too, or a bow
+  // can start inside rock even when the larger placement probe passed.
+  const clear = (x, y, pad) => !collides(x, y, pad) && !collides(x, y, e.r || 20) && !rockAt(x, y);
   const farther = () =>
     firstOf(
       120,
       (i) => spiral(land, i + 1, (i + 1) * 26),
-      ({ x, y }) => x <= OVERWORLD_WIDTH - 50 && !collides(x, y, 42),
+      ({ x, y }) => x <= OVERWORLD_WIDTH - 50 && clear(x, y, 42),
     );
-  relocate(e, collides(near.x, near.y, 24) ? (farther() ?? land) : near);
+  relocate(e, clear(near.x, near.y, 24) ? near : (farther() ?? land));
 }
 // No tree stands on a gate. Runs once at startup, called by main.js as the last step of the world: by then each tree has the number
 // that saved games know it by, and everything else has the place that the trees left it.

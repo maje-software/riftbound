@@ -12,14 +12,16 @@ import { syncSupport } from '../world/elevation.js';
 import { mapJump } from '../player/mapJump.js';
 import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
-import { gameSfx, emit, toast } from './events.js';
+import { gameSfx, toast } from './events.js';
+import { clearControls } from './input.js';
+export { clearControls, clearInput } from './input.js';
 import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
 import { equipRelic, removeAccessory, removeCloak, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
 import { interact } from '../player/interact.js';
 import { chooseMount, toggleMount } from '../player/mounts.js';
-import { cursorPoint, dash } from '../player/movement.js';
+import { cursorPoint, dash, strikeForward } from '../player/movement.js';
 import { jump } from '../player/jump.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents } from '../player/progress.js';
@@ -34,6 +36,7 @@ import { chooseInTalk } from '../quests/talk.js';
 
 // The bag may have changed since the click: an item is named by its place and its id.
 const inBag = (a) => (a.id === undefined || bag[a.index]?.id === a.id ? a.index : -1);
+const validAim = (p) => Number.isFinite(p?.x) && Number.isFinite(p.y);
 // What each action does, as the current player. Whether the hero is free to act at all is asked in the functions themselves
 // (player/ready.js). Flags:
 //   own      happens on the player's own machine only; a guest never sends it
@@ -45,15 +48,8 @@ const ACTIONS = {
   __proto__: null, // the names come from other machines: nothing but this list
   firstFlight: { run: guideAction },
   character: { run: (a) => chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode) },
-  cast: { run: (a) => castSlot(a.slot, a.moved), aims: true, steady: true },
-  attack: {
-    run(a) {
-      if (a.aim) player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
-      cast();
-    },
-    aims: true,
-    steady: true,
-  },
+  cast: { run: (a) => castSlot(a.slot, a.moved, curSlot.remote && validAim(a.aim)), aims: true, steady: true },
+  attack: { run: () => cast(), aims: true, steady: true },
   signature: { run: unleash, aims: true, steady: true },
   weapon: { run: useArt, aims: true, steady: true },
   ultimate: { run: ultimate, aims: true, steady: true },
@@ -172,24 +168,14 @@ function applyAction(a) {
   if (player.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (action.testing && NET.role !== 'solo' && !NET.testing) return toast('ROOM TESTING IS OFF');
   if (action.aims && rejectLocked(a)) return;
+  if (a.type === 'attack' && Number.isFinite(a.heading)) return strikeForward(a.heading);
   // A moving rider or glider can fire back over their shoulder with the keyboard too.
   // Resolve a stationary pointer against the moving camera, just as the guest does.
   const tracking = action.aims && (player.mount || player.alt > 0) && mouseWorld.known;
-  const aim = curSlot.remote ? a.aim : tracking ? a.aim || cursorPoint() : null;
-  if (aim && Number.isFinite(aim.x) && Number.isFinite(aim.y)) {
+  const aim = curSlot.remote || a.type === 'attack' ? a.aim : tracking ? a.aim || cursorPoint() : null;
+  if (validAim(aim)) {
     Object.assign(mouseWorld, { x: aim.x, y: aim.y, known: true });
     player.face = Math.atan2(aim.y - player.y, aim.x - player.x);
   }
   action.run(a);
-}
-export function clearInput(slot = localSlot) {
-  slot.live.keys = {};
-  slot.live.holdAttack = false;
-}
-// Simulation-side: clears this tick's input copy and the move target, and tells the client to drop its live input.
-export function clearControls() {
-  state.input.keys = {};
-  state.input.holdAttack = false;
-  state.moveTarget = null;
-  emit({ type: 'clearInput' });
 }

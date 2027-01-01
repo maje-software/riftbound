@@ -1,5 +1,5 @@
 // Civic services are ordinary conversations. Re-resolve every answer at the host's current player position.
-import { clearControls } from '../core/actions.js';
+import { clearControls } from '../core/input.js';
 import { followPlayer } from '../core/camera.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, emit, gameSfx, toast } from '../core/events.js';

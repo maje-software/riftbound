@@ -105,6 +105,8 @@ function defend(p, g) {
   let enemy,
     reach = 340;
   for (const e of awake()) {
+    // The snare counts every defeat. Guard kills bypass encounter credit.
+    if (e.postHunter) continue;
     if (Math.abs(e.x - g.x) > reach || Math.abs(e.y - g.y) > reach || !(e.raidPost ? e.hp > 0 : ordinary(e))) continue;
     const d = distance(g, e);
     if (d < reach && distance(e, p) < p.r + 185) {

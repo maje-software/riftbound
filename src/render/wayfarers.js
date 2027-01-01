@@ -107,14 +107,51 @@ function mule(t, f, c) {
   return [-48 + 14 * Math.cos(pitch) + 6 * Math.sin(pitch), -8 + bob + 14 * Math.sin(pitch) - 6 * Math.cos(pitch)];
 }
 
-export function traveller({ x, y, dir, kind, phase: f, i }) {
+const carrierCoats = { local: '#23746c', watch: '#80448d', home: '#c66a42' };
+function dispatchBag(load) {
+  if (load === 'watch') {
+    part('post provision roll', () => {
+      piece('M-17 -1L-21 -13L-9 -17L-4 -3L-9 1Z', leather);
+      piece('M-20 -8L-18 -1L-6 -4L-9 -11Z', '#a46138', 1.2);
+      line(gold, 1.7, [-17, -12], [-14, -1]);
+      line(ink, 9, [-19, -12], [-10, -15]);
+      line('#779cb8', 6, [-19, -12], [-10, -15]);
+      line(ivory, 1.2, [-17, -15], [-16, -10]);
+      oval(-20, -12, 2.7, 2.7, ink);
+      oval(-20, -12, 1.6, 1.6, gold);
+    });
+  }
+}
+// A pilgrim carries a folded letter. The watch runner reads a tied dispatch with
+// a roll of winter cloth on his back. Both hand in their mail at either end.
+function carryLetter(hand, load, reach, stride) {
+  g.save();
+  g.translate(hand[0] - 3, hand[1] - 4);
+  g.rotate(-0.23 - 0.18 * stride + 0.52 * reach);
+  if (load === 'home')
+    part('post sealed letter', () => {
+      piece('M-7 -4L7 -4L7 5L-7 5Z', ivory, 1.3);
+      line('#954833', 1.2, [-6, -3], [0, 1], [6, -3]);
+      oval(0, 1, 2.2, 2.2, '#bc2430');
+      oval(-0.5, 0.4, 0.8, 0.8, '#ff9966');
+    });
+  else
+    part('post wrapped orders', () => {
+      piece('M-3 -8L4 -9L4 5L-3 5Z', ivory, 1.2);
+      line('#8a342a', 2.4, [-3, -2], [4, -2]);
+      oval(0.4, -2, 1.3, 1.3, gold);
+    });
+  g.restore();
+}
+
+export function traveller({ x, y, dir, kind, phase: f, i, walking = 1, delivery, exchange = 0 }) {
   const t = state.time + i,
     runner = kind === 'messenger',
     pilgrim = kind === 'pilgrim',
-    coat = runner ? '#457aa2' : pilgrim ? '#d8b880' : i % 2 ? '#a53c36' : '#28796c',
+    coat = carrierCoats[delivery] || (runner ? '#457aa2' : pilgrim ? '#d8b880' : i % 2 ? '#a53c36' : '#28796c'),
     accent = runner ? '#e35238' : pilgrim ? '#246069' : '#693048',
-    stride = Math.sin(f),
-    bob = 0.55 + 1.4 * Math.sin(f) ** 2,
+    stride = Math.sin(f) * walking,
+    bob = 0.55 + 1.4 * stride ** 2 + (1 - walking) * 0.57 * Math.sin(3.8 * t),
     near = 1 - terrainSmooth(36, 140, Math.hypot(player.x - x, player.y - y));
   g.save();
   g.translate(x, y);
@@ -123,7 +160,7 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
   beginFigure();
   oval(0, 11, 15, 5, '#11092366');
   const lead = kind === 'mule' && mule(t, f + 0.51, coat);
-  boots({ wind: 0, phase: f, bob, walk: runner ? 1 : 0.8 }, leather, gold);
+  boots({ wind: 0, phase: f, bob, walk: walking * (runner ? 1 : 0.8) }, leather, gold);
   if (lead) {
     const hand = [-12, -4 - bob + stride * 2];
     const rope = [lead, [-28, -4 + stride], [-20, -1 + stride], hand];
@@ -149,7 +186,7 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
   if (lead) arm([6, -10 - bob], [10, -6 - bob], [11 + 3 * stride, -1 - bob - near * 4], coat);
   if (runner) arm([5, -10 - bob], [8 + stride * 5, -6 - bob], [10 + stride * 7, -9 - bob - stride * 4], coat);
   g.translate(0.7 * stride, -bob);
-  g.rotate((runner ? 0.18 : 0.02) + 0.058 * Math.cos(f));
+  g.rotate((runner ? 0.18 : 0.02) * walking + 0.058 * Math.cos(f) * walking + 0.15 * exchange);
   g.save();
   g.translate(-4, -10);
   g.rotate(0.16 * Math.cos(f - 0.65));
@@ -157,6 +194,7 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
     piece(runner ? 'M3 0Q-18 -13 -27 -4L-23 -3L-27 0Q-20 -4 -6 4Z' : 'M0 -4L-7 -5L-18 14L-5 10L3 12Z', accent),
   );
   g.restore();
+  if (delivery) dispatchBag(delivery);
   part(`wayfarer ${kind} ${coat}`, () => {
     piece('M-8 -11Q-4 -18 6 -13L10 4L3 6L-11 4Z', coat);
     piece('M-7 -10L-8 2L2 4L-4 -7Z', '#34132966', 0);
@@ -204,7 +242,11 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
     part('feather', () => piece('M1 -1L-8 -9L-16 -8L-11 -6L-14 -4L-6 -4Z', ivory, 1.2));
   }
   g.restore();
-  if (!lead) {
+  if (delivery) {
+    const hand = [-8 - stride * 4 + 27 * exchange, -4 + 2 * stride - 4 * exchange];
+    arm([-6, -11], [-12 + 14 * exchange, -3 + stride], hand, coat);
+    if (delivery !== 'local') carryLetter(hand, delivery, exchange, stride);
+  } else if (!lead) {
     const wave = near * (0.5 + 0.5 * Math.sin(t * 8)),
       dx = runner ? 6 : 4;
     const hand = [-4 - stride * dx - 6 * near, -3 + 3 * stride - 7 * wave];

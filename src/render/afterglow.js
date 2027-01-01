@@ -161,14 +161,18 @@ function standard(g, k) {
     }
   }
 }
+export function wakeDuration(id, slot) {
+  return slot === 7 ? 0.89 : slot === 0 ? 0.18 : id === 'hemomancer' && slot === 1 ? 0.87 : 0.54;
+}
 export function spellWake(g, hero, act, low) {
   if (!act || hero.fallT) return;
+  if (act.skill) spellWake(g, hero, act.skill, low);
   const { slot, age } = act;
   const id = hero.classId,
     primary = slot === 0;
   if (primary && (id !== 'ranger' || low)) return;
   if (id === 'warrior' && slot === 4) return;
-  const hold = slot === 7 ? 0.89 : primary ? 0.18 : id === 'hemomancer' && slot === 1 ? 0.87 : 0.54;
+  const hold = wakeDuration(id, slot);
   const k = (age - (primary ? 0.115 : 0)) / hold;
   if (k < 0 || k >= 1) return;
   g.save();

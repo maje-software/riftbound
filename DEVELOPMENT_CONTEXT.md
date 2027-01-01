@@ -12,6 +12,7 @@ Local Codex, ChatGPT and the development partner share decisions through Git. Ch
 | --- | --- |
 | Art, animation, audio, HUD, controls or previews | [Direction and player experience](docs/direction.md) · [Hero motion](docs/hero-motion.md) |
 | Combat, classes, gear, progression or NPC hostility | [Gameplay and balance](docs/gameplay.md) |
+| Roads beyond Emberwatch, the crane posts, combat inputs and enemy perception | [Beyond the Dawn Gate](docs/beyond-the-gate.md) |
 | Starting areas, raids, gathering and recent playthrough results | [World playtest](docs/world-playtest.md) |
 | Campaign, geography, traversal, dungeons or boss mechanics | [World and encounters](docs/world.md) |
 | Simulation, networking, saves, rendering or performance evidence | [Engineering and benchmarks](docs/engineering.md) |

@@ -317,7 +317,7 @@ function sentinel(e) {
   return e.hp > 0 && ((e.kind === 'elite' && e.side) || (e.kind === 'resident' && e.role === 'guard'));
 }
 export function answerBreach(o, guards = awake()) {
-  if (!ordinary(o)) return;
+  if (o.postHunter || !ordinary(o)) return;
   // The lamplighter's patrol overlooks the western den. While Hale needs six
   // kills, leave the resting pack alone. A charging wolf is still intercepted.
   if (watchPack.has(o) && o.ai.state === 'idle' && slots.some((s) => s.progress.story?.on?.ember1?.step === 0)) return;

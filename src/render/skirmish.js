@@ -2,7 +2,7 @@
 import { player, state } from '../core/state.js';
 import { FOLLOW_THROUGH, HALF_SWING } from '../enemies/attacks.js';
 import { ctx as g } from './canvas.js';
-import { boots, gradient, ink, ivory, piece } from './foeRig.js';
+import { boots, gradient, ink, ivory, longbow, piece } from './foeRig.js';
 import { line, oval } from './horses.js';
 import { part } from './parts.js';
 
@@ -283,7 +283,15 @@ export function drawBandit(e, a) {
     line(brass, 1.2, [-11, -3], [-9, -2]);
   });
   g.restore();
-  cutlass(a);
+  if (!e.range || e.blow) return cutlass(a);
+  const aim = e.volleyAim;
+  const draw = aim ? Math.min(1, Math.max(0, 1 - (aim.at - state.time) / aim.wind)) : 0;
+  const kick = Math.max(0, 1 - (state.time - (e.shotAt ?? -9)) / 0.18);
+  g.save();
+  g.translate(0, -11);
+  if (aim) g.rotate(draw * Math.atan2(aim.y - e.y + (e.z || 0) - aim.z, Math.abs(aim.x - e.x)));
+  longbow(a, draw, kick, '#ff6547', brass);
+  g.restore();
 }
 export function drawSignal(e, y) {
   const since = e.alarmAt == null ? Infinity : state.time - e.alarmAt;

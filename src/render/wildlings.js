@@ -7,9 +7,10 @@ import { reeks, STENCH_RADIUS } from '../enemies/stench.js';
 import { battleKit, plume } from './bestiary.js';
 import { drawAmbush, drawBandit, drawSignal } from './skirmish.js';
 import { beast } from './wildFur.js';
+import { heightOf } from '../combat/altitude.js';
 import { nearestAlive } from '../core/party.js';
-import { state } from '../core/state.js';
-import { ctx } from './canvas.js';
+import { player, state } from '../core/state.js';
+import { ctx, inView } from './canvas.js';
 import { shade, glow } from './landscape.js';
 import { line, oval } from './horses.js';
 import { part } from './parts.js';
@@ -47,14 +48,54 @@ export function creatureName(e) {
     .toLowerCase();
   return words[0].toUpperCase() + words.slice(1);
 }
+// A lost trail belongs to the last bearing the enemy knew. Looking up the
+// nearest player during this beat would let the head track them through cover.
+function searchPose(e) {
+  const { at, until, face, family } = e.search;
+  const age = state.time - at;
+  if (
+    !(e.hp > 0) ||
+    e.stun > 0 ||
+    e.roost ||
+    e.blow ||
+    e.volleyAim ||
+    age < 0 ||
+    state.time >= until ||
+    !inView(e.x, e.y - heightOf(e), 0) ||
+    // Guests have no host sight list (enemies/rest.js). Respect its range even in a wide camera.
+    Math.max(Math.abs(e.x - player.x), Math.abs(e.y - player.y)) >= 2200
+  )
+    return;
+  const fade = Math.min(1, age / 0.14, (until - state.time) / 0.23);
+  // Stagger the heads of a pack losing sight in the same tick.
+  const phase = (e.homeX || 0) * 0.31;
+  const sweep = Math.sin(age * (family === 'marksman' ? 5.4 : 3.8) + phase) * fade;
+  const sniff = family === 'pack' ? fade * (0.6 + 0.22 * Math.sin(7 * age + phase) + 0.18 * Math.sin(16 * age)) : 0;
+  return { face, fade, sweep, sniff };
+}
+
+// A small searching eye beside the health bar. No ground shape or aim ray.
+function glance(e, search, y, r) {
+  const { fade, sweep } = search;
+  ctx.save();
+  ctx.translate(e.x - Math.max(16, r) - 11, y + 2);
+  ctx.globalAlpha *= fade;
+  ctx.scale(1, 0.2 + 0.8 * fade);
+  piece('M-8 0Q0 -9 8 0Q0 9 -8 0Z', '#e6ffff', 1.65);
+  oval(3 * sweep, 0, 2.8, 3, '#257a87');
+  oval(3 * sweep, 0, 1.4, 2.3, ink);
+  oval(3 * sweep - 0.95, -1.4, 0.8, 0.8, '#fff');
+  ctx.restore();
+}
+
 // What walks upright. The trunk with its near shoulder and the head with its headgear are one picture each.
-function marauder(e, a) {
+function marauder(e, a, search) {
   const undead = e.kind === 'skeletonArcher' || e.kind === 'boneguard',
     fiend = e.kind?.startsWith('demon'),
     bow = !!e.range || /archer/i.test(e.kind),
     type = e.kind + (bow ? ' bow' : '') + (e.rare ? ' rare' : '');
   const t = a.tide,
-    attack = (e.ai ? e.ai.state === 'combat' : e.shotCd > 0) && !e.stun;
+    attack = !search && (e.ai ? e.ai.state === 'combat' : e.shotCd > 0) && !e.stun;
   const draw = e.volleyAim
       ? Math.max(0, Math.min(1, 1 - (e.volleyAim.at - state.time) / e.volleyAim.wind))
       : bow && attack
@@ -124,6 +165,10 @@ function marauder(e, a) {
   ctx.save();
   ctx.translate(1 + 2 * a.strike, -21 + a.breath * 0.6);
   ctx.rotate(-0.18 * a.wind + 0.16 * a.strike - 0.42 * a.turn - 0.1 * a.hit + 0.07 * Math.sin(t * 1.8) * (1 - a.walk));
+  if (search) {
+    ctx.translate(2.4 * search.sweep, -1.8 * search.fade);
+    ctx.rotate(0.19 * search.sweep + 0.13 * Math.sin(search.face) * search.fade);
+  }
   if (undead && !bow) plume(a, true);
   const blink = !undead && (Math.cos(t * 1.66) > 0.997 || a.hit > 0.6);
   part((blink ? 'blinking head ' : 'head ') + type, () => {
@@ -165,7 +210,11 @@ function marauder(e, a) {
   ctx.restore();
   if (bow) {
     const target = e.volleyAim || (e.duty === 'flank' ? e.order : null);
-    if (target) {
+    if (search) {
+      ctx.translate(0, -11);
+      ctx.rotate(0.49 * search.fade + 0.06 * search.sweep);
+      ctx.translate(0, 11);
+    } else if (target) {
       const pitch = Math.atan2(target.y - e.y + (e.z || 0) - (target.z || 0), Math.abs(target.x - e.x));
       ctx.translate(0, -11);
       ctx.rotate(pitch * draw);
@@ -207,8 +256,11 @@ export function drawWildling(e) {
   }
   const r = e.r || 16,
     s = r / 16,
-    target = nearestAlive(e).avatar;
-  const a = motion(e, (target.x - e.x) / (Math.hypot(target.x - e.x, target.y - e.y) || 1), target);
+    search = e.search && searchPose(e),
+    target = search ? null : nearestAlive(e).avatar;
+  const a = search
+    ? motion(e, Math.cos(search.face))
+    : motion(e, (target.x - e.x) / (Math.hypot(target.x - e.x, target.y - e.y) || 1), target);
   const animal = /stalker|prowler/i.test(e.kind);
   shade(e.x, e.y + r * 0.56, r * 1.32, r * 0.47);
   if (e.rare || e.sami) glow(e.x, e.y - r * 0.4, r * 2.1, '#ffac32', 0.29 + 0.11 * Math.sin(a.tide * 4));
@@ -227,12 +279,12 @@ export function drawWildling(e) {
   ctx.translate(0, a.sleep * 2.55);
   ctx.scale(1 + 0.085 * a.sleep, 1 - 0.23 * a.sleep);
   ctx.lineJoin = ctx.lineCap = 'round';
-  if (animal) beast(e, a);
+  if (animal) beast(e, a, search?.sniff);
   else if (e.kind === 'bandit') {
     drawBandit(e, a);
     ctx.translate(-5, -5);
     wounds(e);
-  } else marauder(e, a);
+  } else marauder(e, a, search);
   ctx.restore();
   if (a.sleep > 0.04) {
     ctx.save();
@@ -256,6 +308,7 @@ export function drawWildling(e) {
   }
   const y = e.y - r * (animal ? 2.75 : e.kind?.startsWith('demon') ? 3.54 : 3.23);
   healthStrip(e, y, r);
+  if (search) glance(e, search, y, r);
   if (e.kind === 'bandit') drawSignal(e, y);
   if (e.rare || e.sami) {
     ctx.save();

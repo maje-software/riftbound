@@ -1,4 +1,6 @@
 // Load encounters at startup so that registering a new boss never makes its own rules import it.
+import { postFight } from './cranePost.js';
+import { flourFight } from './flour.js';
 import { helixFight } from './helix.js';
 import { hemonFight } from './hemon.js';
 import { musterFight } from './muster.js';
@@ -54,6 +56,8 @@ export const lineup = [
   warrenFight,
   mawFight,
   talkFight,
+  flourFight,
+  postFight,
   mercyFight,
   nightKiteFight,
   roadFight,

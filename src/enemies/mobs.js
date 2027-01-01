@@ -1,7 +1,8 @@
 // Regular enemies: aggro, leash, steering, shooting.
-import { beginBlow, cancelBlow, swinging } from './attacks.js';
+import { beginBlow, cancelBlow, quarry, swinging } from './attacks.js';
 import { engageEnemy } from '../player/assists.js';
 import { banditTactics, engage, flank, leavePack, resting, settleBandit } from './hunts.js';
+import { behindCover, loseTrail, searchGround } from './trails.js';
 import { resetDuty, updateDuty } from './tactics.js';
 import { refugeAt } from '../world/refuges.js';
 import { isNight } from '../world/day.js';
@@ -13,9 +14,11 @@ import { depth } from '../world/umbrage.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
 import { enemyShot } from '../combat/hazards.js';
-import { enemyShots, player, state } from '../core/state.js';
+import { choosingHero } from '../core/party.js';
+import { asPlayer, curSlot, enemyShots, player, slots, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
+import { trackOpponent } from './rest.js';
 import { ordinary } from './kinds.js';
 import { fightOf } from '../encounters/fights.js';
 import { inCity } from '../world/city.js';
@@ -134,6 +137,35 @@ const unseenBy = (en) =>
   (!en.quest && refugeAt(player.x, player.y)) ||
   inCity(player.x, player.y) ||
   Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
+const concealed = (en) => unseenBy(en) || behindCover(en);
+// A hidden bystander must not end somebody else's hunt. Keep committed blows, special
+// encounters and the solo path unchanged. Only nearby wild enemies need a second look.
+export function mobTarget(e, called = false) {
+  const first = quarry(e);
+  const ai = e.ai;
+  if (slots.length === 1 || !ai || ai.swingPid != null || ai.state === 'return' || e.sami || e.duty) return first;
+  const reach = called || ai.state === 'combat' ? ai.leashDistance : ai.aggroRadius;
+  if (
+    Math.abs(first.avatar.x - e.x) > reach ||
+    Math.abs(first.avatar.y - e.y) > reach ||
+    !onGround(e) ||
+    pocketAt(e.x, e.y) ||
+    (!e.figThief && !ordinary(e)) ||
+    !asPlayer(first, () => concealed(e))
+  )
+    return first;
+  let best = first,
+    distance = Infinity;
+  for (const slot of slots) {
+    const a = slot.avatar;
+    if (slot === first || slot.sim.dead || choosingHero(slot) || !onGround(a) || pocketAt(a.x, a.y)) continue;
+    const d = spaceDistance(e, a);
+    if (d > reach || d >= distance || asPlayer(slot, () => concealed(e))) continue;
+    best = slot;
+    distance = d;
+  }
+  return best;
+}
 // Back to its own place, calm: after a wipe, or on a way home that nobody sees.
 export function putHome(e) {
   Object.assign(e.ai, { state: 'idle', returnX: null, returnY: null });
@@ -202,7 +234,13 @@ function roosts(en, d) {
     !pocketAt(en.x, en.y);
   return en.roost;
 }
+// A recruit may not yet have taken its turn this tick. Test sleep at the current
+// hour and distance, rather than relying on yesterday's cached pose.
+function joinsHunt(e) {
+  return mobTarget(e, true) === curSlot && !roosts(e, spaceDistance(e, player)) && !behindCover(e);
+}
 function standDown(en) {
+  loseTrail(en);
   if (en.sami) en.rageUntil = 0;
   resetDuty(en);
   cancelBlow(en);
@@ -214,7 +252,7 @@ function standDown(en) {
 // Idle, hunting, on the way home: the same for every kind.
 function notice(en, d) {
   const ai = en.ai;
-  if (ai.state === 'idle' && d < ai.aggroRadius && !unseenBy(en)) engage(en);
+  if (ai.state === 'idle' && d < ai.aggroRadius && !concealed(en)) engage(en);
   if (
     ai.state === 'combat' &&
     (d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25 || unseenBy(en))
@@ -243,6 +281,8 @@ function patrol(en, dt) {
 }
 // A briar archer splits its second shot, a bone archer threads a fast needle between two slower arrows.
 // Rift weavers alternate a narrow shot and a five-way fan. The locked sight lines travel with the enemy.
+// A single orange sight line gives the mill lane's first bowhand a readable sidestep.
+const bowhand = { spread: 0, pairs: 0, speed: 245 };
 const volleys = {
   archer: { spread: 0.24, pairs: 1, speed: 265 },
   skeletonArcher: { spread: 0.17, pairs: 1, speed: 325 },
@@ -287,7 +327,7 @@ function shootFrom(en, d, dt, step) {
   }
   en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
   if (d >= en.range + 90 || !sees(en, player, 'shot')) return chase(en, player, step);
-  const profile = !en.boss && !en.quest && !en.dungeonBoss && volleys[en.kind];
+  const profile = en.figThief ? bowhand : !en.boss && !en.quest && !en.dungeonBoss && volleys[en.kind];
   if (profile) {
     const split = (en.ai.volleyNumber || 0) % 2,
       wind = split ? 0.66 : 0.44;
@@ -328,6 +368,14 @@ function hunt(en, d, dt) {
     d = spaceDistance(en, player);
   }
   if (en.blow && swinging(en, d, baseDamage(en), hurtPlayer)) return;
+  if (!en.volleyAim && searchGround(en, step, chase)) {
+    if (en.ai.state === 'return') standDown(en);
+    else {
+      leavePack(en);
+      if (en.range) en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
+    }
+    return;
+  }
   if (en.duty) {
     updateDuty(en, d, dt, step, steerMob, chase);
     if (!en.order || en.duty === 'guard') beginBlow(en, spaceDistance(en, player));
@@ -337,11 +385,19 @@ function hunt(en, d, dt) {
     if (en.volleyAim || !beginBlow(en, d)) shootFrom(en, d, dt, step);
     return;
   }
-  if (flank(en, d, step, chase) || beginBlow(en, d, !en.quest && !en.boss && !en.dungeonBoss)) return;
+  if (flank(en, d, step, chase, joinsHunt) || beginBlow(en, d, !en.quest && !en.boss && !en.dungeonBoss)) return;
   if (d > en.r + player.r + (en.kind === 'bandit' ? 15 : 8)) chase(en, player, step);
+}
+// Ambient skirmishes and the roaming population share target selection and personal combat locks.
+export function updatePursuer(en, dt) {
+  const target = mobTarget(en);
+  asPlayer(target, () => updateMob(en, dt));
+  if (en.ai?.state === 'combat') trackOpponent(en, target);
 }
 export function updateMob(en, dt) {
   gauge(en);
+  // Refuge guards can order a return after this creature's previous update.
+  if (en.search && (en.ai?.state !== 'combat' || en.hp <= 0 || en.friend)) loseTrail(en);
   if (en.hp <= 0) {
     cancelBlow(en);
     leavePack(en);

@@ -8,7 +8,7 @@ import { countSet, setWeight, setContribution, attunements } from '../items/rega
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
-import { clearControls } from '../core/actions.js';
+import { clearControls } from '../core/input.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
 import { baseStats, gear, player, skills, state } from '../core/state.js';
 import { frontierSites } from '../encounters/frontier.js';

@@ -69,7 +69,7 @@ function resync(slot) {
 }
 function seat(slot, from, key) {
   Object.assign(slot, { remote: true, peer: from, key, seq: 0, acked: 0, tpWrongAt: 0 });
-  Object.assign(slot.live, { holdAttack: false, aimWorld: null });
+  Object.assign(slot.live, { holdAttack: false, forwardAttack: false, aimWorld: null });
   resync(slot);
   NET.peers.set(from, slot);
   const heroes = slot.avatar.originLocked ? [] : guestRoster(slot);
@@ -164,6 +164,7 @@ function guestState(s, d) {
   }
   const busy = s.sim.talentsPaused || s.sim.shopOpen;
   s.live.holdAttack = !busy && !!d.hold;
+  s.live.forwardAttack = s.live.holdAttack && d.forward === true;
   s.live.aimWorld = pointOf(d.aim);
   if (a.unravelAt) return; // Only a host teleport can release the victim.
   if (a.voyage) {

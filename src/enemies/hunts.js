@@ -1,7 +1,6 @@
 // Short-range calls for help and flanking around one hero. Host-only groups never enter a guest snapshot.
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { bossSay, emit, reporting } from '../core/events.js';
-import { nearestAlive } from '../core/party.js';
 import { curSlot, player, state } from '../core/state.js';
 import { beginBlow, cancelBlow } from './attacks.js';
 import { awake } from './rest.js';
@@ -11,6 +10,7 @@ export function engage(e) {
   if (e.roost) e.roost = false;
 }
 const wolves = new Set(['stalker', 'moorStalker', 'mossStalker', 'rareStalker']);
+const joinsPack = (e) => wolves.has(e.kind) || (e.postHunter && e.kind === 'ashStalker');
 const packs = new WeakMap();
 const turn = 2 * Math.PI;
 const bearing = (e) => Math.atan2(e.y - player.y, e.x - player.x);
@@ -23,14 +23,14 @@ export function leavePack(e) {
   pack.members.splice(pack.members.indexOf(e), 1);
   if (pack.members.length === 1) packs.delete(pack.members[0]);
 }
-function formPack(lead) {
+function formPack(lead, joinsHunt) {
   if (lead.ai.lookForPack > state.time) return;
   lead.ai.lookForPack = state.time + 0.6;
   const members = [lead];
   for (const e of awake()) {
     if (
       e === lead ||
-      !wolves.has(e.kind) ||
+      !joinsPack(e) ||
       e.hp <= 0 ||
       e.friend ||
       e.duty ||
@@ -44,7 +44,7 @@ function formPack(lead) {
       packs.has(e) ||
       !close(lead, e, 390) ||
       !close(e, player, e.ai.leashDistance) ||
-      nearestAlive(e) !== curSlot ||
+      !joinsHunt(e) ||
       !canReach(e, lead)
     )
       continue;
@@ -61,14 +61,14 @@ function formPack(lead) {
   return pack;
 }
 // Only one wolf rushes in at a time. A missed turn or an obstructed path cannot hold up the rest of the pack.
-export function flank(e, d, step, chase) {
-  if (!wolves.has(e.kind) || e.quest) return false;
+export function flank(e, d, step, chase, joinsHunt) {
+  if (!joinsPack(e) || e.quest) return false;
   let pack = packs.get(e);
   if (pack && pack.pid !== curSlot.id) {
     leavePack(e);
     pack = null;
   }
-  pack ??= formPack(e);
+  pack ??= formPack(e, joinsHunt);
   if (!pack) return false;
   const n = pack.members.length,
     i = pack.members.indexOf(e);
@@ -161,7 +161,7 @@ function callForHelp(e) {
 }
 // Move sideways around the target if another blade is in the way, without rotating a committed strike.
 function makeRoom(e, d, step, steer) {
-  if (d > 132 || e.blow) return;
+  if (d > 132 || e.blow || e.volleyAim) return;
   const a = bearing(e);
   let aside = 0;
   for (const other of awake()) {

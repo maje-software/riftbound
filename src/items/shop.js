@@ -1,7 +1,7 @@
 // Host-validated shopping, capital prices and the wandering traders' stock.
 import { relicName } from './identities.js';
 import { marketDiscount } from '../world/prosperity.js';
-import { clearControls } from '../core/actions.js';
+import { clearControls } from '../core/input.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { fitDrop, hand, weaponLock } from './loadout.js';
 import { bag, player, state } from '../core/state.js';

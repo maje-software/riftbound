@@ -329,7 +329,7 @@ function snout(kind, a, p) {
     }
   });
 }
-export function beast(e, a) {
+export function beast(e, a, sniff = 0) {
   beginFigure();
   const kind = e.kind,
     p = coats[kind] || coats.stalker;
@@ -367,7 +367,7 @@ export function beast(e, a) {
     wounds(e);
   });
   legs(kind, a, p, 1, hip);
-  local(10 + head * 0.36, hip - 7 + a.breath * 0.44, 0.055 * a.sway, () =>
+  local(10 + head * 0.36, hip - 7 + a.breath * 0.44 + sniff * 3, 0.055 * a.sway + sniff * 0.24, () =>
     part('neck ' + kind, () => {
       piece('M-5 -9L2 -13L11 -7L6 4L1 8L1 5L-4 8L-3 4L-8 4Q-2 0 -5 -9Z', gradient(4, -9, 1, 18, dark, fur, high), 0.94);
       piece('M-6 2L0 -1L8 -4L2 6L2 3L-3 6L-2 2Z', pale, 0);
@@ -380,10 +380,11 @@ export function beast(e, a) {
   );
   const y = hip - 13 + a.breath - 2.5 * a.wind + a.strike * 2 + a.sleep * 4 + a.sway * 1.2;
   local(
-    13 + head,
-    y,
+    13 + head + sniff * 2,
+    y + sniff * 9,
     0.24 * a.sleep + 0.14 * a.stagger - 0.25 * a.hit + 0.1 * a.pitch + 0.06 * sin(a.tide * 1.5) * (1 - a.walk),
     () => {
+      if (sniff) g.rotate(0.55 * sniff);
       if (cat) g.scale(0.9, 1.03);
       snout(kind, a, p);
     },

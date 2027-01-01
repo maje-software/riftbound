@@ -84,7 +84,11 @@ export function acrossBank(a, landing, boat = false) {
       a.y < 0
     )
       return;
-    if (p.x >= 0 && !atSea(p.x, p.y, 64) && !inWater(p.x, p.y, 64)) return;
+    if (p.x >= 0) {
+      if (!atSea(p.x, p.y, 64) && !inWater(p.x, p.y, 64)) return;
+      // The shore search reaches past both rails of a narrow bridge. Check the actual footing before entering water.
+      if (onBridge(p.x, p.y)) return;
+    }
     if (p.x < 0 && coast(a.x, a.y, 72)) return;
   }
   if (boat && p.x < -300) {

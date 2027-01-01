@@ -1,5 +1,5 @@
 // Sets the current player down somewhere else: through a gate, onto a ship, by a map jump.
-import { clearControls } from '../core/actions.js';
+import { clearControls } from '../core/input.js';
 import { followPlayer } from '../core/camera.js';
 import { uiChanged } from '../core/events.js';
 import { curSlot, localSlot, player, projectiles, state, stormZones } from '../core/state.js';

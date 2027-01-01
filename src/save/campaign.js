@@ -4,6 +4,8 @@ import { helix } from '../world/helix.js';
 import { setupVortex } from '../world/vortexSurvey.js';
 import { returnPrizes } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
+import { savePost, restorePost } from '../world/cranePost.js';
+import { flour, restoreFlour } from '../world/flour.js';
 import { readDay, writeDay } from '../world/day.js';
 import { readSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
 import { restoreWorks, saveWorks } from '../world/earthworks.js';
@@ -54,6 +56,8 @@ export function campaignData() {
     snow: writeSnowstorm(),
     seal: writeSeal(),
     supplies: saveRoutes(),
+    flour: flour.stage,
+    cranePost: savePost(),
     atlas: atlasData(),
     works: saveWorks(NET.role !== 'guest'),
     scenery: sceneryData(state.time),
@@ -135,6 +139,8 @@ export function restoreSavedCampaign(now = false) {
     readSeal(d.seal);
     restoreBreach(d);
     restoreRoutes(d.supplies);
+    restoreFlour(d.flour);
+    restorePost(d.cranePost);
     renderBag();
     renderGear();
     updateSkillHud();

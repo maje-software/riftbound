@@ -1,4 +1,5 @@
 // Turns simulation events into toasts, sounds, particles and panel refreshes.
+import { confirmHit } from '../render/pointer.js';
 import { workImpact } from '../render/homestead.js';
 import { castOff } from '../render/voyage.js';
 import { receiveCast } from '../render/performance.js';
@@ -109,6 +110,7 @@ function applyEvent(e) {
       const n = e.n,
         z = n.z ?? supportAt(n.x, n.y, slotById(e.pid)?.avatar);
       if (n.weapon) {
+        if (e.pid === localSlot.id && n.primary) confirmHit(n);
         playSfx('impact', { ...n, y: n.hitY, pid: e.pid });
         hitSparks(n, z);
       }

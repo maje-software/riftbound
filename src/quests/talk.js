@@ -1,5 +1,7 @@
 // Conversations: who stands next to you, what they say, what you can answer. Shown by ui/dialogue.js; the choices come back
 // here as the action { type: 'talk', npc, op, id } and are checked again, because online they come from another machine.
+import { postTalk, postMark, answerPost } from '../encounters/cranePost.js';
+import { answerMill, flourMark, millTalk } from '../encounters/flour.js';
 import { patrolId } from './book/patrol.js';
 import { CLASS_DEFS } from '../player/classes.js';
 import { civicAnswer } from '../player/civic.js';
@@ -76,6 +78,8 @@ function partOf(id) {
 // The sign over somebody's head for the current player. anyone: also when they belong to the other side.
 export function markOf(p, anyone = false) {
   if (!anyone && hostile(p)) return '';
+  const sign = flourMark(p);
+  if (sign) return sign;
   const { gives, hears } = partOf(p.id);
   let mark = '';
   for (const q of gives) {
@@ -101,7 +105,7 @@ export function markOf(p, anyone = false) {
     )
       return '';
   }
-  return mark;
+  return mark || postMark(p);
 }
 
 // ---- Building a conversation ------------------------------------------------------------------------------------------
@@ -210,6 +214,10 @@ function speakTo(p) {
     );
   }
   if (q) return open(stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
+  const post = postTalk(p);
+  if (post) return open(post.pages, [...menu(p), ...post.options]);
+  const mill = millTalk(p);
+  if (mill) return open(mill.pages, mill.options);
   const pages = greet(p);
   const options = menu(p);
   if (p.id === 'hale') {
@@ -258,6 +266,14 @@ function speakTo(p) {
 }
 // What the player chose. Returns nothing; every answer opens the next page.
 const OPS = {
+  post(p, q, id) {
+    const reply = answerPost(p, id);
+    if (reply) show(p, reply.pages, [...menu(p), ...reply.options]);
+  },
+  flour(p, q, id) {
+    const reply = answerMill(p, id);
+    if (reply) show(p, reply.pages, reply.options);
+  },
   hear(p, q) {
     if (!q || q.giver !== p.id || !available(q)) return;
     show(p, [...q.intro], [{ op: 'accept', id: q.id, tone: 'quest' }]); // ui/dialogue.js makes a contract of it

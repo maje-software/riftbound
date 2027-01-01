@@ -41,7 +41,7 @@ import { passes, spineRoute } from '../world/gloam.js';
 import { passIcon } from './gloam.js';
 import { outlines } from '../world/wards.js';
 import { reliefAtlas } from './wilds.js';
-import { records, chartTarget } from '../ui/tracker.js';
+import { records, chartTarget, roadDirection } from '../ui/tracker.js';
 import { DUNGEON_BOUNDS, RAID_BOUNDS, OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { localSlot, player, slots, state } from '../core/state.js';
@@ -498,6 +498,15 @@ function overMist(m, known, { realmNames, planSigns }) {
   expeditionPins(g, chart, put, small, scale);
   if (names && !m.surface && !plan) revealHint(m);
   guide(m);
+  // Mark a selected public meeting place in the fog without uncovering its surroundings.
+  const post = pin.at;
+  if (chart === 'ground' && post?.post)
+    m.put(post.x, post.y, post.name, (x, y) => {
+      const colour = post.post === 'sleet' ? '#9aeeff' : '#ffcf7b';
+      diamond(g, x, y, small ? 6 : 10, colour);
+      diamond(g, x, y, small ? 2 : 5, '#422333');
+      if (names && !known(x, y)) sign(g, x, y - 24, post.name, colour, 16);
+    });
   // Visible even through unexplored mist. The danger isn't a new travel destination.
   if (chart === 'ground' && isBreached() && vortex.ready)
     m.put(vortex.x, vortex.y, 'The Unmaking · fatal drop', (x, y) => {
@@ -612,6 +621,14 @@ function guide({ g, X, Y, chart, local, pocket, plan, layer, offset }) {
     return;
   }
   if (pocket && pocket !== 'tide' && !plan) return;
+  const road = roadDirection(at);
+  if (road) {
+    const way = [];
+    for (let i = road.start; i < road.points.length; i += road.stride || 5) way.push(road.points[i]);
+    if (!at.post) way.push(at);
+    lead('#bffff0', way);
+    return;
+  }
   let stops = [at];
   if (!pocket && layer !== 'deep') {
     const from = { x: player.x, y: groundY(player.y) },

@@ -1,5 +1,5 @@
 // Keyboard, mouse and touch input.
-import { setupBuilding, toggleBuilding, buildDown, buildUp, buildKey, moveTool } from './construction.js';
+import { building, setupBuilding, toggleBuilding, buildDown, buildUp, buildKey, moveTool } from './construction.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
@@ -9,6 +9,7 @@ import { actionKey, relayPointer, trackShiftDash } from './bindings.js';
 import { arrival } from '../save/campaign.js';
 import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
+import { keysPoint } from '../core/input.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { world } from '../core/constants.js';
 import { pickGround } from '../core/projection.js';
@@ -81,8 +82,37 @@ function enterWorld() {
   else if (arrival) toast('WELCOME BACK  ·  ' + arrival.toUpperCase());
 }
 const startButton = document.getElementById('start');
+// Queue the press once, even if it ends between ticks. From then on the simulation
+// checks recovery, independent of keyboard repeat and the platform's pointer event rate.
+const mouseKeys = new Map();
+function primaryMode() {
+  const buttons = input.primaryButtons;
+  input.holdAttack = !!buttons?.size;
+  input.forwardAttack = input.holdAttack;
+  if (!input.holdAttack) return;
+  for (const mode of buttons.values()) {
+    if (mode === 'canvas' || (mode === 'key' && pointer.inside)) input.forwardAttack = false;
+  }
+}
+function pressPrimary(id, mode) {
+  if (!present() || activePanel || building()) return;
+  const buttons = (input.primaryButtons ??= new Map());
+  if (buttons.has(id)) return;
+  buttons.set(id, mode);
+  primaryMode();
+  if (buttons.size > 1) return;
+  if (input.forwardAttack) {
+    // The first attack can arrive before the first step on the same tick.
+    const [x, y] = keysPoint(input.keys);
+    queueAction({ type: 'attack', heading: x || y ? Math.atan2(y, x) : player.face });
+  } else queueAction({ type: 'attack', aim: { x: mouseWorld.x, y: mouseWorld.y } });
+}
+function releaseButton(id) {
+  if (input.primaryButtons?.delete(id)) primaryMode();
+}
 function updateAim(e) {
   trackPointer(e);
+  if (input.primaryButtons?.size) primaryMode();
   aimAt(e.clientX, e.clientY);
 }
 function aimAt(clientX, clientY) {
@@ -96,6 +126,7 @@ function aimAt(clientX, clientY) {
 }
 const dropInput = () => {
   leavePointer();
+  mouseKeys.clear();
   clearInput();
   queueAction({ type: 'moveTo', x: null });
 };
@@ -151,7 +182,8 @@ const PRESS = {
   r: () => quickHeal(),
   c: () => togglePanel('characterPanel'),
   b: () => togglePanel('bagPanel'),
-  mouse0: () => (input.holdAttack = true),
+  j: () => pressPrimary('j', 'key'),
+  mouse0: () => pressPrimary('mouse0', 'key'),
   mouse2: walkToCursor,
   k: send('godMode'), // debug (player/cheats.js): no damage
   escape() {
@@ -161,7 +193,6 @@ const PRESS = {
 };
 // These also answer to the repeats of a key that is held down.
 const HOLD = {
-  j: send('attack'),
   l: () => queueAction({ type: 'debugStrike', x: mouseWorld.x, y: mouseWorld.y }), // debug: 8% of the target's health
   '=': () => zoomBy(1),
   '-': () => zoomBy(-1),
@@ -229,6 +260,7 @@ function keyDown(e) {
     return start();
   }
   if (buildKey(e, k)) return;
+  if (k === 'j' && (e.repeat || building())) return;
   if (SCROLLS.includes(k)) e.preventDefault();
   if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
   // A climb clears the held key at the lip. OS repeats must not walk the hero straight back into the opening.
@@ -246,12 +278,9 @@ export function setupControls() {
   addEventListener('keyup', (e) => {
     const k = actionKey(e);
     input.keys[k] = false;
-    if (k === 'mouse0') {
-      input.holdAttack = false;
-      buildUp();
-    }
+    if (k === 'j' || k === 'mouse0') releaseButton(k);
+    if (k === 'mouse0') buildUp();
   });
-  const mouseKeys = new Map();
   document.querySelectorAll('.skill-slot').forEach((b) => {
     b.addEventListener('click', () => {
       queueAction({ type: 'cast', slot: Number(b.dataset.skill) });
@@ -288,11 +317,15 @@ export function setupControls() {
     let k = b.dataset.key;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (k === 'j') return pressPrimary(e.pointerId, 'pad');
       input.keys[k] = true;
-      if (k === 'j') queueAction({ type: 'attack' });
       if (k === ' ' || k === 'shift') travel(k, e.timeStamp);
     });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => (input.keys[k] = false)));
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'])
+      b.addEventListener(ev, (e) => {
+        if (k === 'j') releaseButton(e.pointerId);
+        else input.keys[k] = false;
+      });
   });
   canvas.addEventListener(
     'wheel',
@@ -309,20 +342,21 @@ export function setupControls() {
     moveTool(e);
     updateAim(e);
   });
-  addEventListener('pointerup', (e) => {
+  const releasePointer = (e) => {
     buildUp(e);
-    const k = mouseKeys.get(e.button);
-    if (k === 'mouse0') input.holdAttack = false;
-    else if (k) relayPointer(k, false);
-    mouseKeys.delete(e.button);
-  });
-  const exitCanvas = (e) => {
-    buildUp(e);
-    leavePointer();
-    input.holdAttack = false;
+    releaseButton(e.pointerId);
+    const k = mouseKeys.get(e.pointerId);
+    if (k) relayPointer(k, false);
+    mouseKeys.delete(e.pointerId);
   };
-  addEventListener('pointercancel', exitCanvas);
-  canvas.addEventListener('pointerleave', exitCanvas);
+  addEventListener('pointerup', releasePointer);
+  addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('lostpointercapture', releasePointer);
+  canvas.addEventListener('pointerleave', (e) => {
+    releasePointer(e);
+    leavePointer();
+    if (input.primaryButtons?.size) primaryMode();
+  });
   addEventListener('blur', dropInput);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) dropInput();
@@ -333,13 +367,14 @@ export function setupControls() {
     e.preventDefault();
     const key = actionKey(e);
     if (buildDown(key, e)) return;
-    mouseKeys.set(e.button, key);
     if (key === 'mouse2') walkToCursor();
-    else if (key === 'mouse0') {
+    else if (key === 'mouse0' || key === 'j') {
       // Keep an attack drag on the game even over HUD buttons. Up/cancel releases capture.
       if (e.isTrusted && e.pointerType !== 'touch') canvas.setPointerCapture(e.pointerId);
-      input.holdAttack = true;
-      queueAction({ type: 'attack', aim: { x: mouseWorld.x, y: mouseWorld.y } });
-    } else if (key !== 'unbound') relayPointer(key, true);
+      pressPrimary(e.pointerId, 'canvas');
+    } else if (key !== 'unbound') {
+      mouseKeys.set(e.pointerId, key);
+      relayPointer(key, true);
+    }
   });
 }

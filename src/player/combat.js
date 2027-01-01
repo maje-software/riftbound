@@ -291,7 +291,7 @@ function noteDamage(dealt, source) {
   const key = source ?? 'other';
   log[key] = (log[key] || 0) + dealt;
 }
-export function dealSpellDamage(target, amount, skillIndex, source = skillIndex) {
+export function dealSpellDamage(target, amount, skillIndex, source = skillIndex, primary = false) {
   if (target.buried || target.friend || !inFight(target, player)) return 0;
   // Talents: more against held foes (stunned, slowed or frozen).
   if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
@@ -345,6 +345,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
     y: target.y - (target.r || 18) - 5,
     z: heightOf(target),
     hitY: target.y,
+    primary: primary || undefined,
     crit,
     weapon: wielded(),
     classId: player.classId,

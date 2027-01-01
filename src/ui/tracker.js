@@ -6,11 +6,13 @@ import { onIsle, belfryGate, districtAt, districts } from '../world/relief.js';
 import { bells, harbourTune } from '../world/coast.js';
 import { pilotMark } from '../world/pilots.js';
 import { dock, coast, wreck, decks, ship, landing, anchorage, port, gate, shrines } from '../world/tide.js';
+import { spineRoute } from '../world/gloam.js';
 import { arch, throne, watch } from '../world/umbrage.js';
 import { halls as lower, mouths, veins } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
 import { warrenGate } from '../world/warren.js';
 import { signalCart } from '../world/emberwatch.js';
+import { hearthDirection } from '../world/hearthRoad.js';
 import { dawnWard, insideWard } from '../world/dawnGate.js';
 import { watchTree } from '../world/breakables.js';
 import { chartKey } from '../core/scout.js';
@@ -57,6 +59,20 @@ export function campaignLead() {
       (side ? q.side === side && q.chapter : q.prologue && (!departed || q.opens) && (q.homeland || 'ember') === home) &&
       !story().done[q.id],
   );
+}
+// The atlas still marks the quest giver. The compass and its dashed line use the same road ahead.
+export function roadDirection(at) {
+  if (!at || layerOf(player.y) !== 'ground' || pocketAt(player.x, player.y)) return;
+  if (at.task === 'ember3') return hearthDirection(player, at, dawnWard('ember')?.gate);
+  if (!at.post) return;
+  const points = spineRoute(player, at, !watch.open);
+  if (!points.length) return;
+  const aim = points[0];
+  return {
+    points, start: 0, stride: 1, aim,
+    name: aim.name || (points.length > 1 ? regionAt(aim.x, aim.y).name : 'Nightgate'),
+    metres: Math.round(Math.hypot(aim.x - player.x, aim.y - player.y) / 10),
+  };
 }
 export function chartTarget(o) {
   const zoneId = pocketAt(player.x, player.y),

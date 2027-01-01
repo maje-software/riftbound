@@ -1,6 +1,7 @@
 // Non-pausing construction palette. Send an intent through the normal action queue for each stroke.
 import './construction.css';
 import './fieldProject.css';
+import { releasePrimary } from '../core/input.js';
 import { surveyHome, drawHouseSite, resetSurvey, rememberHome } from './houseSurvey.js';
 import {
   hearthAvailable,
@@ -386,7 +387,7 @@ function selectPlan(id, reset = false) {
 export function toggleBuilding() {
   if (!active && !present()) return;
   active = !active;
-  input.holdAttack = false;
+  releasePrimary(input);
   buildUp();
   panel.hidden = !active;
   project.hidden = !active;

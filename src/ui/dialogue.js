@@ -3,6 +3,7 @@ import './trade.css';
 import { showWeapon } from './earnedWeapon.js';
 import { statLine } from '../items/attributes.js';
 import './helixRadio.css';
+import { drawPostCrane } from '../render/postCrane.js';
 import { seal } from '../render/heraldry.js';
 import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
@@ -227,7 +228,12 @@ function paintTablet(g,side,t){
     g.beginPath();g.moveTo(0,93);g.lineTo(0,i%4?89:81);g.stroke();
   }
   g.shadowColor=ink;g.shadowBlur=2+1.5*Math.cos(2*t);
-  seal(g,side,0,0,130,ink);
+  if (side === 'crane') {
+    g.shadowBlur = 0;
+    g.translate(0, 58);
+    g.scale(1.62, 1.62);
+    drawPostCrane(g, t, { snow: true, bend: 0.2 + 0.17 * Math.cos(1.6 * t) });
+  } else seal(g, side, 0, 0, 130, ink);
   g.restore();
 }
 // Every frame, whether the game is paused or not.

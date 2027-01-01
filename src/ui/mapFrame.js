@@ -147,7 +147,10 @@ export function mountAtlas(el, travel) {
     gg = stillContext(c);
   // As tall as the map's own shape asks, as long as the window has the room.
   c.width = Math.round(c.clientWidth || 840);
-  c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
+  // In short landscape the book has one row of tabs. Fit the chart and its shore controls below them.
+  const room =
+    innerHeight <= 480 && innerWidth >= 530 ? Math.max(132, innerHeight * 0.88 - 118) : Math.max(330, innerHeight - 370);
+  c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), room));
   atlas.shown = [];
   atlas.shores = surfaceKey(chartKey());
   const plan = statePlan(chartKey());

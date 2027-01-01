@@ -1,4 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { drawWildling } from './wildlings.js';
 import { drawGravemaw, drawBells } from '../encounters/gravemaw.draw.js';
 import { drawMech } from './helixMechs.js';
 import {drawCourtFoe} from '../encounters/hemon.draw.js';
@@ -37,6 +38,8 @@ import { oceanCombat } from './abyssFauna.js';
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
+    cranePost: { mob: drawWildling, reach: 108 },
+    flour: { mob: drawWildling, reach: 108 },
     gravemaw: { section: drawGravemaw, ledges: drawBells },
     muster:residentArt,
     titan: { rigid:true, mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },

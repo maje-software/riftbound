@@ -3,7 +3,7 @@ import { learned, requirement } from '../player/training.js';
 import { bossTactics, fieldTactics } from './counterplay.js';
 import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
 import { CLASS_DEFS } from '../player/classes.js';
-import { keyHtml as key } from './bindings.js';
+import { keyHtml as key, touchControls } from './bindings.js';
 const keys = (ids) => ids.map(key).join(' · ');
 import { blessings } from '../encounters/boons.js';
 import { lootState, state, player } from '../core/state.js';
@@ -58,10 +58,12 @@ function firstSteps() {
   const giver = personById(quest.giver).name;
   const id = player.classId || 'warrior';
   const job = CLASS_DEFS[id];
-  const touch = matchMedia('(max-width:700px)').matches;
+  const touch = touchControls();
   const walk = touch ? 'Use the arrows' : 'Use ' + keys(['w', 'a', 's', 'd']);
   const interact = touch ? 'E' : key('e');
-  const attack = touch ? 'Touch and hold' : 'Hold ' + (key('mouse0') === 'LMB' ? 'the left mouse button' : key('mouse0'));
+  const attack = touch
+    ? 'Hold a target to aim. Hold ATTACK to strike in the direction you walk.'
+    : `Hold ${key('mouse0') === 'LMB' ? 'the left mouse button' : key('mouse0')} or ${key('j')} to keep attacking. Move the pointer to aim.`;
   const dodge = touch ? 'Dash' : key('shift');
   const second = skillCard(job, 1).name;
   const objective = ready(quest)
@@ -89,7 +91,7 @@ function firstSteps() {
           `Select a task in Quests (${key('q')}) and track it. Open the atlas (${key('m')}) to see the route.`,
         )
       : article('Your first quest · ' + quest.title, `${walk} to move. ${objective}`)) +
-    article('Free attack · ' + job.names[0], `${attack} to attack. ${basics[id]}${practice}`) +
+    article('Free attack · ' + job.names[0], `${attack} ${basics[id]}${practice}`) +
     article(
       'Ember · ' + second,
       (learned(1) ? '' : requirement(1) + ' to learn ' + second + '. ') +

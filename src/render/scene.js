@@ -11,6 +11,9 @@ import { inKiln } from './kiln.js';
 import { drawKeepWall } from './roadStone.js';
 import { drawWatch } from './watch.js';
 import { provinceGround, provinceObjects } from './provinces.js';
+import { swallowPosts } from './swallowPosts.js';
+import { drawPostActors, drawPostTrail } from './craneRoad.js';
+import { drawFlourTracks, drawFlourActors, flourObjects } from './flourTrail.js';
 import { drawHelix } from './helixScene.js';
 import { drawBloodCourt } from '../encounters/hemon.draw.js';
 import { drawArchiveScene } from '../encounters/archive.draw.js';
@@ -254,7 +257,11 @@ function scene(realm, place) {
       a.ground?.();
       a.above?.();
     }
+  drawFlourTracks();
+  drawPostTrail();
   drawDepth();
+  drawFlourActors();
+  drawPostActors();
   drawVortex();
   outsideWayhouses();
   drawSkybreak();
@@ -323,6 +330,8 @@ export function setupScene() {
   });
   depthSource(hearthStandards);
   depthSource(provinceObjects);
+  depthSource(swallowPosts);
+  depthSource(flourObjects);
   depthSource(breachScenery);
   depthSource((add) => {
     for (const t of treesInView()) {

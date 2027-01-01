@@ -1,4 +1,6 @@
 // What each special place says on the screen: the goal there in place of the campaign's, and the title and line in the corner.
+import { postGoal } from '../encounters/cranePost.js';
+import { flourGoal } from '../encounters/flour.js';
 import { hallAt as blackwakeRoom } from '../world/bloodCourt.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { aerie, denAt } from '../world/bellCaves.js';
@@ -331,5 +333,8 @@ export function placeHere() {
     const found = place(realm);
     if (found) return found;
   }
-  return { zone: landZone() };
+  const post = postGoal();
+  if (post) return { zone: landZone(), goal: post, kicker: 'Crane road · Optional' };
+  const goal = flourGoal();
+  return { zone: landZone(), goal, kicker: goal && 'Barleycross · Optional' };
 }

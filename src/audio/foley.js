@@ -4,6 +4,9 @@ import { bossCues, bossSound } from './encounterCues.js';
 import { kilnSound } from './kiln.js';
 import { bowDraw, bowRelease, bowImpact } from './bow.js';
 import { makeStep, stepLevel, caveReturn } from './steps.js';
+import { figCues, figSound } from './fig.js';
+import { searchSound } from './search.js';
+import { isChime, postCues, postSound } from './post.js';
 const rate = 24000;
 const tau = Math.PI * 2;
 // A wavetable keeps the initial synthesis of layered spell chords off the hot path for Math.sin.
@@ -398,6 +401,12 @@ function sample(ac, key) {
     }
   }
   switch (name) {
+    case 'post':
+      postSound(type, { air, mode, wood, thud, ring, roar, random, wave }, out, rate);
+      break;
+    case 'fig':
+      figSound(type, { air, mode, thud, random }, out, rate);
+      break;
     case 'step':
     case 'hoof':
       makeStep(type, name === 'hoof', { air, mode, wood, random, drops });
@@ -485,6 +494,9 @@ function sample(ac, key) {
     case 'signature':
     case 'ultimate':
       anthem();
+      break;
+    case 'lostTrail':
+      searchSound(type, { air, mode, wood, thud, debris, ring });
       break;
     case 'windup':
       // Short warnings only. Interrupting a technique must never leave a scheduled impact.
@@ -763,10 +775,13 @@ function rack(ac, fx) {
 }
 
 const interval = {
+  ...Object.fromEntries(Object.keys(postCues).map((name) => [name, isChime(name) ? 0.085 : 0.32])),
   ...Object.fromEntries(Object.keys(bossCues).map((name) => [name, 0.15])),
+  ...Object.fromEntries(Object.keys(figCues).map((name) => [name, 0.36])),
   footstep: 0.074,
   impact: 0.059,
   hit: 0.079,
+  lostTrail: 0.65,
   windup: 0.12,
   enemyAttack: 0.091,
   enemyHit: 0.09,
@@ -812,6 +827,7 @@ export function prepareFoley(audio, classId) {
   if (weapon === 'bow') keys.push('cock', 'swing.crossbow', 'swing.gun', 'hit.crossbow', 'hit.gun');
   if (weapon === 'sword') keys.push('finish.sword', 'ram');
   for (let slot = 1; slot <= 7; slot++) keys.push(cue('cast', { classId, slot }));
+  keys.push(figCues.figTrail, figCues.figBray);
   let brief = 0; // idle moments in a row that were too short. At 144 Hz they all are: then one clip every few seconds.
   function prepare(deadline) {
     if (!keys.length || ac.state === 'closed') return;
@@ -851,7 +867,7 @@ export function playFoley(audio, name, e = {}, listener = {}, available = 40, re
   src.buffer = buffer;
   const step = name === 'footstep';
   const tune = step ? (e.side < 0 ? 0.977 : 1.023) : e.finisher ? 0.91 : 1;
-  src.playbackRate.value = tune + (Math.random() - 0.5) * (step ? 0.09 : bow ? 0.047 : 0.117);
+  src.playbackRate.value = isChime(name) ? 1 : tune + (Math.random() - 0.5) * (step ? 0.09 : bow ? 0.047 : 0.117);
   const level = step ? stepLevel(e) : e.crit || e.finisher ? 0.93 : volume[name] || 0.79;
   const distanceGain = 1 - Math.max(0, dist - 90) / 960;
   gain.gain.value = level * distanceGain * distanceGain * (0.92 + Math.random() * 0.14);

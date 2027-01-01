@@ -77,7 +77,7 @@ export function learnTechnique(which) {
 // A twin cut or spread of knives should give one crisp reaction. The normal hit event
 // carries it to observers without rolling crits or granting mastery, loot or on-hit heals.
 const lastStrike = new WeakMap();
-function ringShield(knight) {
+function ringShield(knight, skill) {
   if (state.time - (lastStrike.get(curSlot) ?? -1) < 0.1) return;
   lastStrike.set(curSlot, state.time);
   const { x, y, z } = knight;
@@ -88,6 +88,7 @@ function ringShield(knight) {
     z,
     kind: 'practice',
     drill: curSlot.id,
+    primary: skill === 0,
     weapon: wielded(),
     classId: player.classId,
     angle: Math.atan2(y - player.y, x - player.x),
@@ -101,7 +102,7 @@ function ringShield(knight) {
 export function strike(t, amount, skill, source = skill) {
   if (t.drill) {
     if ((source === 'cast' || source === 'counter') && amount > 0 && player.hp > 0) {
-      ringShield(t);
+      ringShield(t, skill);
       if (skill === 0 || skill === 1) learnTechnique(skill === 0 ? 'primary' : 'power');
     }
     return;
@@ -109,8 +110,9 @@ export function strike(t, amount, skill, source = skill) {
   if (cows.includes(t)) damageCow(t, amount);
   else {
     const cast = source === 'cast';
-    const dealt = dealSpellDamage(t, amount, skill, cast ? skill : source);
-    if (dealt > 0 && !t.practice && t.kind !== 'resident' && (cast || source === 'counter')) {
+    const direct = cast || source === 'counter';
+    const dealt = dealSpellDamage(t, amount, skill, cast ? skill : source, direct && skill === 0);
+    if (dealt > 0 && !t.practice && t.kind !== 'resident' && direct) {
       if (skill === 0 || skill === 1) learnTechnique(skill === 0 ? 'primary' : 'power');
     }
     if (t.hp <= 0) defeatEnemy(t);

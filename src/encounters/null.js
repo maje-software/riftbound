@@ -1,7 +1,7 @@
 // NULL: summoning circle, black holes, rings, evolution.
 import { canReach } from '../combat/altitude.js';
 import { advanceMark, groundWave, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
-import { clearControls } from '../core/actions.js';
+import { clearControls } from '../core/input.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, SOUTHLANDS, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { announce, bossSay, burst, gameSfx, quake } from '../core/events.js';
 import { clamp, count } from '../core/math.js';

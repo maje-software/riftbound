@@ -2,7 +2,24 @@
 import { bossCues } from './encounterCues.js';
 import { kilnCues } from './kiln.js';
 import { stepKey } from './steps.js';
+import { figCues } from './fig.js';
+import { postCues } from './post.js';
 export const volume = {
+  postCall: 0.27,
+  postFlight: 0.41,
+  postMoon: 0.33,
+  postSun: 0.26,
+  postWing: 0.39,
+  postSlip: 0.36,
+  postSeal: 0.45,
+  postClip: 0.39,
+  postWire: 0.53,
+  figTrail: 0.26,
+  figSnare: 0.58,
+  figBell: 0.36,
+  figBray: 0.48,
+  figBread: 0.45,
+  figSeed: 0.33,
   starDive: 0.46,
   cursePulse: 0.56,
   stormBurst: 0.59,
@@ -19,6 +36,7 @@ export const volume = {
   shatter: 0.71,
   crackle: 0.34,
   ignite: 0.64,
+  lostTrail: 0.34,
   windup: 0.59,
   enemyAttack: 0.59,
   enemyHit: 0.49,
@@ -64,6 +82,8 @@ const aliases = {
   wyrmDeath: 'wyrmDeath',
   ...kilnCues,
   ...bossCues,
+  ...figCues,
+  ...postCues,
   bearRoar: 'bear',
   spiritRoar: 'spirit',
 };
@@ -94,6 +114,8 @@ export function cue(name, e) {
       return 'art.' + weapon;
     case 'ultimate':
       return 'ultimate.' + kit[5];
+    case 'lostTrail':
+      return ['pack', 'marksman', 'sentinel'].includes(e.kind) ? name + '.' + e.kind : null;
     case 'windup':
       return ['pounce', 'lance', 'crush', 'scythe'].includes(e.kind) ? name + '.' + e.kind : null;
     case 'enemyAttack':

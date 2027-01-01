@@ -24,7 +24,8 @@ import { releaseReady } from '../player/abilities/hemomancer.js';
 
 import { districts } from '../world/relief.js';
 import { campaignHome } from '../world/homelands.js';
-import { tracking, follow, campaignLead } from './tracker.js';
+import { roadAdvice } from '../world/hearthRoad.js';
+import { tracking, follow, campaignLead, roadDirection } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { setupRibbon, updateRibbon, destinations, refreshKeys, revealSkill } from './ribbon.js';
 import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
@@ -118,13 +119,16 @@ function campaignGoal() {
     `Talk to ${giver} in ${side === 'sun' ? 'Highcrown' : 'Lumenfall'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open ${prettyKey('q')} for expeditions.` : ''}`,
   ];
 }
-function sayPurpose({ goal, advice }) {
+function sayPurpose({ goal, advice, kicker }) {
+  setText(purposeTitle.previousElementSibling, kicker || 'Campaign');
   const tracked = follow(pin), // before anything else: the pin follows its quest wherever the hero is
-    quest = tracked && [tracked.num + ' · ' + tracked.q.title, tracked.text];
+    road = tracked && roadAdvice(roadDirection(pin.at), player),
+    quest = tracked && [tracked.num + ' · ' + tracked.q.title, road || tracked.text];
   const lantern = paintLantern(!goal && lanternLead());
   const [head, words] = goal || lantern || quest || advice || campaignGoal();
   destinations(goal || advice || lantern ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
+  purposeText.classList.toggle('roadClue', !!kicker || (!goal && !lantern && !!road));
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
 export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, i) => ({
@@ -330,19 +334,24 @@ function updateBossCard() {
   });
 }
 const paleHud = document.getElementById('paleHud');
-function updatePaleHud() {
+function updatePaleHud(place) {
   const v = voidEncounter;
-  const show = player.x >= whiteBorder && player.x < sporeBorder && player.y < SOUTHLANDS;
+  // A distant, dormant altar used to hide the field objective throughout Sleetwatch.
+  const localTask =
+    place.goal && (v.state === 'dormant' || v.state === 'recovering') && Math.hypot(player.x - v.x, player.y - v.y) > 850;
+  const show = !localTask && player.x >= whiteBorder && player.x < sporeBorder && player.y < SOUTHLANDS;
   paleHud.toggleAttribute('hidden', !show);
   if (!show) return;
-  setText(document.getElementById('paleInfo'),
+  setText(
+    document.getElementById('paleInfo'),
     v.state === 'dormant'
       ? 'Circle the black altar · ' + Math.min(100, Math.round((Math.abs(v.orbit) / CIRCLED) * 100)) + '%'
       : v.state === 'recovering'
         ? 'Evolution ' + (v.victories + 1) + ' · ' + Math.ceil(v.returnIn) + 's · ' + count(v.profile.hp) + ' HP'
         : v.state === 'summoning'
           ? 'The circle is complete'
-          : 'Escape the gravity wells · Dodge the rings');
+          : 'Escape the gravity wells · Dodge the rings',
+  );
 }
 // The whole HUD is derived from the state, ~10 times per second.
 let hudNextAt = 0;
@@ -387,7 +396,7 @@ export function renderHud() {
   }
   if (!state.started || state.dead || worldPaused()) return;
   updateExpansionHud();
-  updatePaleHud();
+  updatePaleHud(place);
   announceZone(place.zone);
   updateFlyHint();
   // Player stats, interaction hint. In co-op the world goes on behind an open window, where E answers something else.

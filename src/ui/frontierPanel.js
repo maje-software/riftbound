@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { postLeads } from '../encounters/cranePost.js';
 import { signalCart } from '../world/emberwatch.js';
 import { showTreasures, refreshTreasures } from './treasureBook.js';
 import { findButton, showFinds } from './huntBook.js';
@@ -172,6 +173,23 @@ export function closeFrontPanel(send = true) {
   if (send) queueAction({ type: 'menuPause', open: false });
   clearInput();
 }
+function postCard() {
+  const lead = postLeads();
+  if (!lead) return '';
+  const pins = lead.pins
+    .filter(onAtlas)
+    .map((p) => '<button data-post="' + p.post + '">Pin ' + safe(p.name) + '</button>')
+    .join('');
+  return (
+    '<article class="campEntry postEntry"><div><b>' +
+    safe(lead.title) +
+    ' · Optional · Suggested level 13</b><p>' +
+    safe(lead.text) +
+    '</p></div>' +
+    pins +
+    '</article>'
+  );
+}
 export function renderFrontPanel() {
   if (!frontTab) return;
   hideTooltip();
@@ -241,6 +259,7 @@ export function renderFrontPanel() {
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
     el.innerHTML =
+      postCard() +
       taskBook() +
       (homePoint()
         ? '<article class="campEntry"><div><b>⚑ Home camp</b><p>Your banner is attuned. Return here when safe.</p></div>' +
@@ -385,6 +404,15 @@ export function setupFrontierPanel() {
       renderFrontPanel();
       frontPanel.querySelector('.entries').scrollTop = pos;
       frontPanel.querySelector('.entries .selected')?.focus({ preventScroll: true });
+      return;
+    }
+    if (b.dataset.post) {
+      const destination = postLeads()?.pins.find((o) => o.post === b.dataset.post);
+      if (!destination || !onAtlas(destination)) return renderFrontPanel();
+      showTarget(null, pin);
+      pin.at = destination;
+      focusAtlas(destination);
+      openFrontPanel('map');
       return;
     }
     if (b.dataset.lead) {

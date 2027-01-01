@@ -36,3 +36,18 @@ The revised art costs about 6% more in the isolated paired median ratio. The sce
 The focused wardrobe and save check passed. [Heraldry](../tests/heraldry.mjs) passed 240 views and 120 pairs. A separate check of the Crown of the Unburnt and the Cow Mask caught the same gem being painted twice on a partial turn. The socket now follows the helmet once and the final visor sliver tucks inside the casing. Rechecked the turning sweep, catalogue portraits and all 108 gallery pairs. The paired timings above precede the final adjustment to the helmet projection.
 
 The two-client repeat showed both signs clear of the visiting player during attacks. Stacked names can still change rows as players cross, and the protected area around a hero is an estimate. The structure check passed with 706 modules and an unchanged largest cycle of 88. The production build passed with a 3,315 kB entry chunk, 1,410 kB gzipped. The existing size warning remains. No full-suite, public server or physical-device run for this checkpoint.
+
+## Simultaneous casts beyond Emberwatch
+
+On the working copy after `eed3f9d`, [the animation receiver](../src/render/performance.js) keeps the last confirmed skill alongside a new primary attack. Originally a held attack could erase the skill on the very tick it began. [The body](../src/render/gesture.js) leads with the skill for 80 ms, then blends into the active swing by 170 ms. Both clocks keep running. Facing, weapon flashes and the bow’s release use the basic attack. The [class effect](../src/render/afterglow.js) finishes on its own clock. A newer skill takes precedence. Teleports and death clear stale poses.
+
+**Matched run.** Six new Human heroes, 1280 × 720, seed 12345, starter gear. Ultimate training was unlocked for the check and practice targets were placed at the entrance. Hold east and use the ultimate in the same simulation step. Across frames 0–60 for all six classes, all 366 paired samples agreed on position, facing, HP, Ember, cooldowns, per-target damage totals, projectile data and cue names and timing. Previously all six lost the skill pose. Now the body returns to the primary by frame 11 and every class retains the ultimate effect for 54 frames. The Ranger bow state agreed throughout. The eastward stills predate the separate straight-south angle correction. [Cast priority](../tests/cast-priority.mjs) exercises that correction, all six classes, three Ranger releases, a later skill, death and teleport. See [input and hit checks](beyond-the-gate.md#combat-inputs-and-contact).
+
+**Cost of retaining the skill.** A local Chromium comparison loaded the three pose and effect modules from `eed3f9d` and the revised versions in the same page. Each batch advanced four heroes through three 60-frame cast cycles, rotating the six classes and alternating which code ran first. Each run discarded four warm-up pairs and took the median of 20 paired differences. The time covers pose resolution and drawing the spell effects on a 256 × 256 software canvas, including a pixel read per cycle. It excludes hero sprites, the game scene and display presentation.
+
+| Input for all four heroes | Added ms per frame, first run | Repeat |
+| --- | ---: | ---: |
+| Primary only | −0.005 | +0.003 |
+| Ultimate and primary together | +0.183 | +0.198 |
+
+The extra cost buys four simultaneous spell effects which were previously dropped. The small change in basic-only work varied in sign. Other browser tests shared the machine, so these isolated times do not establish a frame rate on player hardware.

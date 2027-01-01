@@ -59,6 +59,19 @@ try {
       instrument('impact', { weapon, crit: true });
     }
     instrument('swing', { weapon: 'sword', finisher: true });
+    for (const kind of ['pack', 'marksman', 'sentinel']) instrument('lostTrail', { kind });
+    for (const name of [
+      'postCall',
+      'postFlight',
+      'postMoon',
+      'postSun',
+      'postWing',
+      'postSlip',
+      'postSeal',
+      'postClip',
+      'postWire',
+    ])
+      instrument(name);
     instrument('draw');
     instrument('draw', { classId: 'ranger', weapon: 'crossbow' });
     const volley = { ac, fx: ac.createGain() };

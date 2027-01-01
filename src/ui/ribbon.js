@@ -9,7 +9,7 @@ import { crimson, isHemo, mastered, team, allyName, healBlock } from '../player/
 import { SIGNATURE, signature } from '../player/signatures.js';
 import { ART_COST, weaponArt } from '../player/armory.js';
 import { itemArt } from './icons.js';
-import { tracking, showTarget, records, markGiver, chartTarget } from './tracker.js';
+import { tracking, showTarget, records, markGiver, chartTarget, roadDirection } from './tracker.js';
 import { blessings, trial } from '../encounters/boons.js';
 import { queueAction } from '../core/actions.js';
 import { gear, bag, localSlot, player, state } from '../core/state.js';
@@ -133,7 +133,8 @@ export function destinations(lead) {
         : target?.name?.startsWith('Ferry to')
           ? target.name
           : options[0][1];
-    const label = (marked ? '✓  ' + target.name + ' marked' : '◇  ' + title) + (d ? ' · ' + d : '');
+    const road = lead.id === 'ember3' && target && roadDirection({ x: target.x, y: target.y, task: lead.id });
+    const label = (marked ? '✓  ' + target.name + ' marked' : '◇  ' + (road ? 'Show road' : title)) + (d ? ' · ' + d : '');
     if (button.textContent !== label) button.textContent = label;
   }
 }
@@ -246,10 +247,13 @@ export function updateRibbon() {
   const bearing = el('bearing');
   bearing.toggleAttribute('hidden', !pin.at || !onMap() || !state.started);
   if (!bearing.hidden) {
-    const dx = pin.at.x - player.x,
-      dy = pin.at.y - player.y;
+    const route = roadDirection(pin.at);
+    const aim = route?.aim || pin.at;
+    const dx = aim.x - player.x,
+      dy = aim.y - player.y;
     bearing.firstElementChild.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
-    bearing.querySelector('b').textContent = (pin.at.name || 'Map pin') + '   ·   ' + Math.round(Math.hypot(dx, dy) / 10) + ' m';
+    bearing.querySelector('b').textContent =
+      (route?.name || pin.at.name || 'Map pin') + '   ·   ' + (route?.metres ?? Math.round(Math.hypot(dx, dy) / 10)) + ' m';
   }
 }
 function setupPaperDoll() {

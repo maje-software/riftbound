@@ -9,7 +9,7 @@ try {
     const D = window.__riftboundDebug;
     const { localSlot, player: a, bag, lootState, state } = await import('/src/core/state.js');
     const { heroData, readHero } = await import('/src/save/hero.js');
-    const { rivers } = await import('/src/world/rivers.js');
+    const { bridges, rivers } = await import('/src/world/rivers.js');
     const { collides } = await import('/src/world/collision.js');
     const { interactHint } = await import('/src/player/interact.js');
     const { home, steer, depart } = await import('/src/world/navigation.js');
@@ -34,6 +34,12 @@ try {
       tick(3);
     };
     const saved = () => readHero(JSON.stringify(heroData()));
+    const crossing = bridges[5]; // The Hearthwater on the road from Dawn Gate.
+    D.teleport(crossing.x, crossing.y);
+    tick(2);
+    check(!wet(a.x, a.y) && !acrossBank(a) && !interactHint().includes('ENTER WATER'), 'Dry bridge offered a swim');
+    use();
+    check(!a.voyage, 'Interacting on the dry bridge entered the river');
     for (const pt of rivers[1].points) {
       if (pt.x < 3700 || sounding(pt.x, pt.y) !== 12) continue;
       const x = pt.x - pt.dy * (pt.w + 32),

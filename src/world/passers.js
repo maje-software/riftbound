@@ -2,6 +2,9 @@
 import { roads, CITY } from './city.js';
 import { atSea } from './relief.js';
 import { inChasm } from './chasms.js';
+import { ashPost, snowPost, cranePost, postClock } from './cranePost.js';
+import { collides, tryMove } from './collision.js';
+import { layoutVersion } from './earthworks.js';
 
 const TRAVELLERS = [
   [0, 0.1, 46, 'mule'],
@@ -37,6 +40,80 @@ const TRADE = [
 
 const NAMES = { mule: 'Pack merchant', messenger: 'Royal messenger', pilgrim: 'Pilgrim' };
 
+// These neutral carriers visit the letter boxes while the cranes are on the perch.
+// Muster creates one resident for each active id and uses exactly this timetable for hover.
+function rounds(id, name, i, box, turns) {
+  const route = { id, name, i, length: 0, legs: [] };
+  let x = box.x + 7,
+    y = box.y + 45;
+  for (const [u, v] of turns) {
+    const length = Math.hypot(u - x, v - y);
+    route.legs.push({ x, y, u, v, dx: (u - x) / length, dy: (v - y) / length, start: route.length });
+    route.length += length;
+    x = u;
+    y = v;
+  }
+  return route;
+}
+const ashRoute = rounds('crane-ash', 'Ashguard post carrier', 31, ashPost, [
+  [21643, 26083],
+  [21643, 26338],
+  [21623, 26438],
+  [21623, 26675],
+  [21726, 26680],
+]);
+const snowRoute = rounds('crane-sleet', 'Sleetwatch post carrier', 37, snowPost, [
+  [37284, 11272],
+  [37008, 11258],
+  [36932, 11280],
+  [36912, 11520],
+  [36912, 11757],
+  [37015, 11762],
+]);
+
+// An impassable construction suspends the run. Recheck only nearby routes, and only
+// after a layout change. The north-south lane stays on the ground under Ashguard's arch.
+function clearRun(route) {
+  if (route.version !== layoutVersion) {
+    route.clear = route.legs.every(
+      ({ x, y, u, v }) => !collides(x, y, 15) && !tryMove({ x, y, r: 15 }, u, v) && !tryMove({ x: u, y: v, r: 15 }, x, y),
+    );
+    route.version = layoutVersion;
+  }
+  return route.clear;
+}
+function carrier(t, snow, wanted) {
+  const route = snow ? snowRoute : ashRoute;
+  // The bird rests here from 3.7 to 10.5 s. The exchange is 5.9 s into the round.
+  const leg = (postClock(snow, t) + 19 - 5.9) % 19,
+    back = leg >= 9.5;
+  const elapsed = leg % 9.5;
+  const pause = 1.1;
+  const progress = Math.min(1, Math.max(0, (elapsed - pause) / (9.5 - 2 * pause)));
+  const distance = route.length * (back ? 1 - progress : progress);
+  let i = route.legs.length - 1;
+  while (route.legs[i].start > distance) i--;
+  const { x: ax, y: ay, dx, dy, start } = route.legs[i];
+  const x = ax + dx * (distance - start),
+    y = ay + dy * (distance - start);
+  if (!wanted(x, y) || !clearRun(route)) return;
+  const home = cranePost.cargo === 'home';
+  return {
+    id: route.id,
+    name: route.name,
+    kind: home ? 'pilgrim' : 'messenger',
+    x,
+    y,
+    dx,
+    dir: distance === 0 ? -1 : distance === route.length ? 1 : (dx <= 0 ? -1 : 1) * (back ? -1 : 1),
+    i: route.i,
+    phase: (back ? 2 * route.length - distance : distance) * (home ? 0.12 : 0.105),
+    walking: Math.min(1, distance / 20, (route.length - distance) / 20),
+    delivery: cranePost.cargo || 'local',
+    exchange: Math.max(0, 1 - Math.min(elapsed, 9.5 - elapsed) / pause),
+  };
+}
+
 // Everybody on the roads at a time. wanted(x, y): those whom the caller has no use for are left out before the slow questions.
 export function* passers(t, wanted = () => true) {
   for (const [i, [r, start, speed, kind]] of TRAVELLERS.entries()) {
@@ -63,6 +140,14 @@ export function* passers(t, wanted = () => true) {
       dx: p.dx,
       phase: t * speed * (kind === 'messenger' ? 0.108 : 0.146) + i,
     };
+  }
+  if (cranePost.ash) {
+    const p = carrier(t, false, wanted);
+    if (p) yield p;
+  }
+  if (cranePost.snow === 3) {
+    const p = carrier(t, true, wanted);
+    if (p) yield p;
   }
 }
 export function* convoy(t) {

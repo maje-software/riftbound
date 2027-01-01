@@ -8,7 +8,7 @@ import { works as w, hatch, lift, floors, switches } from '../world/works.js';
 import { announce, burst, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
 import { killXp } from '../player/progress.js';
-import { bossFell, dropRelic } from '../items/gear.js';
+import { awardTreasure, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { advanceMark, spawnHazard } from '../combat/hazards.js';
@@ -209,13 +209,16 @@ function kill(e) {
   forEachInside('mine', () => {
     killXp(e, last ? 26 : 14);
     const gold = grantCurrency('coin', last ? 12 : 6);
-    if (!last) return;
+    if (!last) return awardTreasure('flint', e);
     if (bossFell('mine')) {
       const item = dropRelic(e, HEART, 'Rare');
       item.name = HEART.name; // without the word for its rarity
       item.lore = 'Its second hand still points to the fire.';
       toast('RARE · HEART OF THE WORKS');
-    } else toast(`CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);
+    } else {
+      toast(`CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);
+      awardTreasure('mine', e);
+    }
     uiChanged('bag');
     uiChanged('frontRefresh');
   });

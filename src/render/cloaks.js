@@ -1,4 +1,5 @@
 // Independently equipped cloaks. The same dyed fabrics identify the item on the hero and in the bag.
+import { sourceDyes, inlay, equipmentLabel } from './treasureDyes.js';
 import { houses, houseOf, insignia } from './insignia.js';
 import { furnaceSeal } from './relicArt.js';
 import { janusSeal } from './helixRelics.js';
@@ -26,11 +27,13 @@ for (const [
   },
 ] of Object.entries(houses))
   dye[house] = [light, base, shade, rim];
+for (const swatch of sourceDyes.values()) if (swatch.cloth) dye[swatch.cloth] = swatch.thread;
 const { abs, sin, min, max } = Math;
-export function cloakMotif(it) {
+export function cloakMotif(it, name = equipmentLabel(it?.name || '')) {
   const house = houseOf(it);
   if (houses[house]) return house;
-  const name = it?.name || '';
+  const swatch = sourceDyes.get(name);
+  if (swatch?.cloth) return swatch.cloth;
   if (name === 'Shroud of the Hollow') return 'hollow';
   if (name === 'Yesterday’s Wake') return 'janus';
   if (name === 'Travel Wrap') return 'wrap';
@@ -62,8 +65,9 @@ export function cloakShape(v) {
   const wave = sin(t * 3.9) + speed * sin(rig.phase * 2 - 0.5);
   const weight = min(1, abs(bias) * 2);
   const drift = -bias * (6 + wind * 16) + weight * (wave * 1.8 + rig.trailing * 3);
-  const hem = (back ? 15 : 13) - abs(bias) * wind * 8 + wave * 1.16 - rig.dy * speed * 3;
-  const wid = (back ? 19 : 22) - abs(bias) * 2;
+  const coverage = v.wrap ?? (back ? 1 : 0);
+  const hem = 13 + 2 * coverage - abs(bias) * wind * 8 + wave * 1.16 - rig.dy * speed * 3;
+  const wid = 22 - 3 * coverage - abs(bias) * 2;
   return { weight, drift, hem, wid };
 }
 function badge(g, brush, motif, metal, t) {
@@ -125,14 +129,21 @@ function badge(g, brush, motif, metal, t) {
     p(metal, [-1, -8, 5, -8, 1, -1, 5, -1, -5, 9, -2, 2, -5, 2], shade, 0.9);
   }
 }
-export function cloak(g, b, v) {
+// Reuse the same shape on both sides of the shoulder in a partial turn.
+export function drape(v) {
   const it = v.a.look?.cloak;
   if (!it) return;
-  const motif = cloakMotif(it);
+  const shape = cloakShape(v);
+  shape.motif = cloakMotif(it, v.kit?.cloak?.label);
+  return shape;
+}
+export function cloak(g, b, v, shape = drape(v)) {
+  if (!shape) return;
+  const { motif, weight, drift, wid, hem } = shape;
   const [lit, cloth, dark, metal] = dye[motif];
   const { p, ramp } = b;
   const { rig, t } = v;
-  const { weight, drift, wid, hem } = cloakShape(v);
+  const stamp = v.kit?.cloak?.emblem;
   const rough = motif === 'road',
     royal = motif === 'hollow' || motif === 'constellation' || motif === 'wyrm' || motif === 'tower' || motif === 'halo';
   const end = hem + (royal ? 4 : rough ? -2 : 0);
@@ -211,7 +222,7 @@ export function cloak(g, b, v) {
     p('#ad8963', [lo + 5, left - 8, lo + 11, left - 9, lo + 10, left - 3, lo + 6, left - 2], dark, 0.55);
     p('#ffdc99', [lo + 6, left - 8, lo + 8, left - 9, lo + 7, left - 7], null);
   }
-  if (v.back) {
+  if (v.wrap > 0 || v.back) {
     p(ramp(-12, -16, 22, 8, lit, cloth, dark), [-15, -17, -3, -14, 15, -17, 11, -10, 0, -6, -12, -10], dark, 0.8);
     p(metal, [-12, -12, 0, -8, 12, -12, 10, -10, 0, -6, -10, -10], null);
     g.save();
@@ -227,7 +238,15 @@ export function cloak(g, b, v) {
       }
       b.jewel(0, 8, 3.2, '#ff6a28');
     }
-    if (v.kit?.cloak?.design) furnaceSeal(g, t);
+    if (stamp) {
+      // Lark's last lantern echoes in the gilt barbs sewn into the Kite's mantle.
+      if (v.kit.cloak.label === 'Mantle of the Night Kite')
+        for (const s of signs) {
+          p(metal, [s * 5, 1, s * 13, -5, s * 10, 1, s * 13, 0, s * 8, 6, s * 4, 7], dark, 0.75);
+          p('#fff6ce', [s * 7, 1, s * 12, -3, s * 9, 1], null);
+        }
+      inlay(g, stamp, lit, 0.66);
+    } else if (v.kit?.cloak?.design) furnaceSeal(g, t);
     else if (houses[motif]) insignia(g, motif, t, 1.04);
     else badge(g, b, motif, metal, t);
     if (v.kit?.cloak?.socket) b.jewel(0, -8, 2.65, v.kit.cloak.gem);

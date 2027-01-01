@@ -1,4 +1,5 @@
 // XP, levels, talents, stats, quests and per-player progress.
+import { nextSkill } from './training.js';
 import { progress } from '../core/record.js';
 export { progress };
 import { UNBURNT, tierSets, unburntPower } from '../items/sets.js';
@@ -144,13 +145,16 @@ export function changeLevel(level) {
   player.energy = 100;
   applyTalents();
   uiChanged('talents');
+  if (progress().training && delta) uiChanged('skills');
 }
 export function gainXp(amount) {
   player.xp += amount;
   while (player.xp >= player.nextXp) {
     player.xp -= player.nextXp;
+    const before = nextSkill();
     changeLevel(player.level + 1);
-    toast(`LEVEL ${player.level} · TALENT POINT +1 · PRESS T`);
+    const learned = before !== nextSkill() ? (before === 5 ? 'ULTIMATE' : skills[before].name.toUpperCase()) : '';
+    toast(`LEVEL ${player.level} · TALENT POINT +1${learned ? ' · LEARNED ' + learned : ' · PRESS T'}`);
     burst(player.x, player.y, '#ffe08a', 24);
   }
 }

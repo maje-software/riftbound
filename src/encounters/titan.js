@@ -9,7 +9,7 @@ import { count } from '../core/math.js';
 import { alivePlayers, anyoneOutside, forEachHittable } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
 import { asPlayer, curSlot, player, slots } from '../core/state.js';
-import { bossFell, dropPattern } from '../items/gear.js';
+import { awardTreasure, bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { killXp } from '../player/progress.js';
@@ -191,6 +191,7 @@ function kill(e) {
     if (!fighters.has(s) || !near(s)) continue;
     asPlayer(s, () => {
       const first = bossFell('orun');
+      if (!first) awardTreasure('orun', e);
       const gold = 24 + Math.ceil(e.level * 1.3);
       grantCurrency('coin', gold);
       killXp(e, Math.round(21 + 1.5 * e.level));

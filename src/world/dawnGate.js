@@ -30,6 +30,34 @@ export function insideWard(w, p, pad = 0) {
     dy = Math.max(w.y - w.north - p.y, p.y - southAt(w, p.x));
   return dx <= pad && dy <= pad && dx + dy <= pad * 1.4 - w.cut;
 }
+// Clicks through a starter wall first lead to the approach on the near
+// side of the gate. Keep walking through the opening until clear of its posts.
+export function throughGate(from, to) {
+  for (const w of wards) {
+    const side = (from.y - w.gate.y) * w.dir;
+    const dx = Math.abs(from.x - w.gate.x);
+    const outside = !insideWard(w, to, 140);
+    if (dx < 83 && Math.abs(side) < 104 && (outside || insideWard(w, to, -140)))
+      return { x: w.gate.x, y: w.gate.y + w.dir * (outside ? 116 : -116) };
+    const leaving = insideWard(w, from) && outside;
+    const returning = !insideWard(w, from) && insideWard(w, to, -140);
+    if (!leaving && !returning) continue;
+    // A click on the far side of the whole country is not an order to enter that town.
+    if (returning && Math.abs(from.x - w.x) > w.width + 600) continue;
+    const dir = leaving ? w.dir : -w.dir;
+    const crossing = dx < 66 && Math.abs(side) < 172;
+    return { x: w.gate.x, y: w.gate.y + dir * (crossing ? 130 : -148) };
+  }
+  return to;
+}
+// A hero may leave by travel or flight. Shelter the bends of the curtain
+// that extend as far as 125 units beyond the nominal boundary.
+export function beyondCamp(slot) {
+  const a = slot.avatar;
+  if (!a.originLocked || inStartingZone(a.x, a.y)) return false;
+  const f = slot.progress.firstFlight;
+  return !f || f.left || !inStartingZone(a.x, a.y, 160);
+}
 // Starting zones are quiet: no crisis, road event or night hunter begins in one, and none of them follows a hero inside.
 // pad: how far outside the walls still counts.
 export const inStartingZone = (x, y, pad = 0) => wards.some((w) => insideWard(w, { x, y }, pad));

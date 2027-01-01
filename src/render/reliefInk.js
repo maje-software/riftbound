@@ -85,7 +85,7 @@ function plan() {
   for (const p of peaks) add(p, false);
   for (const p of crags) add(p, true);
 }
-// The picture of a tile, `step` units to a pixel. It pauses after every few rows: see finish() and advance().
+// The picture of a tile, `step` units to a pixel. It pauses after every few rows: see printRanges() and advance().
 const ROWS = 12;
 function* hillshade(tile, step) {
   const width = span / step,
@@ -164,12 +164,6 @@ function* hillshade(tile, step) {
   g.putImageData(pic, 0, 0);
   return im;
 }
-function finish(job) {
-  let step;
-  do step = job.next();
-  while (!step.done);
-  return step.value;
-}
 // Goes on with a picture for about two milliseconds. Returns it once it is done.
 function advance(job) {
   const until = performance.now() + 2;
@@ -180,9 +174,9 @@ function advance(job) {
 }
 
 // Bake a continental view under roads. At close range, refine just the visible tiles.
-export function printRanges(g) {
+export function* printRanges(g) {
   plan();
-  for (const t of tiles.values()) g.drawImage(finish(hillshade(t, 32)), t.x, t.y, span, span);
+  for (const t of tiles.values()) g.drawImage(yield* hillshade(t, 32), t.x, t.y, span, span);
 }
 let making = null; // the fine picture in progress: { tile, job }
 export function inkRanges(g, X, Y, k, w, h) {

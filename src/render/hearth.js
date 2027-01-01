@@ -1,5 +1,5 @@
 // The firebird mosaics in the five starting camps. Gold inlay, local stone, wind-blown ribbons and glass votives.
-import { hash2 } from '../core/math.js';
+import { hash2, seeded } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { wards } from '../world/dawnGate.js';
@@ -19,10 +19,62 @@ const colors = {
   cairn: ['#72899d', '#49547a', '#887f91'],
   isle: ['#b19c76', '#756c67', '#c8a970'],
 };
+// A narrow walk of salvaged flagstones leads from the meeting place to Hale.
+// Everything here is baked with the hearth. No grass or path work in the frame loop.
+function fireWalk(c) {
+  const rand = seeded(711);
+  const stones = [
+    [244, 138],
+    [227, 123],
+    [214, 108],
+    [193, 96],
+    [174, 87],
+    [151, 77],
+    [131, 69],
+    [110, 58],
+    [91, 49],
+  ];
+  for (let i = 0; i < 80; i++) {
+    const [x, y] = stones[Math.floor(rand() * stones.length)];
+    spot(c, x + rand() * 60 - 30, y + rand() * 42 - 21, 11 + rand() * 15, 5 + rand() * 10, '#a2724540');
+  }
+  for (const [x, y] of stones) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.52 - rand() * 0.18);
+    const h = 12 + rand() * 6;
+    plane(c, '#412937ac', -h, -4, -h + 6, -10, h - 5, -8, h, 2, h - 4, 10, -h + 3, 8);
+    plane(c, rand() < 0.5 ? '#aa8061' : '#997559', -h, -4, -h + 6, -9, h - 5, -8, h - 1, 0, h - 4, 6, -h + 3, 5);
+    plane(c, '#e7be89b3', -h + 1, -4, -h + 6, -9, h - 7, -8, 1, -5, -h + 6, -6);
+    plane(c, '#60554a9a', h - 5, 6, h - 9, 1, h - 9, 6);
+    c.restore();
+  }
+  // The first few clumps grow at the fork. The rest trace the shaded back of the plaza.
+  for (let i = 0; i < 44; i++) {
+    const a = i * 0.173 + 1.35;
+    const x = i < 11 ? 146 + rand() * 80 : (152 + rand() * 35) * cos(a);
+    const y = i < 11 ? 21 + rand() * 34 : (96 + rand() * 25) * sin(a);
+    if (y > 0 && x > 70 && i >= 11) continue;
+    spot(c, x, y + 1, 12, 4, '#24312566');
+    for (let j = -2; j <= 2; j++) {
+      const u = x + j * 6,
+        v = y - 6 - rand() * 11;
+      plane(c, '#244839', x - 3, y, u, v, x + 4, y + 2);
+      plane(c, j % 2 ? '#7f9d44' : '#a8b84b', x, y, u, v, x + 3, y);
+    }
+    if (i % 3 === 0) continue;
+    const u = x + rand() * 14 - 7,
+      v = y - 7;
+    for (let j = 0; j < 5; j++)
+      spot(c, u + cos(j * 1.257) * 2.5, v + sin(j * 1.257) * 2.1, 2, 1.8, i % 2 ? '#ffd886' : '#ff9c50');
+    spot(c, u, v, 1.6, 1.5, '#ad5126');
+  }
+}
 function mosaic(w) {
   const c = startSprite(),
     stone = colors[w.home];
   c.translate(0, -134);
+  if (w.home === 'ember') fireWalk(c);
   c.scale(1, 0.69);
   // A worn sun with four rows of chipped, individually laid stones.
   for (let i = 0; i < 100; i++) {

@@ -1,4 +1,5 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
+import { watchTarget } from '../quests/patrol.js';
 import { safe } from './html.js';
 import { campaignHome, ferries } from '../world/homelands.js';
 import { onIsle, belfryGate, districtAt, districts } from '../world/relief.js';
@@ -9,10 +10,23 @@ import { arch, throne, watch } from '../world/umbrage.js';
 import { halls as lower, mouths, veins } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
 import { warrenGate } from '../world/warren.js';
+import { signalCart } from '../world/emberwatch.js';
+import { dawnWard, insideWard } from '../world/dawnGate.js';
+import { watchTree } from '../world/breakables.js';
 import { chartKey } from '../core/scout.js';
 import { player } from '../core/state.js';
 import { MAW_GATE, pocketAt, world, DUNGEON_GATE, MATRIARCH_DEN } from '../core/constants.js';
-import { activeQuests, available, BOOK, huntTarget, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
+import {
+  activeQuests,
+  available,
+  BOOK,
+  huntTarget,
+  questById,
+  rewardText,
+  stepOf,
+  story,
+  thingsHere,
+} from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { BANNERS } from '../world/front.js';
 import { war } from '../encounters/war.js';
@@ -133,16 +147,41 @@ function huntingGround({ match, at }) {
 // The places of the step s of a quest, or of its giver once everything is done.
 function locate(q, s, items) {
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
+  if (s.type === 'watch') return [watchTarget(signalCart())];
+  if (s.type === 'timber') return [watchTree()];
+  if (s.type === 'repair') return [signalCart()];
   if (s.type === 'gather') return items.filter((o) => o.q === q);
-  if (s.type === 'kill') return huntingGround(s);
+  if (s.type === 'kill') {
+    // The opening hunt and Lark must agree on a living target inside the ward.
+    // A depleted pack should never send someone back to Hale for missing kills.
+    if (q.id === 'ember1' && progress().firstFlight && !progress().firstFlight.left) {
+      const w = dawnWard('ember');
+      if (w && insideWard(w, player)) return preyNear((e) => insideWard(w, e) && huntTarget(s.match, e));
+    }
+    return huntingGround(s);
+  }
   if (s.type === 'slay') return [nearest(enemies, 1, (e) => e.type === s.foe && e.hp > 0)[0] || { x: s.at[0], y: s.at[1] }];
   const line = pilotMark(s.boss);
   if (line) return [line.points[line.order[story().on[q.id]?.pulled || 0]]];
   return PLACES[s.boss || s.deed]?.() || [];
 }
+// Movement may wait for the next survey. A kill, harvest or step change cannot:
+// a cached corpse used to make Lark announce an empty clearing mid-fight.
+function currentObjectives() {
+  const active = story().on;
+  let i = 0;
+  for (const id in active) {
+    const q = questById(id);
+    if (!q) continue;
+    const r = tracking.records[i++], a = active[id];
+    if (r?.q !== q || r.s !== (q.steps[a.step] || null) || r.have !== a.have) return false;
+    if (r.target?.hp <= 0 && (r.s?.type === 'kill' || r.s?.type === 'slay' || r.s?.type === 'timber')) return false;
+  }
+  return i === tracking.records.length;
+}
 export function records(force = false) {
   const chart = chartKey();
-  if (!force && tracking.chart === chart && performance.now() < tracking.next) return tracking.records;
+  if (!force && tracking.chart === chart && performance.now() < tracking.next && currentObjectives()) return tracking.records;
   tracking.chart = chart;
   tracking.next = performance.now() + 200;
   const items = thingsHere();
@@ -160,7 +199,7 @@ export function records(force = false) {
     const text = s
       ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
       : 'Return to ' + personById(q.giver).name;
-    return { q, s, points, text, num: i + 1, target: points[0], active: tracking.id === q.id };
+    return { q, s, points, text, have: a.have, num: i + 1, target: points[0], active: tracking.id === q.id };
   });
   if (tracking.id && !tracking.records.some((r) => r.active)) tracking.id = '';
   return tracking.records;
@@ -177,6 +216,11 @@ export function markGiver(id, pin) {
   pin.at = { x, y, name, giver: id };
 }
 export function follow(pin) {
+  if (pin.at?.payroll) {
+    const target = signalCart();
+    if (!target || progress().hunts?.paid) pin.at = null;
+    else Object.assign(pin.at, { x: target.x, y: target.y });
+  }
   if (pin.at?.giver) {
     const target = chartTarget(personById(pin.at.giver));
     if (target) Object.assign(pin.at, { x: target.x, y: target.y, name: target.name });
@@ -291,7 +335,7 @@ export function taskBook() {
       (q.level || 1) +
       '</b>' +
       '<p class="questStory">' +
-      safe(rec ? q.intro.at(-1) : q.intro[0]) +
+      safe(rec ? (rec.s ? rec.s.journal : q.report) || q.intro.at(-1) : q.intro[0]) +
       '</p><h5>' +
       (stage ? 'Objective ' + stage + ' of ' + q.steps.length : rec ? 'Complete' : 'New lead') +
       '</h5><p class="taskText">' +
@@ -301,7 +345,7 @@ export function taskBook() {
       icon(14) +
       (prize ? itemArt({ equipSlot: prize[0], rarity: prize[2], name: prize[1] }) : '') +
       '<b>' +
-      safe(rewardText(q.reward)) +
+      safe(rewardText(q.reward, q.id)) +
       '</b></div><div class="questActions">' +
       actions +
       '</div></div>';

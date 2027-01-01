@@ -33,7 +33,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'You’re awake. Good. The thorns parted to let that little bird carry you in. I’ve never seen them do that.',
+      'Look at the thorns behind you. They’ve closed the path again. They must trust you.',
       'Something has been gnawing the young thorn-trees at the edge of the glade. Wolves, mostly, and worse things that follow wolves.',
       'Drive off six of them anywhere in Thornglade. The trees will be grateful, even if they won’t say it.',
     ],
@@ -78,7 +78,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'You’re one of ours. I can tell by the way you stand. That scrap of a bird kept you warm all night.',
+      'Forty-one winters I’ve seen here. Yesterday I had to bring the last of the herd into my kitchen.',
       'Moor wolves came down off the hills this autumn and they’ve been taking goats. If we lose the goats, we lose the winter.',
       'Six of them. Anywhere on Cairnmoor. Bring back nothing, I don’t want to look at them.',
     ],
@@ -123,7 +123,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'Up you get. You slept through the ashfall. We’d have walked right past you if that bird hadn’t pecked my ear.',
+      'See those tracks in the ash? Little bare feet. And there, right beside them, paws.',
       'The ash hounds that come down out of the Cinder Sea have learned our children are slow on the slopes. I want them to unlearn it.',
       'Kill six of them anywhere in Ashfall Vale.',
     ],
@@ -152,7 +152,7 @@ export const HOMELAND_TASKS = [
     'veshka',
     'ashfall',
     [
-      'You’ll want to see the world. Everyone does, and the world will want to see your horns. Let it.',
+      'If you go north, take a little ash with you. It’s our custom. A pinch on the hearth and you’re home.',
       'There’s a war between two cities. Envoy Sorrel at the fountain in Hearthmere explains it better than anyone. Hearthmere is north-west, a long way up the Southern Road.',
       'Go to Hearthmere and find Sorrel.',
     ],
@@ -168,7 +168,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'The tide brought you in. I thought that light out on the water was a boat. Just one little bird, singing to you.',
+      'I spent all morning mending this net. Look. Something’s already bitten clean through it.',
       'The island has a pest problem. Things with too many teeth have been coming up the beach at night and going for the nets.',
       'Clear out six of them anywhere on Gullrest Isle.',
     ],

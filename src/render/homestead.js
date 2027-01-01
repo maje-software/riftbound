@@ -737,13 +737,24 @@ export function showWork() {
     }
     const { x, y } = s,
       py = y - terrainZ(x, y);
+    if (x < cam.x - 350 || x > cam.x + W + 350 || py < cam.y - 350 || py > cam.y + H + 350) continue;
     g.save();
     g.translate(x, py);
     const a = slotById(s.pid)?.avatar;
     if (t < 0.37 && a) {
       const side = x < a.x ? -1 : 1;
       g.save();
-      g.scale(side, 1);
+      if (s.op === 'axe' || s.op === 'pick') {
+        const dy = a.y - terrainZ(a.x, a.y) - py - 30;
+        const swing = Math.min(1, t / 0.25);
+        g.translate((a.x - x + side * 24) * (1 - swing) - side * 10, dy * (1 - swing));
+        g.scale(side, 1);
+        g.strokeStyle = s.op === 'pick' ? '#96eaffaa' : '#ffe5a8aa';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, 0, 29, -2.2, -2.2 + swing * 2.3);
+        g.stroke();
+      } else g.scale(side, 1);
       g.translate(-14, -16 - Math.cos(t * 2.7 * Math.PI) * 8);
       g.rotate(-1 + 2.1 * Math.sin(t * 9));
       tool(s.op);
@@ -756,8 +767,15 @@ export function showWork() {
       g.lineWidth = 3;
       g.strokeStyle = ink;
       g.fillStyle = shine;
-      g.strokeText(s.label, 0, -49 - t * 49);
-      g.fillText(s.label, 0, -49 - t * 49);
+      // Keep an edge-of-screen harvest readable without pulling distant work into view.
+      const limit = W - 16;
+      const half = Math.min(limit, g.measureText(s.label).width) / 2;
+      const dx = Math.max(cam.x + 8 + half, Math.min(x, cam.x + W - 8 - half)) - x;
+      const dy = Math.max(cam.y + 18 - py, -49 - t * 49);
+      if (x >= cam.x && x <= cam.x + W && py >= cam.y && py <= cam.y + H + 90) {
+        g.strokeText(s.label, dx, dy, limit);
+        g.fillText(s.label, dx, dy, limit);
+      }
     }
     g.restore();
   }

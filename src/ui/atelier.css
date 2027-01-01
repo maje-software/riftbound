@@ -308,7 +308,7 @@
   white-space: nowrap;
 }
 #originPicker .raceGifts,
-#originPicker .specialties {
+#originPicker .firstAttack {
   text-align: center;
   font: 700 clamp(13px, 1.72vh, 17px)/1.3 var(--label);
   letter-spacing: 0.02em;
@@ -425,6 +425,7 @@
   text-wrap: balance;
 }
 #originPicker .where {
+  text-wrap: balance;
   margin: clamp(12px, 2vh, 24px) auto 0;
   font: 700 clamp(16px, 2.26vh, 24px)/1.45 var(--title);
   color: #fff2d5;
@@ -628,16 +629,16 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
   #overlay:not(.paused) {
     --menu-width: min(93vw, 470px);
     --gutter: auto;
-    --space: 10px;
+    --space: 8px;
   }
   #overlay:not(.paused) #card {
-    padding: 12px 0 20px;
+    padding: 8px 0 20px;
   }
   #overlay:not(.paused) #card h1 {
     font-size: clamp(33px, 9.6vw, 50px);
   }
   #overlay:not(.paused) #card .subtitle {
-    margin: 3px 8% 12px;
+    margin: 3px 8% 8px;
     font-size: 12px;
   }
   #overlay:not(.paused) #titleVideo {
@@ -653,7 +654,7 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
     background: linear-gradient(to right, #040b18cf, #06101c66 42%, transparent 60%);
   }
   #overlay:not(.paused) #lobby {
-    gap: 12px;
+    gap: 8px;
   }
   #originPicker .mannequin {
     position: relative;
@@ -721,15 +722,14 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
     grid-column: 1/-1;
     width: 100%;
     grid-row: 4;
+    background: linear-gradient(90deg, transparent, #070f1ece 25%, #070f1ece 75%, transparent);
   }
   #originPicker .where {
     font-size: 14px;
     margin: 5px auto 0;
   }
   #originPicker .where span {
-    display: inline;
     letter-spacing: 0.13em;
-    margin-right: 6px;
     font-size: 12px;
   }
   #originPicker .careerGifts {
@@ -753,7 +753,7 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
   #originPicker .loomCards i {
     width: 33px;
   }
-  #originPicker .specialties,
+  #originPicker .firstAttack,
   #originPicker .raceGifts {
     font-size: 13px;
   }

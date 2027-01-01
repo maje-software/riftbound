@@ -3,7 +3,6 @@ import { spawnHazard } from '../combat/hazards.js';
 import { PLAYER_WALK_SPEED } from '../core/constants.js';
 import { fightSfx, quake } from '../core/events.js';
 import { simRng } from '../core/seed.js';
-import { ahead } from './predict.js';
 import { aerie, dens } from '../world/bellCaves.js';
 
 const kiln=dens[2];
@@ -38,32 +37,71 @@ export function reachable(player,marks){
   }
   return null;
 }
+// The three heads contest different parts of the room. The faults rotate
+// around the heart, the hammer alternates the two banks, and the blade
+// shears a chord across a flank. Only direct bites and spit lock a player.
 function volley(head,target,order,roll) {
   const final=aerie.phase===3, advanced=aerie.phase>=2;
-  const p=ahead(target,.16+simRng()*(advanced?.29:.18),kiln);
-  const a=simRng()*2*PI;
-  const wait=(final?.523:advanced?.598:.68)+simRng()*.089+.082*order;
-  const mark={head,x:p.x,y:p.y,wait,life:.283,age:0,hit:false,a,wide:0};
+  const orbit = (aerie.count * PI) / 7 + (order * PI) / 3;
+  const a = orbit + (Math.floor(simRng() * 4) * PI) / 2;
+  const wait = (final ? 0.545 : advanced ? 0.63 : 0.745) + simRng() * 0.085 + order * 0.128;
+  const mark = { head, x: kiln.x, y: kiln.y, wait, life: 0.283, age: 0, hit: false, a, wide: 0 };
+  const radial = (radius, angle = a) => ({ x: kiln.x + radius * cos(angle), y: kiln.y + radius * sin(angle) });
+  const lock = { x: target.x, y: target.y };
   if(head===0) {
-    if(advanced&&roll<.35)return {...mark,type:'moat',wide:109,r:240,x:target.x+165*cos(a),y:target.y+165*sin(a),dmg:84};
-    return {...mark,type:'maul',r:final?88:101,dmg:89};
+    if (advanced && roll < 0.52) {
+      // A refuge in the eye, or retreat to the outer rim.
+      const inner = aerie.count % 2 ? 102 : 221;
+      return { ...mark, ...radial(52), type: 'moat', wide: inner, r: inner + 137, dmg: 84, wait: wait + 0.14 };
+    }
+    const bank = hypot(target.x - kiln.x, target.y - kiln.y) > 215 ? 285 : 95;
+    return {
+      ...mark,
+      ...radial(bank, (Math.round((Math.atan2(target.y - kiln.y, target.x - kiln.x) * 4) / PI) * PI) / 4),
+      type: 'maul',
+      r: final ? 120 : 137,
+      dmg: 89,
+      wait: wait + 0.16,
+    };
   }
   if(head===1){
-    if(roll<.23)return {...mark,type:'spit',r:82,dmg:69};
-    return {...mark,type:'fissure',r:final?47:40,dmg:78,wait:wait+.075};
+    if (roll < 0.25) return { ...mark, ...lock, type: 'spit', r: 82, dmg: 69 };
+    return { ...mark, ...radial(order ? 118 : 0), type: 'fissure', r: final ? 48 : 42, dmg: 78, wait: wait + 0.075 };
   }
-  if(roll<.29)return {...mark,type:'fang',r:79,dmg:74,wait:wait-.052};
-  return {...mark,type:'cleaver',r:final?58:51,dmg:88,a:Math.atan2(p.y-kiln.y+190,p.x-kiln.x-186)+.6*(simRng()-.5)};
+  if (roll < 0.32) return { ...mark, ...lock, type: 'fang', r: 79, dmg: 74, wait: wait - 0.052 };
+  // Lanes through the centre alternate with cuts across the two outer thirds.
+  const lane = Math.round(((target.y - kiln.y) * cos(a) - (target.x - kiln.x) * sin(a)) / 225);
+  return { ...mark, ...radial(225 * max(-1, min(1, lane)), a + PI / 2), type: 'cleaver', r: final ? 65 : 58, dmg: 88 };
 }
-function aftershock(mark,target){
-  const final=aerie.phase===3,a=simRng()*2*PI,aim=ahead(target,.3+.26*simRng(),kiln);
-  let x=aim.x+cos(a)*104,y=aim.y+sin(a)*104;
-  const d=hypot(x-kiln.x,y-kiln.y);
-  if(d>kiln.r-42){
-    const scale=(kiln.r-42)/d;
-    x=kiln.x+(x-kiln.x)*scale;y=kiln.y+(y-kiln.y)*scale;
+function aftershock(mark) {
+  const final = aerie.phase === 3;
+  const a = mark.a + ((aerie.count % 2 ? 1 : -1) * PI) / 2;
+  // Faults burst on an arm of the cross. Rings split from the inside.
+  // A bite leaves its own footprint burning instead of chasing the runner.
+  const step = mark.type === 'fissure' ? 255 : mark.type === 'moat' ? mark.wide * 0.58 : mark.type === 'cleaver' ? 134 : 0;
+  let x = mark.x + cos(a) * step,
+    y = mark.y + sin(a) * step;
+  const d = hypot(x - kiln.x, y - kiln.y);
+  if (d > kiln.r - 42) {
+    const scale = (kiln.r - 42) / d;
+    x = kiln.x + (x - kiln.x) * scale;
+    y = kiln.y + (y - kiln.y) * scale;
   }
-  return {type:'eruption',echo:true,head:mark.head,x,y,r:final?91:80,a,wide:0,wait:mark.wait+(final?.245:.3)+.093*simRng(),life:.243,age:0,hit:false,dmg:final?76:66};
+  return {
+    type: 'eruption',
+    echo: true,
+    head: mark.head,
+    x,
+    y,
+    r: final ? 107 : 96,
+    a,
+    wide: 0,
+    wait: mark.wait + (final ? 0.32 : 0.4) + 0.093 * simRng(),
+    life: 0.243,
+    age: 0,
+    hit: false,
+    dmg: final ? 76 : 66,
+  };
 }
 export function triskel(dt,team){
   const final=aerie.phase===3;
@@ -80,7 +118,8 @@ export function triskel(dt,team){
     const head=free.splice(Math.floor(simRng()*free.length),1)[0];
     for(let attempt=0;attempt<13;attempt++){
       const target=players[(first+i)%players.length];
-      const mark=volley(head,target,i,simRng()),echo=aftershock(mark,target);
+      const mark = volley(head, target, i, simRng()),
+        echo = aftershock(mark);
       const overlap=[...pending,...chosen,mark,echo];
       if(players.every(p=>reachable(p,overlap))){
         chosen.push(mark,echo);
@@ -89,6 +128,7 @@ export function triskel(dt,team){
     }
   }
   if(!chosen.length)return;
+  aerie.count++;
   aerie.marks.push(...chosen.map(m=>spawnHazard(m)));
   if(combo){
     aerie.step=3+Math.floor(simRng()*4);

@@ -76,6 +76,8 @@ try {
       w.marks.push(h);
       wyrmFight.guestTick(1 / 60);
       check(h.hit, 'probe did not fire');
+      // Remove only this injected hit, so the rotation check examines real sanctums.
+      w.marks.splice(w.marks.indexOf(h), 1);
     };
     const edge = (d) => d.y + d.r - ally.avatar.r;
     const waitOnStair = (d, type) => {
@@ -109,7 +111,14 @@ try {
     check(e && w.mode === 'hunt', 'wake dragon');
     // The breath takes more than a whole health bar. A shield absorbs part of it.
     Object.assign(a, { inv: 0, max: 1000, hp: 1000, godMode: false, barrier: 500, barrierUntil: state.time + 9 });
-    step(202);
+    const protectedTicks = Math.ceil((3 - w.total) * 60 - 1e-6) - 1;
+    check(protectedTicks > 0 && !wyrmFight.bar() && !canHit(e), 'Dragon should wake without a health bar');
+    step(protectedTicks);
+    strike(e, 99999, 0);
+    check(!wyrmFight.bar() && !canHit(e) && e.hp === solo, 'Dragon vulnerable during power-up');
+    step(1);
+    check(wyrmFight.bar() && canHit(e), 'Dragon must be vulnerable at three seconds');
+    step(201 - protectedTicks);
     D.render();
     check(a.hp > 0 && a.hp < a.max, 'standing still should take breath damage');
     const hit = a.max - a.hp;
@@ -149,6 +158,7 @@ try {
     const { simEvents } = await import('/src/core/events.js');
     const cues = new Set();
     // Check every tick against the actual marks, including stacked meteors, extra fans and delayed eruptions.
+    let scattered = false;
     const rotate = (boss) => {
       const dt = 1 / 60, start = simEvents.length, expected = [];
       for (const h of w.marks) {
@@ -159,6 +169,11 @@ try {
       const before = boss.anim;
       wyrmFight.update(dt);
       wyrmFight.updateMob(boss, dt);
+      if (w.mode === 'hunt') {
+        const meteors = w.marks.filter((h) => h.type === 'meteor');
+        if (w.marks.some((h) => h.type === 'sanctum')) check(!meteors.length, 'Meteor obstructs White Heat');
+        if (meteors.filter((h) => Math.hypot(h.x - a.x, h.y - a.y) > 185).length >= 3) scattered = true;
+      }
       if (w.mode === 'hydra') {
         if (before < 0.93 && boss.anim >= 0.93) expected.push('kiln:heart');
         for (const h of w.marks)
@@ -210,6 +225,7 @@ try {
     }
     check(landings.size > 2, 'too few landings');
     w.total = 175.99;
+    check(scattered, 'No scattered meteor showers');
     step(2);
     check(w.total > 176, 'fury');
     Object.assign(ally.avatar, { x: d.x, y: edge(d), hp: 1000, inv: 0, godMode: false });

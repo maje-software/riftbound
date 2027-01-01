@@ -1,14 +1,15 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
+import { patrolScout } from '../patrolCombat.js';
 import { soak } from '../../combat/elements.js';
 import { supportAlly } from '../assists.js';
 import { quenchArea } from '../../world/breakables.js';
 import { RATES } from '../buffs.js';
 import { applyShell, eachBond, eclipseActive, linked, surge } from '../healing.js';
 import { statTotals } from '../progress.js';
-import { player as a, state, mouseWorld, slots, curSlot, slotById } from '../../core/state.js';
+import { player as a, state, mouseWorld, slots, curSlot, localSlot, slotById } from '../../core/state.js';
 import { burst, gameSfx, toast, addDamageNumber } from '../../core/events.js';
 import { pocketAt } from '../../core/constants.js';
-import { aimPoint, foesNear, flashFx, strike } from '../strike.js';
+import { aimPoint, foesNear, practiceFoes, flashFx, learnTechnique, strike } from '../strike.js';
 import { talentGives as perk } from '../talents.js';
 import { moveEntity } from '../../world/collision.js';
 import { canReach, closeEnough, groundPoint, heightOf, spaceDistance, traceShot } from '../../combat/altitude.js';
@@ -48,7 +49,7 @@ export function writeMagic(slot) {
     bank,
     eclipse,
     orbs: orbs.map(({ x, y, z, surfaceId }) => ({ x, y, z, surfaceId })),
-    stream: stream ? { ally: id(stream.ally), end: stream.end } : null,
+    stream: stream?.scout ? { scout: true, end: stream.end } : stream ? { ally: id(stream.ally), end: stream.end } : null,
     bond: bond ? { p: id(bond.p), q: id(bond.q), end: bond.end, share: bond.share } : null,
   };
 }
@@ -56,17 +57,21 @@ export function readMagic(slot, delta) {
   if (!slot) return;
   const c = crimson(slot);
   Object.assign(c, delta);
-  if (delta.stream) c.stream = { ...delta.stream, ally: slotById(delta.stream.ally)?.avatar };
+  if (delta.stream) {
+    const ally = delta.stream.scout ? slot === localSlot && slot.patrol?.actor : slotById(delta.stream.ally)?.avatar;
+    c.stream = { ...delta.stream, ally };
+  }
   if (delta.bond) c.bond = { ...delta.bond, p: slotById(delta.bond.p)?.avatar, q: slotById(delta.bond.q)?.avatar };
   if (!c.stream?.ally) c.stream = null;
   if (!c.bond?.p || !c.bond?.q) c.bond = null;
 }
 
 const active = () => team().filter((p) => p.hp > 0 && linked(a, p, 570));
-const ward = (p, value, max = 0.16) => {
+export const overflowCap = 0.16;
+const ward = (p, value, max = overflowCap) => {
   const before = p.shell || 0;
   p.shell = Math.min(Math.max(p.shell || 0, p.max * max), (p.shell || 0) + value);
-  if (p.shell > before) supportAlly(p);
+  if (p.shell > before && p.patrol !== true) supportAlly(p);
   p.shellEnd = state.time + 6 + perk('shellTime');
 };
 export function resetCrimson() {
@@ -114,18 +119,20 @@ export function focusAlly(index) {
   const who = team()[c.focus];
   toast('HEAL TARGET · ' + (who === a ? 'SELF' : who ? allyName(who).toUpperCase() : 'SMART'));
 }
-function healingTarget() {
+function healingTarget(rescueStep) {
   formParty();
   const selected = team()[crimson().focus];
   if (selected?.hp > 0 && !healBlock(selected)) return selected;
   const group = active();
-  if (mouseWorld.known) {
-    const cursor = groundPoint(mouseWorld.x, mouseWorld.y, a);
-    const hover = group
-      .filter((p) => spaceDistance(p, cursor) < 44)
-      .sort((p, q) => spaceDistance(p, cursor) - spaceDistance(q, cursor))[0];
-    if (hover) return hover;
+  const cursor = mouseWorld.known && groundPoint(mouseWorld.x, mouseWorld.y, a);
+  const hover =
+    cursor &&
+    group.filter((p) => spaceDistance(p, cursor) < 44).sort((p, q) => spaceDistance(p, cursor) - spaceDistance(q, cursor))[0];
+  if (rescueStep && curSlot.patrol && crimson().focus < 0) {
+    const scout = patrolScout(rescueStep, cursor, hover);
+    if (scout) return scout;
   }
+  if (hover) return hover;
   return group.sort((a, b) => a.hp / a.max - b.hp / b.max)[0] || a;
 }
 function recover(p, value, source = 'spell', origin = a) {
@@ -143,12 +150,6 @@ function recover(p, value, source = 'spell', origin = a) {
     excess = amount - actual;
   p.hp += actual;
   if (actual > 0) {
-    supportAlly(p);
-    p.circulation = state.time + 2.4;
-    p.memory = state.time + 4;
-    p.memoryOwner = curSlot.id;
-    if (p !== a && source !== 'echo')
-      c.affinity = Math.min(100, c.affinity + Math.max(4, (actual / p.max) * 125) * (1 + perk('affinity') / 100));
     addDamageNumber({
       x: p.x,
       y: p.y - 28,
@@ -158,7 +159,18 @@ function recover(p, value, source = 'spell', origin = a) {
       vy: -31,
       color: '#7effb7',
       flash: 0,
+      ...(p.patrol === true ? { personal: true } : {}),
     });
+  }
+  // An echo cannot grant affinity, assist credit, overheal shields or reservoir charge.
+  if (p.patrol === true) return;
+  if (actual > 0) {
+    supportAlly(p);
+    p.circulation = state.time + 2.4;
+    p.memory = state.time + 4;
+    p.memoryOwner = curSlot.id;
+    if (p !== a && source !== 'echo')
+      c.affinity = Math.min(100, c.affinity + Math.max(4, (actual / p.max) * 125) * (1 + perk('affinity') / 100));
     if (source !== 'echo') eachBond(p, (other, share) => recover(other, actual * share, 'echo', p));
   }
   if (excess > 0) {
@@ -231,16 +243,18 @@ export const hemomancer = [
     crimson().orbs.push({ ...groundPoint(a.x, a.y, a), ally, amount, age: 0 });
     const cursor = aimPoint(540);
     const en =
-      foesNear(cursor.x, cursor.y, 104, false, a, 'spell').find((e) => closeEnough(a, e, 575, 'spell')) ||
+      practiceFoes(cursor.x, cursor.y, 104, false, a, 'spell').find((e) => closeEnough(a, e, 575, 'spell')) ||
       foesNear(a.x, a.y, 265, false)[0];
-    if (en) crimson().command = { e: en, end: state.time + 4 };
+    if (en?.drill) crimson().orbs.at(-1).drill = en;
+    else if (en) crimson().command = { e: en, end: state.time + 4 };
   },
   function stream() {
     const amount = (6 + perk('stream')) * point() * empowered(1);
-    crimson().stream = { ally: healingTarget(), end: state.time + 3, amount, tick: 0 };
+    const ally = healingTarget(2);
+    crimson().stream = { ally, end: state.time + 3, amount, tick: 0, scout: ally.patrol === true };
   },
   function shell() {
-    const p = healingTarget();
+    const p = healingTarget(1);
     ward(p, p.max * (0.28 + perk('shell') / 100) * empowered(2) * (slots.length > 1 ? 1 + perk('sworn') / 100 : 1), 0.65);
     flashFx('crest', p.x, p.y, 69, 0.5, { arms: 7, color: '#ff3766' });
   },
@@ -392,21 +406,37 @@ export function tickCrimson(dt) {
       continue;
     }
     if (d < 10 && f.age > 0.19) {
+      const before = p.hp;
       recover(p, f.amount);
+      if (p.hp > before) learnTechnique('primary');
       const victim =
-        foesNear(p.x, p.y, 240, false, p, 'spell').find((t) => t.ai?.state === 'combat' || t.boss || t.dungeonBoss) || ordered();
+        foesNear(p.x, p.y, 240, false, p, 'spell').find((t) => t.ai?.state === 'combat' || t.boss || t.dungeonBoss) ||
+        f.drill ||
+        ordered();
       if (victim?.hp > 0 && spaceDistance(a, victim) < 585 && canReach(p, victim, 'spell')) {
         flashFx('fork', p.x, p.y, 700, 0.25, { dx: victim.x - p.x, dy: victim.y - p.y, color: '#fc295b' });
-        strike(victim, a.shotDamage * (0.58 + perk('orbDmg') / 100) * (slots.length > 1 ? 1 + perk('swornDmg') / 100 : 1), 0);
+        strike(
+          victim,
+          a.shotDamage * (0.58 + perk('orbDmg') / 100) * (slots.length > 1 ? 1 + perk('swornDmg') / 100 : 1),
+          0,
+          'cast',
+        );
       }
       c.orbs.splice(i, 1);
     }
   }
   const ch = c.stream;
   if (ch) {
-    if (state.time > ch.end || ch.ally.hp <= 0 || !linked(a, ch.ally, 560)) c.stream = null;
+    const expired = ch.scout && (curSlot.patrol?.actor !== ch.ally || curSlot.patrol.step !== 2);
+    if (expired || state.time > ch.end || ch.ally.hp <= 0 || !linked(a, ch.ally, 560)) c.stream = null;
     else if ((ch.tick -= dt) <= 0) {
+      const hp = ch.ally.hp,
+        shell = ch.ally.shell || 0;
       recover(ch.ally, ch.amount);
+      // Overhealing can protect a healthy target. Only credit a real gain to the caster.
+      if (ch.scout) {
+        if (ch.ally.hp > hp) curSlot.patrol.channel = true;
+      } else if (ch.ally.hp > hp || ch.ally.shell > shell) learnTechnique('power');
       ch.tick += 0.3;
     }
   }

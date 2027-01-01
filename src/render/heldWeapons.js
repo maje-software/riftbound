@@ -214,14 +214,15 @@ export function weapon(g, b, v) {
 
 // What the other hand holds, inside the leaning torso. guard: where that hand is; gripping: it helps to hold the weapon.
 export function offhand(g, b, v, guard, lean, gripping, dead) {
-  const { a, rig, back } = v,
+  const { a, rig } = v,
     off = v.kit.offhand,
     second = (v.warrior || (v.stalker && a.look?.offhand?.weapon === 'sword')) && a.look?.offhand?.weapon;
   g.save();
   if (rig.stored) {
     // Only a shield can be seen, on the back.
-    if (v.warrior && back && off && !second && !gripping) {
-      g.translate(0, -9);
+    if (v.warrior && v.wrap > 0 && off && !second && !gripping) {
+      g.translate(-14 * v.side, -9);
+      g.scale(v.wrap, 0.68 + 0.32 * v.wrap);
       shield(b, v, off);
     }
   } else if ((v.mage || v.necro) && off) {
@@ -239,10 +240,13 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     fingers(g, b, v, v.kit.hands?.base || v.skin);
     if (v.kit.ring) b.jewel(15, 0, 1.6, v.kit.ring.gem);
   } else if (v.warrior && off && !second && !gripping) {
-    g.translate(guard.x - (back ? 6 : 3), guard.y);
-    g.rotate((back ? 0.2 : -0.17) + rig.step * 0.15);
-    g.scale(back ? 0.38 : 1 - 0.44 * v.turn, 1);
-    if (back) shieldInside(b, off);
+    const angle = v.depth;
+    const inner = angle < -0.22;
+    const width = inner ? (-0.22 - angle) * 0.43 : (angle + 0.22) * 0.75;
+    g.translate(guard.x - 3 - v.wrap * 3, guard.y);
+    g.rotate(-0.17 * angle + rig.step * 0.15);
+    g.scale(0.08 + width, 1);
+    if (inner) shieldInside(b, off);
     else {
       shield(b, v, off);
       g.scale(0.58, 0.58);

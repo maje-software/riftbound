@@ -163,13 +163,13 @@ function siteOf(b, p) {
   let site = sites.get(b);
   if (!site) {
     const y = b.y - terrainZ(b.x, b.y),
-      look = [p.side, b.type, b.w, b.type === 'gardenPlot' ? p.trade : BARE.has(b.type) ? 0 : b.seed % 6].join('/');
+      look = [p.side, b.type, b.w, b.d, b.type === 'gardenPlot' ? p.trade : BARE.has(b.type) ? 0 : b.seed % 6].join('/');
     site = {
       building: b,
       place: p,
       foot: y,
       // A corner tower faces the road over its adjoining curtains, even where the return wall runs south.
-      order: b.type === 'tower' || b.type === 'bastion' ? y + 10 : b.type === 'rampart' && b.y < p.y ? y - b.d : y,
+      order: b.y + (b.type === 'tower' || b.type === 'bastion' ? 10 : 0),
       market: publicDoor(b) || b.type === 'stall' || b.type === 'supply',
       keys: [0, 1, 2, 3].map((cargo) => look + '/' + cargo),
     };

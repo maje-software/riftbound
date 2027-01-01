@@ -4,7 +4,7 @@ import { ctx as g, cam, W, H, liveCanvas, onSurface } from './canvas.js';
 import { player, state, localSlot, slots } from '../core/state.js';
 import { clamp, hash2 as random, terrainSmooth as smooth } from '../core/math.js';
 import { sunlight } from '../world/day.js';
-import { seabed } from './coastPaint.js';
+import { drawCoast } from './coastPaint.js';
 import { cay, shift, north } from '../world/tide.js';
 import { inReef, lagoon, shrine, altars, range, bearing, chartPoint, pirate } from '../world/navigation.js';
 import { openView } from './effects.js';
@@ -218,6 +218,40 @@ export function westernWater() {
   c.restore();
   g.drawImage(overlap, cam.x, cam.y);
 }
+// Map both ocean addresses to the same island tiles. Blend the whole layer once so
+// internal draw calls that change alpha cannot reveal a rectangular chart boundary.
+let shoreLayer;
+function islandBlend(p) {
+  return (
+    smooth(-30800, -29280, p.x) * (1 - smooth(-9600, -8200, p.x)) * smooth(11000, 12240, p.y) * (1 - smooth(26950, 28200, p.y))
+  );
+}
+function westernShelf(left, top, p) {
+  const weight = islandBlend(p);
+  if (weight <= 0) return;
+  const w = Math.ceil(W),
+    h = Math.ceil(H);
+  if (shoreLayer?.width !== w || shoreLayer.height !== h) shoreLayer = liveCanvas(w, h);
+  const c = shoreLayer.getContext('2d'),
+    oldX = cam.x,
+    oldY = cam.y;
+  c.save();
+  try {
+    cam.x = left + shift;
+    cam.y = top - north;
+    c.clearRect(0, 0, w, h);
+    c.translate(-cam.x, -cam.y);
+    onSurface(c, drawCoast);
+  } finally {
+    c.restore();
+    cam.x = oldX;
+    cam.y = oldY;
+  }
+  g.save();
+  g.globalAlpha *= weight;
+  g.drawImage(shoreLayer, left, top);
+  g.restore();
+}
 function water(left, top, t, p, depth) {
   const night = 1 - sunlight();
   const wash = smooth(0, 1, Math.min(1, 2.08 - inReef(p.x, p.y)));
@@ -279,7 +313,8 @@ function water(left, top, t, p, depth) {
     else if (i % 3 === 0) leviathan(g, x, y, t + i, 0.84 + 0.39 * random(i, 9), PI + 0.23 * cos(t * 0.8));
     else manta(g, x, y, t + i, 1.13);
   }
-  if (wash < 0.18 && p.x > -4400) caustics(left, top, W, H, t, 0.31);
+  const shine = (1 - smooth(0.08, 0.25, wash)) * smooth(-5100, -3900, p.x);
+  if (shine > 0) caustics(left, top, W, H, t, 0.31 * shine);
   if (depth < 1) {
     g.save();
     g.globalAlpha *= 1 - depth;
@@ -296,13 +331,7 @@ function water(left, top, t, p, depth) {
     g.restore();
   }
   if (night > 0.02) box(g, left - 50, top - 50, W + 100, H + 100, 'rgba(5,10,44,' + night * 0.43 + ')');
-  if (p.x < -26400 && p.y > 11250) {
-    g.save();
-    g.translate(-shift, north);
-    g.globalAlpha *= smooth(11250, 12240, p.y);
-    seabed();
-    g.restore();
-  }
+  westernShelf(left, top, p);
 
   if (p.x > -28860 && p.y < 12040) {
     for (let i = Math.floor(left / 700); i < (left + W) / 700 + 1; i++) {
@@ -350,7 +379,7 @@ export function openPassage(a) {
   if (!a.voyage) return atCay(a);
   const p = chartPoint(a);
   if (p.x >= 0) return false;
-  return p.y < 12240 || p.y > 26950 || p.x > -9600 || p.x < -29280;
+  return islandBlend(p) < 1;
 }
 // Keep the existing campaign positions in the simulation. Only the ocean painter uses atlas units.
 // The painters of heroes and combat come from the caller: actors.js already imports this module.

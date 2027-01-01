@@ -1,4 +1,6 @@
 // Everything a player can ask for (cast, dash, buy...): the queue, the table of actions and what holds each of them back.
+import { useHeirloom } from '../items/heirlooms.js';
+import { rejectLocked } from '../player/training.js';
 import { guideAction } from '../player/firstFlight.js';
 import { pay } from '../items/loot.js';
 import { fitShip, price, rank, upgrades } from '../world/privateers.js';
@@ -42,7 +44,7 @@ const inBag = (a) => (a.id === undefined || bag[a.index]?.id === a.id ? a.index 
 const ACTIONS = {
   __proto__: null, // the names come from other machines: nothing but this list
   firstFlight: { run: guideAction },
-  character: { run: (a) => chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode, a.camp) },
+  character: { run: (a) => chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode) },
   cast: { run: (a) => castSlot(a.slot, a.moved), aims: true, steady: true },
   attack: {
     run(a) {
@@ -63,15 +65,7 @@ const ACTIONS = {
       if (a.upgrade !== undefined) {
         const i = a.upgrade,
           p = curSlot.progress;
-        if (
-          v.swim ||
-          !Number.isInteger(i) ||
-          i < 0 ||
-          i >= upgrades.length ||
-          rank(p, i) >= 3 ||
-          a.level !== rank(p, i)
-        )
-          return;
+        if (v.swim || !Number.isInteger(i) || i < 0 || i >= upgrades.length || rank(p, i) >= 3 || a.level !== rank(p, i)) return;
         if (!pay({ coin: price(p, i) })) return toast('NOT ENOUGH GOLD');
         p.shipRanks = upgrades.map((_, j) => rank(p, j) + Number(i === j));
         fitShip(v, p);
@@ -119,11 +113,12 @@ const ACTIONS = {
   closeTalents: { run: () => closeTalents() },
   boon: { run: chooseBoon },
   mount: { run: () => toggleMount() },
+  heirloom: { run: useHeirloom },
   chooseMount: { run: (a) => chooseMount(a.id) },
   menuPause: {
     run(a) {
       state.talentsPaused = !!a.open;
-      if (!a.open) curSlot.boxKey = curSlot.townKey = null;
+      if (!a.open || a.leaveTown) curSlot.boxKey = curSlot.townKey = null;
       clearControls();
     },
   },
@@ -176,6 +171,7 @@ function applyAction(a) {
   if (player.voyage && (action.aims || ['jump', 'dash', 'mount', 'moveTo'].includes(a.type))) return;
   if (player.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (action.testing && NET.role !== 'solo' && !NET.testing) return toast('ROOM TESTING IS OFF');
+  if (action.aims && rejectLocked(a)) return;
   // A moving rider or glider can fire back over their shoulder with the keyboard too.
   // Resolve a stationary pointer against the moving camera, just as the guest does.
   const tracking = action.aims && (player.mount || player.alt > 0) && mouseWorld.known;

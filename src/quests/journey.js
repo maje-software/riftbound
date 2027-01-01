@@ -1,4 +1,8 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
+import { PATROL, patrolId } from './book/patrol.js';
+import { patrolTask, tickWatch, useWatch, watchPrompt, watchTarget } from './patrol.js';
+import { learned } from '../player/training.js';
+import { affinity } from '../items/attributes.js';
 import { grantPattern, addRelic } from '../items/gear.js';
 import { closeEnough } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
@@ -14,10 +18,11 @@ import { goldPrice, grantCurrency } from '../items/loot.js';
 // Steps, done one after the other:
 //   { type: 'kill', match, count }        match: 'soldier', 'march', a region's or a district's id (any foe killed there)
 //   { type: 'gather', at, spread, count, look }      { type: 'slay', foe (enemies/roster.js), at }
+//   { type: 'timber' } a real Gather harvest    { type: 'repair' } a personal signal on the patrol cart
 //   { type: 'talk', who, pages }          { type: 'deed', deed, count }  (see didDeed)          { type: 'boss', boss }
 // reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity], rep: [faction, n] }
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
-import { asPlayer, player, slots } from '../core/state.js';
+import { asPlayer, curSlot, player, skills, slots } from '../core/state.js';
 import { makeElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { addDevotion, pleases } from '../player/faith.js';
@@ -27,11 +32,13 @@ import { addMarks } from '../player/service.js';
 import { DAWN } from './book/dawn.js';
 import { ROADS } from './book/roads.js';
 import { VEIL } from './book/veil.js';
-import { personById } from './people.js';
-import { freeSpot } from '../world/collision.js';
+import { people, personById } from './people.js';
+import { signalCart } from '../world/emberwatch.js';
+import { supplies, watchTree } from '../world/breakables.js';
+import { collides, freeSpot } from '../world/collision.js';
 import { campaignHome } from '../world/homelands.js';
 import { onGround } from '../world/layers.js';
-import { enemies } from '../world/map.js';
+import { enemies, npcs, traders } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
 import { EXPEDITIONS } from './book/expeditions.js';
@@ -49,6 +56,7 @@ export const BOOK = [
   ...VEIL,
   ...HOMELAND_TASKS,
   ...ROADS,
+  ...PATROL,
   ...EXPEDITIONS,
   ...LETTERS,
   ...CROSSROADS,
@@ -69,6 +77,7 @@ function homeRoad(q) {
 export function available(q) {
   const s = story();
   if (s.done[q.id] || s.on[q.id] || (q.find && !s.finds?.[q.id])) return false;
+  if (q.job && (player.classId !== q.job || !learned(3))) return false;
   if (q.side && progress().war?.side !== q.side) return false;
   if (q.chapter > 1 && !s.done[q.id.slice(0, -1) + (q.chapter - 1)]) return false;
   if (homeRoad(q)) return true;
@@ -132,7 +141,9 @@ function count(q, n = 1) {
   const next = q.steps[at.step];
   if (!next && homeRoad(q)) return finish(q);
   toast(
-    next ? `NEXT · ${next.text.toUpperCase()}` : `${q.title.toUpperCase()} · RETURN TO ${personById(q.giver).name.toUpperCase()}`,
+    next
+      ? next.notice || `NEXT · ${next.text.toUpperCase()}`
+      : q.discovery || `${q.title.toUpperCase()} · RETURN TO ${personById(q.giver).name.toUpperCase()}`,
   );
   gameSfx(next ? 'ui' : 'heal');
   uiChanged('frontRefresh');
@@ -165,6 +176,46 @@ export function huntTarget(match, e) {
   const { region, district } = landOf(e);
   return region === match || district === match;
 }
+// A tree yields normal shared timber plus enough dry offcuts for this hero's beacon.
+// Crates, wildfire, incidental weapon damage and another player's final swing never count.
+export function cutKindling() {
+  const at = progress().story?.on.ember2;
+  if (at?.step !== 0) return;
+  count(questById('ember2'));
+}
+export function repairSite() {
+  if (progress().story?.on.ember2?.step !== 1 || !onGround(player) || player.alt || player.jumpT || player.flying) return;
+  const site = signalCart();
+  if (site && closeEnough(player, site, 88)) return site;
+}
+export function lightSignal() {
+  const site = repairSite();
+  if (!site) return;
+  player.face = Math.atan2(site.y - player.y, site.x - player.x);
+  player.swordSwing = 0.24;
+  count(questById('ember2'));
+  burst(site.x, site.y - 42, '#ffbb4b', 25);
+  gameSfx('spiritRise');
+}
+// The lantern at the repaired cart stores stages, never a second copy of its combat actors.
+function countPatrol() {
+  count(questById(patrolId(player.classId)));
+}
+export function patrolPrompt() {
+  const at = patrolTask();
+  return at && watchPrompt(at, signalCart());
+}
+function survey(cart) {
+  return [...people, ...npcs, ...traders, ...supplies, ...enemies].filter(
+    (o) => Math.abs(o.x - cart.x) < 360 && Math.abs(o.y - cart.y) < 360,
+  );
+}
+export function usePatrol() {
+  useWatch(patrolTask(), signalCart(), collides, survey, countPatrol);
+}
+export function updatePatrol() {
+  if (curSlot.patrol) tickWatch(curSlot.patrol, patrolTask(), signalCart(), countPatrol);
+}
 // The current player took part in killing e.
 export function killCounts(e) {
   pleases('kill');
@@ -191,6 +242,7 @@ export function talked(q, route = 0) {
 export function accept(q) {
   if (!available(q)) return false;
   story().on[q.id] = { step: 0, have: 0 };
+  if (q.id === 'ember2') story().on.ember2.beacon = true;
   const first = q.steps[0],
     p = progress();
   for (const id of q.attune || []) if (!p.waypoints.includes(id)) p.waypoints.push(id);
@@ -204,14 +256,16 @@ export function accept(q) {
   return true;
 }
 export const ALLY_REP = 175; // the standing with the community that was chosen in a task
-export function finish(q) {
-  if (!ready(q)) return false;
+export function finish(q, receipt) {
+  if (!ready(q) || (q.job && q.job !== player.classId)) return false;
   delete story().on[q.id];
   story().done[q.id] = 1;
+  if (trainingSlot(q.id) && progress().training) uiChanged('skills');
   const r = { ...q.reward, xp: effectiveXP(q.reward) };
   const tool = r.firstWeapon && !progress().firstWeapon ? firstWeapon() : null;
   if (tool) {
-    grantPattern(tool, 'Common');
+    const item = grantPattern(tool, 'Common');
+    if (receipt) receipt.weapon = { id: item.id, stats: item.stats, held: !!progress().pendingItems?.includes(item) };
     progress().firstWeapon = true;
   }
   if (r.relic) grantQuestRelic(q);
@@ -237,7 +291,7 @@ export function finish(q) {
   const gold = rewardGold(r);
   toast(`${q.title.toUpperCase()} COMPLETE · +${r.xp} XP${gold ? ` · +${gold} GOLD` : ''}`);
   gainXp(r.xp);
-  if (tool) toast('NEW WEAPON · ' + tool.name.toUpperCase() + ' · EQUIP FROM YOUR BAG');
+  if (tool && !receipt?.weapon) toast('NEW WEAPON · ' + tool.name.toUpperCase());
   gameSfx('victory');
   burst(player.x, player.y, '#ffe08a', 40);
   uiChanged('bag');
@@ -277,10 +331,20 @@ export function questRelic(q) {
     offhand: '◆',
     mainhand: '⚔',
   }[equipSlot];
-  return { equipSlot, name, rarity, icon, stats: { ...RELIC_STATS[equipSlot] }, lore: `For “${q.title}”.` };
+  const base = {
+    equipSlot,
+    name,
+    rarity,
+    icon,
+    stats: { ...(q.stats || RELIC_STATS[equipSlot]) },
+    lore: q.lore || `For “${q.title}”.`,
+  };
+  if (q.job) affinity(base, q.job);
+  return base;
 }
 export function grantQuestRelic(q) {
   const base = questRelic(q);
+  if (q.job) return grantPattern(base, base.rarity);
   addRelic(base, base.rarity).name = base.name;
 }
 export function firstWeapon(origin = classOf()) {
@@ -288,16 +352,25 @@ export function firstWeapon(origin = classOf()) {
     lore = 'The first weapon you earned. Six notches are cut into the grip.';
   return { name, weapon, icon, equipSlot: 'mainhand', stats: { attack: 4, ...bonus }, lore };
 }
-export function rewardText(r) {
+const trainingSlot = (id) => (id === 'ember1' ? 2 : id === 'ember2' ? 3 : 0);
+export function trainingReward(id) {
+  const slot = trainingSlot(id);
+  if (!slot || learned(slot)) return null;
+  return { slot, label: 'Learn ' + skills[slot].name, needs: learned(1) ? '' : 'Requires a basic hit or level 2' };
+}
+export function rewardText(r, id) {
+  const skill = trainingReward(id);
   const n = (v, word) => v && `${v} ${word}`;
   return [
     n(effectiveXP(r), 'XP'),
     n(rewardGold(r), 'gold'),
     r.firstWeapon && !progress().firstWeapon && firstWeapon().name,
     r.relic && r.relic[1],
+    skill && skill.label + (skill.needs ? ' (' + skill.needs + ')' : ''),
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,
-    r.rep && `${r.rep[1]} reputation with ${HOME_FACTIONS[r.rep[0]].name}`,
+    r.rep &&
+      (r.rep[0] === 'wardens' ? `${r.rep[1]} Warden reputation` : `${r.rep[1]} reputation with ${HOME_FACTIONS[r.rep[0]].name}`),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -345,6 +418,12 @@ export function questPlaces() {
     } else if (step.who) {
       const p = destination(step.who);
       list.push([p.x, p.y, q, true]);
+    } else if (step.type === 'watch') {
+      const site = watchTarget(signalCart());
+      if (site) list.push([site.x, site.y, q, false]);
+    } else if (step.type === 'timber' || step.type === 'repair') {
+      const site = step.type === 'timber' ? watchTree() : signalCart();
+      if (site) list.push([site.x, site.y, q, false]);
     } else if (step.at) list.push([step.at[0], step.at[1], q, false]);
   }
   return list;

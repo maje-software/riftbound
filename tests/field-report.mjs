@@ -26,6 +26,7 @@ try {
                 dt = 1 / 60,
                 a = D.peek().player;
               const { state, projectiles } = await import('/src/core/state.js');
+              const { learned } = await import('/src/player/training.js');
               const { enemies } = await import('/src/world/map.js');
               const { setSupport } = await import('/src/world/elevation.js');
               const { recoveryTime, gainXp } = await import('/src/player/progress.js');
@@ -57,7 +58,7 @@ try {
                   for (let t = 0; t < 1800; t += 15) {
                     D.aim(z.x, z.y);
                     const ready = [2, 1, 4, 3].find(
-                      (i) => state.skillCooldowns[i] <= 0 && a.energy >= D.peek().slots[0].skills[i].cost,
+                      (i) => learned(i) && state.skillCooldowns[i] <= 0 && a.energy >= D.peek().slots[0].skills[i].cost,
                     );
                     if (ready) D.cast(ready);
                     if (rotation === 'moving') {

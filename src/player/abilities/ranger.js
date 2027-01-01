@@ -4,7 +4,7 @@ import { cue } from '../cues.js';
 import { loadShot, weaponSignature } from '../../items/loadout.js';
 import { gear, curSlot, minions, mouseWorld, player, state } from '../../core/state.js';
 import { summon } from '../minions.js';
-import { shoot, foesNear, strike, stun, slow, flashFx } from '../strike.js';
+import { classShot, shoot, foesNear, strike, stun, slow, flashFx } from '../strike.js';
 import { addZone } from '../zones.js';
 
 const wolfDamage = (tal, power) => (8 + tal[1] * 5) * power;
@@ -44,6 +44,7 @@ export const ranger = [
         ...(scenery ? { site: scenery.id } : {}),
         damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * profile.power,
         skill: 0,
+        [classShot]: true,
         bloodBlade: player.bloodWeapon,
       },
     };

@@ -194,6 +194,7 @@ export function updateDowned(dt) {
   if (state.downedAge >= DOWNED_DURATION) resetPlayerAtSpawn();
 }
 export function endScreen() {
+  curSlot.patrol = null;
   if (state.deathSequence) return;
   dismount();
   curSlot.recap = {

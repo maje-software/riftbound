@@ -1,4 +1,5 @@
 // Summoned minions (the necromancer's dead, the ranger's wolf): following, choosing a target, attacking. Run by the host.
+import { patrolPrey } from './patrolCombat.js';
 import { canReach, groundPoint, spaceDistance } from '../combat/altitude.js';
 import { burst } from '../core/events.js';
 import { asPlayer, curSlot, minions, player, slotById, state } from '../core/state.js';
@@ -75,7 +76,8 @@ export function updateMinions(dt) {
       m.hitIn = Math.max(0, m.hitIn - dt);
       m.swing = Math.max(0, m.swing - dt);
       if (spaceDistance(m, player) > 900) placeNear(m, player.x, player.y, Math.cos(home) * 45, Math.sin(home) * 45);
-      const t = targetFor(m),
+      const echo = curSlot.patrol && patrolPrey(m),
+        t = echo || targetFor(m),
         goal = wayTo(m, t || { x: player.x + Math.cos(home) * 62, y: player.y + Math.sin(home) * 48 }),
         gx = goal.x,
         gy = goal.y,
@@ -90,7 +92,8 @@ export function updateMinions(dt) {
       } else if (goal === t && t && m.hitIn <= 0 && canReach(m, t, 'melee')) {
         m.hitIn = kind.every / (m.hunt > 0 ? 1.5 : 1);
         m.swing = 0.22;
-        strike(t, m.damage * (1 + talentGives('minion') / 100), 2, 'pet');
+        if (echo) curSlot.patrol.caught = true;
+        else strike(t, m.damage * (1 + talentGives('minion') / 100), 2, 'pet');
       }
     });
   }

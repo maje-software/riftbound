@@ -1,5 +1,6 @@
 // The same field book shows a doorstep conversation, the town register, or a side-by-side shared chest.
 import './townHall.css';
+import { BAG_LIMIT } from '../core/validation.js';
 import { bag, lootState } from '../core/state.js';
 import { pocketAt } from '../core/constants.js';
 import { houseAt, townAt, ranks, priceAt, towns } from '../world/towns.js';
@@ -23,6 +24,21 @@ export function selectStation({ k, prop }) {
   station = { k, prop };
   page = 0;
 }
+// A normal toast sits behind the field book. Keep replies with the open station,
+// including rejected actions that do not change the inventory or its version.
+export function stationReply({ station: key, text }) {
+  if (station?.k !== key) return;
+  station.reply = text;
+  station.until = performance.now() + 4300;
+  showReply();
+}
+function showReply() {
+  const label = document.querySelector('.townHall .registerTop small');
+  if (!label) return;
+  if (!label.dataset.title) label.dataset.title = label.textContent;
+  label.textContent = station.reply || label.dataset.title;
+  label.classList.toggle('reply', !!station.reply);
+}
 export function stationTitle() {
   return titles[station?.prop] || 'Town';
 }
@@ -42,7 +58,7 @@ const badge = (kind) => '<span class="seal" data-art="' + kind + '"></span>';
 const heading = (kind, label, title, description) =>
   '<div class="registerTop">' +
   badge(kind) +
-  '<div><small>' +
+  '<div><small role="status">' +
   label +
   '</small><h3>' +
   title +
@@ -242,7 +258,9 @@ function storage(box) {
       'Camp storage',
       'Click to move an item. Shift-click to move one tonic. Story items stay with their hero.',
     ) +
-    '<div class="ledgers bins"><div class="ledger"><div class="line"><b>Your bag</b><span>' +
+    '<div class="ledgers bins"><div class="ledger"><div class="line"><b>Your bag' +
+    (bag.length >= BAG_LIMIT ? ' · Full' : '') +
+    '</b><span>' +
     pager +
     '</span></div>' +
     stock(bag, box, true) +
@@ -263,6 +281,10 @@ export function refreshHall(el, hideTooltip, force = false) {
   const now = performance.now();
   if (!force && now < nextRefresh) return;
   nextRefresh = now + 130;
+  if (station.reply && now >= station.until) {
+    station.reply = '';
+    showReply();
+  }
   const { k, prop } = station;
   const box = chestAt(k);
   const changed =
@@ -284,4 +306,5 @@ export function refreshHall(el, hideTooltip, force = false) {
           : hall(townAt(k));
   el.innerHTML = '<div class="townHall">' + content + '</div>';
   fillBadges(el);
+  if (station.reply) showReply();
 }

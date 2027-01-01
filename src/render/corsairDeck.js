@@ -3,6 +3,7 @@ import { player, slots, state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { fleet } from '../world/privateers.js';
 import { berthAt, CHEST, PLANK, railing } from '../world/corsairDeck.js';
+import { drawShapes } from './shapes.js';
 import { drawCombat, drawParty } from './actors.js';
 import { art, floor } from './battlePaint.js';
 import { ctx as g, inView } from './canvas.js';
@@ -154,6 +155,7 @@ export function drawCorsairDeck() {
   chest(e, CHEST.x, CHEST.y);
   if (e && !e.hands.length) light(g, PLANK.x - 40, PLANK.y, 130, '#69ffe166');
   g.restore();
+  drawShapes(inView);
   drawCombat(inView);
   drawParty();
   g.restore();

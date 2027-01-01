@@ -16,7 +16,7 @@ import { asPlayer, enemyShots, player, state } from '../core/state.js';
 import { ahead, watchPlayers } from '../encounters/predict.js';
 import { soldierFell, soldiers } from '../encounters/war.js';
 import { approach, steerMob } from './mobs.js';
-import { awake } from './rest.js';
+import { awake, trackOpponent } from './rest.js';
 import { ROSTER } from './roster.js';
 import { grantCurrency } from '../items/loot.js';
 import { eliteDrops } from '../items/trophies.js';
@@ -520,6 +520,7 @@ export function updateElite(e, dt) {
   if ((m.think -= dt) <= 0) {
     m.think = 0.3;
     findFoe(e, m);
+    trackOpponent(e, m.slot);
   }
   // In the middle of a move.
   if (m.dash) {

@@ -152,6 +152,19 @@ export async function openPair({ classes = [], query = '&seed=12345', setup, dri
   }
 }
 
+// Start with the real guest profile, then wait for the host's legacy-kit change to replicate.
+export async function veteranGuest(host, guest) {
+  await guest.waitForFunction(async () => (await import('/src/core/state.js')).localSlot.progress.training?.v === 1);
+  const id = await guest.evaluate(() => __riftboundDebug.net().myId);
+  await host.evaluate(async (id) => {
+    const { veteranKit } = await import('/tests/veteran.mjs');
+    const slot = __riftboundDebug.peek().slots.find((s) => s.remote && s.id === id);
+    if (!slot) throw Error('Guest slot not found on host');
+    veteranKit(slot);
+  }, id);
+  await guest.waitForFunction(async () => !(await import('/src/core/state.js')).localSlot.progress.training);
+}
+
 // Pictures for the eye. SHOTS=1 puts them into the temporary folder of the system, SHOTS=<folder> into that folder.
 // Without SHOTS nothing is taken; no check may depend on them.
 const album = process.env.SHOTS === '1' ? path.join(os.tmpdir(), 'riftbound') : process.env.SHOTS;

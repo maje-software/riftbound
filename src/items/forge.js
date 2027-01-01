@@ -66,7 +66,7 @@ export const masterworkLock = (pattern, p) =>
   ownedMasterwork(pattern) ? 'Owned' : p.story?.done?.secondmoon ? '' : 'Quest required';
 export const craftLock = (tier, p) => (tier === 2 && !victories(p) ? 'Clear a dungeon or boss' : '');
 export const enchantLock = (it) => ((it.enchant || 0) >= MOST_ENCHANTS ? 'Fully enchanted' : '');
-export const canSalvage = (it) => !!it.equipSlot && salvageGold(it) > 0 && !it.effect && !it.order && !it.set;
+export const canSalvage = (it) => !!it.equipSlot && salvageGold(it) > 0 && !it.treasureId && !it.effect && !it.order && !it.set;
 // Compare exactly what a guest sees and keep the quote structured through transport.
 // The bag size also protects against a second click consuming an identical neighbour.
 export const salvageQuote = (it) => [bag.length, plain(compact(it))];

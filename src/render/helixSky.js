@@ -1,4 +1,5 @@
 // Seven moving vistas below the Helix. Static engravings are cached separately from the travelling machinery.
+import { decks } from '../world/helix.js';
 import { state } from '../core/state.js';
 import { hash2 as noise } from '../core/math.js';
 import { backdrop } from './viewCache.js';
@@ -227,7 +228,7 @@ export function helixSky(c) {
     i = c.deck,
     [top, mid, low, k] = palettes[i];
   const w = (1000 * W) / H;
-  const dx = ((cam.x + W / 2 - c.x + (c.index % 3) * 2800) * 1000) / H;
+  const dx = ((cam.x + W / 2 - decks[i][0].x) * 1000) / H;
   const dy = ((cam.y + H / 2 - 27800 - i * 3000) * 1000) / H;
   const wrap = (v, m) => ((v % m) + m) % m;
   // The hall paints an opaque disk above this sky. Its glass starts at

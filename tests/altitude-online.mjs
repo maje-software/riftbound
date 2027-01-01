@@ -1,6 +1,6 @@
 // Two live players on a mainland hillside. The same elevation rules drive movement, projectiles, casting and loot.
 import assert from 'node:assert/strict';
-import { openPair } from './browser.mjs';
+import { openPair, veteranGuest } from './browser.mjs';
 
 // Runs in both pages before the clock starts.
 const setup = (page) =>
@@ -16,6 +16,7 @@ const { host, guest, errors, close } = await openPair({
   setup,
 });
 try {
+  await veteranGuest(host, guest);
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.originLocked));
   // Select a real, unobstructed stretch with a climb and a clear line to the end of the lane.
   const route = await host.evaluate(async () => {

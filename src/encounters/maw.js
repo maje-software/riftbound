@@ -12,7 +12,8 @@ import { asPlayer, curSlot, enemyShots, player, slots, state } from '../core/sta
 import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { LEVEL_CAP, healthFor } from '../enemies/elites.js';
-import { dropRelic, bossRelic } from '../items/gear.js';
+import { awardTreasure, dropRelic, bossRelic } from '../items/gear.js';
+import { chapelFind } from '../items/raidTreasures.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { receiveHealing } from '../player/healing.js';
@@ -61,7 +62,7 @@ const hit = (k) => k * (110 + 9.5 * maw.level); // before defense
 
 // Spoken to everybody inside: [recorded line (assets/voice/seraphel-*.mp3), words].
 const LINES = {
-  enter: ['seek', 'Ask your question, child. But ask it carefully... the wind is listening.'],
+  enter: ['seek', 'You came to silence the choir. Come closer, love. Listen to who is singing.'],
   hall: ['choice', 'Two doors stand before you. Behind one is everything you want. Behind the other... everything you need.'],
   wake: ['thread', 'I see a thread of gold... running through a very dark cloth. That thread is you.'],
   phase2: ['grief', 'She is at peace. She asked me to tell you... the garden is in bloom.'],
@@ -258,6 +259,7 @@ function cantorFell(e) {
     killXp(e, 180);
     grantCurrency('lightMote', 2);
     receiveHealing(player.max * 0.5);
+    awardTreasure('mawChoir', e);
   });
   fightSfx('victory');
   speak(LINES.hall);
@@ -364,7 +366,7 @@ const PATTERNS = {
       wide = { x: b.x, y: b.y, r0: 290, r: A.r + 270 };
     for (let i = 0; i < 2 + (n > 2 ? 1 : 0); i++) {
       const inner = (i % 2 === 0) === first;
-      put(inner ? 'circle' : 'donut', { ...(inner ? near : wide), delay: 1.35 + i * 1.15, damage: hit(1) });
+      put(inner ? 'circle' : 'donut', { ...(inner ? near : wide), age: -1.15 * i, delay: 1.35, damage: hit(1) });
     }
     b.rooted = 3.4;
     return 3.2;
@@ -585,6 +587,7 @@ function seraphelFell(b) {
     grantCurrency('coin', 200);
     dropRelic(b, random(LIGHT_LOOT), simRng() < 0.04 ? 'Legendary' : simRng() < 0.2 ? 'Epic' : 'Rare');
     killXp(b, first ? 900 : 500);
+    if (!first) awardTreasure('maw', b);
     uiChanged('bag');
   });
   quake(30);
@@ -646,6 +649,7 @@ function sealBroken(e) {
   forEachInside('maw', () => {
     grantCurrency('coin', 28);
     receiveHealing(player.max * 0.25);
+    awardTreasure(chapelFind[e.variant], e);
   });
   const broken = MAW_CHAPELS.filter((q, i) => maw.seals & (1 << i)).length;
   tell(broken + '/4 SEALS · ' + (broken % 2 ? 'BREAK ONE MORE FOR AN EXTRA PILLAR' : 'AN EXTRA PILLAR WILL RISE'), 'victory');

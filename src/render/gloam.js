@@ -1,6 +1,6 @@
 // The Gloamspine: angular basalt, pools of ultraviolet light and two lantern roads, painted from the collision traces.
 import { spines, passes } from '../world/gloam.js';
-import { groundRanges, cloudRanges } from './ranges.js';
+import { groundRanges } from './ranges.js';
 import { arch } from '../world/umbrage.js';
 import { ctx, cam, W, H } from './canvas.js';
 import { SKY } from '../core/constants.js';
@@ -80,21 +80,20 @@ export function groundSpine(add) {
   groundRanges(add, spines, rock);
   for (const q of passes) if (vista(q.x, q.y)) add(q.y, pennants, q, liftOf(q));
 }
-// The crests that stand out of the clouds.
+// Storm light is visible from above. The peaks themselves are below cloud level.
 export function drawGloam() {
   const z = SKY;
   if (cam.x + W < 21600 || cam.x > 38200 || cam.y + H < z + 1500 || cam.y > z + 34000) return;
   const t = state.time;
   ctx.save();
   ctx.lineJoin = 'round';
-  cloudRanges(spines, z, (p) => crag('gloam', p.x, p.y + z, p.r));
   // A moving band of stormlight remains visible on the other side of a cloud transition.
   for (const arm of spines)
     for (let i = 1; i < arm.length; i++) {
       const p = arm[i],
         q = arm[i - 1];
       if (!vista(p.x, p.y + z)) continue;
-      // A dry crest poking out above the clouds, with lightning running across its base.
+      // Lightning flickers across the clouds.
       const y = p.y + z - 43,
         sway = 19 * Math.sin(t + 2 * i),
         u = (p.x + q.x) * 0.5;

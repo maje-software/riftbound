@@ -32,7 +32,7 @@ page.on('console', (m) => {
 await page.goto(base + '?seed=12345&manual', { waitUntil: 'load' });
 
 const t0 = Date.now();
-const result = await page.evaluate(() => {
+const result = await page.evaluate(async () => {
   const D = window.__riftboundDebug,
     P = D.peek(),
     dt = 1 / 60,
@@ -168,6 +168,7 @@ const result = await page.evaluate(() => {
   const checks = {};
 
   D.start();
+  (await import('/tests/veteran.mjs')).veteranKit();
   label = 'spawn area';
   step(45, both(fighterFor(S1, around(350, 0)), fighterFor(S2, around(300, 60))));
 

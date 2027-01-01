@@ -1,4 +1,6 @@
 // Greaves, feet and vambraces are attached to the same joints that solve for the terrain and weapon grip.
+import { sleeveFold } from './roadKit.js';
+import { descending } from '../world/descent.js';
 import { guardPlate } from './goldwork.js';
 import { legChain } from './kinematics.js';
 const ink = '#160f20';
@@ -19,7 +21,8 @@ export function boots(g, b, v) {
   for (const s of rig.dy * rig.step > 0 ? sides : reverse) {
     if (rig.ride && !rig.ride.vertical && s !== rig.dir * rig.ride.dir) continue;
     const { hip, kneeX, kneeY, dx, dy, ground, swing, roll } = legChain(v, s);
-    if (!a.alt && !a.mount && !a.portraitStill && !a.fallT && !a.jumpT) oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
+    if (!a.alt && !a.mount && !a.portraitStill && !a.fallT && !descending(a) && !a.jumpT)
+      oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
     g.lineCap = 'round';
     g.beginPath();
     g.moveTo(hip, rig.y - 2);
@@ -113,6 +116,7 @@ export function sleeve(g, b, v, s, hand, elbowX, elbowY) {
   const cap = ramp(-5, 0, 10, 2, ink, v.cloth, kit.chest?.light || '#c5b39a', v.cloth, ink);
   p(cap, [-4, 0, -3, -3, 2, -4, 5, -1, 4.7, 9, 2, 11, -5, 9], ink, 1);
   p(upper ? v.uniform : '#d1ba92', [-5, 6, 5, 7, 5, 10, -5, 9], ink, 0.85);
+  if (kit.chest && !upper && !kit.shoulders) sleeveFold(g, b, v, s);
   g.restore();
   g.translate(hand.x, hand.y);
   g.rotate(Math.atan2(elbowX - hand.x, hand.y - elbowY));

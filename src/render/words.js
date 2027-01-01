@@ -6,7 +6,7 @@ const SHARP = 2,
 // What was painted before the game's own letters had arrived is in others: paint it again.
 document.fonts.addEventListener('loadingdone', () => pictures.clear());
 // The words centred on x, their letters standing on y. style: { font, size, edge, width }; every font keeps to one edge.
-export function word(text, x, y, style, fill) {
+export function wordPicture(text, style, fill) {
   const key = `${style.font}|${style.width}|${fill}|${text}`;
   let picture = pictures.get(key);
   if (!picture) {
@@ -29,5 +29,9 @@ export function word(text, x, y, style, fill) {
     if (pictures.size >= 300) pictures.delete(pictures.keys().next().value);
     pictures.set(key, (picture = { canvas, w, h, up }));
   }
+  return picture;
+}
+export function word(text, x, y, style, fill) {
+  const picture = wordPicture(text, style, fill);
   ctx.drawImage(picture.canvas, x - picture.w / 2, y - picture.up, picture.w, picture.h);
 }

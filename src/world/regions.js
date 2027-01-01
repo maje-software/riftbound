@@ -26,6 +26,13 @@ export const SOUTH_BLEND = 1800,
   NORTH_BLEND = 1400,
   FOREST_FROM = far(950),
   FOREST_TO = far(2300);
+// Emberwatch occupies the western spur of the plains. Keep the clearing in
+// world coordinates, including the bends of the north and east curtain.
+export function forestEdge(x, y, warped) {
+  if (x >= 10900 || y < 3900 || y > 9950) return warped;
+  const clearing = (1 - terrainSmooth(8250, 10900, x)) * (1 - terrainSmooth(1760, 2980, Math.abs(y - 6964)));
+  return warped - clearing * Math.max(0, warped - FOREST_FROM + 100);
+}
 // The Southern Reaches, below SOUTHLANDS: Gullrest Isle's sea | Ashfall Vale | Cairnmoor | Thornglade | the Crooked Claw's sea.
 // SOUTH_SPLITS are the borders between them (west to east); their own, gentler warp keeps the two seas' borders off the land.
 export const SOUTH_SPLITS = [10600, 23600, 36400, 50000],
@@ -48,7 +55,7 @@ export function regionWeights(x, y) {
     e = terrainSmooth(marchBorder - TRANSITION, marchBorder + TRANSITION, xx),
     south = terrainSmooth(southBorder - SOUTH_BLEND, southBorder + SOUTH_BLEND, yy),
     north = 1 - terrainSmooth(ABYSS_BORDER - NORTH_BLEND, ABYSS_BORDER + NORTH_BLEND, yy),
-    forest = terrainSmooth(FOREST_FROM, FOREST_TO, xx);
+    forest = terrainSmooth(FOREST_FROM, FOREST_TO, forestEdge(x, y, xx));
   return [
     old * (1 - a) * (1 - south) * (1 - north) * (1 - forest),
     old * (1 - a) * (1 - south) * (1 - north) * forest,
@@ -97,10 +104,12 @@ const highBasin = { ...regions[3], name: 'Shadow Wastes' };
 export function regionAt(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
   if (depth(x, y) < 1) return highBasin;
-  let xs = x;
+  let xs = x,
+    forest = x;
   if (bordersLive) {
     const dx = regionWarp(x, y);
     xs = x + SOUTH_WARP * dx;
+    forest = forestEdge(x, y, x + dx);
     y += crossWarp(x);
     x += dx;
   }
@@ -122,7 +131,7 @@ export function regionAt(x, y) {
               ? regions[3]
               : y < ABYSS_BORDER
                 ? regions[2]
-                : x < plainsBorder
+                : forest < plainsBorder
                   ? regions[0]
                   : regions[1];
 }

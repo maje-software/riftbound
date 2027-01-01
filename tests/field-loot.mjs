@@ -184,7 +184,49 @@ try {
       bag.at(-1) === second && !localSlot.progress.pendingItems && bag.length === BAG_LIMIT,
       'held reward lost or duplicated',
     );
-    return { drops: count, quest: q.title, effects: 4, sounds: samples.size };
+    // A permanent rolled item is still a manual pickup after a restart. Rebuild the pile
+    // separately from live coordinates, ignoring temporary kit, quest notes and draughts.
+    const { dropPattern, dropRelic } = await import('/src/items/gear.js');
+    const { restoreHero } = await import('/src/save/hero.js');
+    const { returnPrizes } = await import('/src/items/field.js');
+    const a = dropRelic(player, equipmentBases[2], 'Epic');
+    const b = dropPattern(player, equipmentBases[1], 'Rare');
+    a.lore = 'A named prize.';
+    dropPattern(player, equipmentBases[0], 'Rare', true);
+    const permanent = JSON.stringify([a, b]);
+    const snapshot = heroData();
+    const stored = readHero(JSON.stringify(snapshot));
+    check(
+      JSON.stringify(stored?.earnedDrops) === permanent && !stored.progress.unclaimed,
+      'saved temporary items, lost a roll or stored positions',
+    );
+    for (const corrupt of [
+      [a, a],
+      [second], // The first pending item was popped to make room for this one.
+      [{ ...a, stats: { attack: 'bad' } }],
+      [{ ...a, id: 'item_potion_001' }],
+      [{ ...a, equipSlot: 'missing' }],
+      [{ ...a, id: 'shadow_relic_' + (state.expansionItemId + 1) }],
+    ]) {
+      check(
+        !readHero(JSON.stringify({ ...snapshot, earnedDrops: corrupt })),
+        'invalid or duplicate prize accepted ' + JSON.stringify(corrupt),
+      );
+    }
+    restoreHero(stored);
+    returnPrizes(stored.earnedDrops);
+    returnPrizes(stored.earnedDrops);
+    check(!takeNearby() && JSON.stringify(heroData().earnedDrops) === permanent, 'full bag lost or duplicated a prize');
+    bag.splice(-2);
+    check(
+      takeNearby() &&
+        !takeNearby() &&
+        [a, b].every((it) => bag.slice(-2).some((found) => JSON.stringify(found) === JSON.stringify(it))),
+      'lost or changed a recovered prize',
+    );
+    returnPrizes(stored.earnedDrops);
+    check(!heroData().earnedDrops && !takeNearby(), 'picked gear was queued again');
+    return { drops: count, quest: q.title, effects: 4, sounds: samples.size, recovered: 2 };
   });
   assert.deepEqual(errors, []);
   console.log(result);

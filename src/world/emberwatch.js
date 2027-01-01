@@ -1,4 +1,6 @@
 // Emberwatch, the starting area around the clearing where every hero wakes: cottages, a palisade, a campfire, a warden.
+import { blockAt, worked } from './earthworks.js';
+import { plainsBorder } from '../core/constants.js';
 import { personById } from '../quests/people.js';
 import { landClear, onRoad, roads } from './city.js';
 import { addWall, collides, forgetTrees, freeSpot } from './collision.js';
@@ -7,7 +9,7 @@ import { ledgeAt, setSupport, terrainZ, throatHill } from './elevation.js';
 import { atGate } from './expeditions.js';
 import { respawnPoint, easyMob, enemies, fellTrees, mobAt, npcs, traders } from './map.js';
 import { refugeAt } from './refuges.js';
-import { regionAt } from './regions.js';
+import { regionAt, regionWarp } from './regions.js';
 import { districtAt, districts } from './relief.js';
 
 // The district: its name shows on the screen and the map, and it has its own music (audio/music.js, theme 'ember').
@@ -16,6 +18,32 @@ export const cottages = [],
   stakes = [],
   towers = [];
 export const campfire = { x: 0, y: 0 };
+// Survey the lane once, before recovering any player plots. A new wall redirects the
+// cart to the next open site on both host and guest, without displacing that wall.
+const cartSites = [];
+export function setupSignalCart(props) {
+  const { x, y } = respawnPoint;
+  cartSites.length = 0;
+  for (const [dx, dy] of [
+    [315, 28],
+    [320, -45],
+    [184, -168],
+    [146, -235],
+    [143, 86],
+    [206, 162],
+    [116, -78],
+  ]) {
+    const cx = x + dx,
+      cy = y + dy;
+    if (collides(cx, cy, 56) || props.some((p) => Math.abs(p.x - cx) < 77 && Math.abs(p.y - cy) < 72)) continue;
+    cartSites.push(setSupport({ x: cx, y: cy }));
+  }
+  // Last resort for a completely built-over yard, in the protected waystone apron.
+  cartSites.push(setSupport({ x: x + 74, y: y - 46 }));
+}
+export function signalCart() {
+  return cartSites.find((o) => !worked(o.x, o.y) && !blockAt(o.x, o.y, 48)) || cartSites.at(-1);
+}
 // Keep the opening hunt separate from wild wolves without changing creature saves or snapshots.
 export const watchPack = new WeakSet();
 // Offsets from the clearing: [dx, dy, width, height].
@@ -127,6 +155,12 @@ function outerWatch(sx, sy) {
 // Place each crew together just beyond the watch's beast hunt. Search outwards from its trail
 // after all other sites have settled, so it never rerolls a tree, chest or existing enemy.
 export const forestCrews = [];
+// Use the original woodland edge for patrols. The clearing now shares the plains
+// palette, but the farmland farther west must stay outside the ambush range.
+function greenwood(x, y) {
+  const region = regionAt(x, y).id;
+  return region === 'forest' || (region === 'plains' && x + regionWarp(x, y) >= plainsBorder);
+}
 export function setupForestBandits(outposts) {
   for (const [dx, dy] of [
     [180, -1810],
@@ -147,12 +181,7 @@ export function setupForestBandits(outposts) {
       if (
         crew.some(
           ([x, y]) =>
-            regionAt(x, y).id !== 'forest' ||
-            districtAt(x, y) ||
-            refugeAt(x, y, 265) ||
-            atGate(x, y) ||
-            ledgeAt(x, y) ||
-            !worldClear(x, y),
+            !greenwood(x, y) || districtAt(x, y) || refugeAt(x, y, 265) || atGate(x, y) || ledgeAt(x, y) || !worldClear(x, y),
         )
       )
         continue;
@@ -195,8 +224,7 @@ function populateTrails(outposts) {
       const x = Math.round(sx + dx + d * Math.cos(a)),
         y = Math.round(sy + dy + d * Math.sin(a));
       const district = districtAt(x, y);
-      if (!road && (zone === EMBERWATCH ? (district && district !== zone) || regionAt(x, y).id !== 'forest' : district !== zone))
-        continue;
+      if (!road && (zone === EMBERWATCH ? (district && district !== zone) || !greenwood(x, y) : district !== zone)) continue;
       if (Math.hypot(x - sx, y - sy) < (fort ? 1600 : zone === EMBERWATCH ? 990 : 805)) continue;
       if (road && (!onRoad(x, y, 90) || onRoad(x, y, 4) || district?.level > 1)) continue;
       if (!clear(x, y, r) || (!road && onRoad(x, y, r))) continue;

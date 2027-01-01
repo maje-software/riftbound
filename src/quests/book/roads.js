@@ -17,12 +17,15 @@ export const ROADS = [
     prologue: true,
     level: 1,
     intro: [
-      'That little bird led me to you. You weren’t breathing. Then she sang, and you were.',
-      'Welcome to Emberwatch. See those tracks by the storehouse? The wolves took a ham. The bandits took the door.',
-      'Drive off six threats around the camp. Stay close to the fire if it goes badly.',
+      'I know that tune. Lark only sings it for people she’s brought back.',
+      'The storm put out every watchfire but this one. Wolves got past the cottages. Bandits followed.',
+      'Drive off six of them and come back to me. My fire will heal you once you’re clear.',
     ],
-    steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six threats around Emberwatch' }],
-    outro: ['Good. That’s the first night in a week I won’t have to sit up with a torch.', 'You’ll want a decent meal. Here.'],
+    steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Defeat 6 wolves or bandits near the cottages' }],
+    outro: [
+      'Our last patrol went out to light the other fires. We lost sight of their cart in the rain.',
+      'I’m keeping this one burning until they do.',
+    ],
     reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['wardens', 150] },
   },
   {
@@ -33,21 +36,27 @@ export const ROADS = [
     level: 2,
     needs: ['ember1'],
     intro: [
-      'The rain gets into everything here. If the fire goes out at night, the things in the Hollow come right up to the cottages.',
-      'There are bundles of kindling under the tarps by the old woodcutter’s stumps, east of the camp. Bring me five.',
+      'A scout found the patrol cart east of our fire. There’s a red feather tied to the wheel. My husband’s mark.',
+      'The signal basket’s broken. Split some dry wood from the heart of a tree and mend it for me.',
+      'Light the cart. If he’s still out there, the north wall will answer.',
     ],
     steps: [
       {
-        type: 'gather',
-        at: [far(1780) + 617, far(2010) - 62],
-        spread: 260,
-        count: 5,
-        look: 'kindling',
-        text: 'Bring five bundles of dry kindling',
+        type: 'timber',
+        text: 'Use Build → Gather to fell one tree for kindling',
+        journal:
+          'Hold on the trunk until the tree falls. Everyone shares the timber. Each of you needs to cut your own kindling.',
+      },
+      {
+        type: 'repair',
+        text: 'Mend and light the cart with the red feather, east of the fire',
+        journal: 'Look for a red feather tied to a broken wheel. Stand by the cart and interact to mend the signal basket.',
+        notice: 'KINDLING READY · FIND THE CART WITH THE RED FEATHER',
       },
     ],
-    outro: ['That will last us the week. Thank you.', 'Here, this was my husband’s. It’s better used than hanging on a nail.'],
-    reward: { xp: 12, coin: 6, relic: ['offhand', 'Hale’s Old Lantern', 'Common'], rep: ['wardens', 150] },
+    report: 'The north wall answered. Take the news to Hale.',
+    outro: ['Did you see that light on the palisade? He’s alive.', 'Take our little lantern. I know my way home.'],
+    reward: { xp: 12, coin: 6, relic: ['trinket', 'Hale’s Old Lantern', 'Common'], rep: ['wardens', 150] },
   },
   {
     id: 'ember3',

@@ -4,7 +4,7 @@ import { player, slots, curSlot, state } from '../core/state.js';
 import { NET } from '../core/session.js';
 import { burst, emit, toast, gameSfx } from '../core/events.js';
 import { engaged, inFight } from '../encounters/rules.js';
-import { around, chop, scenery, salvageOf } from '../world/breakables.js';
+import { around, chop, scenery, salvageOf, shelterGrovePlots } from '../world/breakables.js';
 import { collides, rockNear } from '../world/collision.js';
 import { inCave, mouths, veins } from '../world/caves.js';
 import { inBasin } from '../world/citadel.js';
@@ -26,7 +26,7 @@ import { people } from '../quests/people.js';
 import { chestAt } from '../world/coffers.js';
 import { houseAt, nextTrade, residents, trades } from '../world/towns.js';
 import { nearbyResident, openStation } from './settle.js';
-import { price, plans, kit, reach, pace, listSupplies, yieldAt, blueprints } from '../world/plans.js';
+import { price, plans, kit, reach, pace, listSupplies, yieldAt, seam, blueprints } from '../world/plans.js';
 import {
   TILE,
   ROW,
@@ -50,6 +50,8 @@ import {
   MAT,
 } from '../world/earthworks.js';
 import { mayCast } from './ready.js';
+import { cutKindling } from '../quests/journey.js';
+import { practise, tradeSkill, yieldBonus } from './gathering.js';
 import { teleportTo } from './teleport.js';
 
 const times = new WeakMap();
@@ -108,8 +110,8 @@ function siteAt(x, y) {
     best = 1;
   around(x, y, 195, (o) => {
     if (!o.hp || o.retired || o.powder) return;
-    const h = o.tree ? 75 * o.tree.scale : 20;
-    const score = Math.hypot((x - o.x) / (o.r + 14), (y - o.y + h * 0.6) / (h + 8));
+    const h = o.tree ? 94 * o.tree.scale : 20;
+    const score = Math.hypot((x - o.x) / (o.r + (o.tree ? 27 : 14)), (y - o.y + h * 0.6) / (h + 8));
     if (score < best) {
       site = o;
       best = score;
@@ -122,36 +124,49 @@ export function orderAt(op, x, y) {
     const site = siteAt(x, y);
     if (site) return { op, site: site.id };
   }
-  if (op === 'pick') {
+  if (op === 'pick' || op === 'axe') {
     const k = keyAt(x, y);
-    const rock = rockNear(x, y, 24) || rockNear(midX(k), midY(k), 24);
-    if (rock) return { op, rock: rock.rockId };
+    const rock = rockNear(x, y, 24) || rockNear(x, y + 26, 25) || (op === 'pick' && rockNear(midX(k), midY(k), 24));
+    if (rock) return { op: 'pick', rock: rock.rockId };
   }
   if ((op === 'pick' || op === 'axe') && y > 32000 && y < 52000) {
     const o = onIsle(x, y, op === 'axe');
     if (o) return { op, rock: isleId + isleProps.indexOf(o) };
+    const boulder = op === 'axe' && onIsle(x, y, false);
+    if (boulder) return { op: 'pick', rock: isleId + isleProps.indexOf(boulder) };
   }
   const k = keyAt(x, y);
   return { op, k, was: stamp(k), rank: stores.rank };
 }
 const bad = (error) => ({ error });
 const limits = (x, y) => !inRange(x, y) || pocketAt(x, y) !== pocketAt(player.x, player.y);
+function cuts() {
+  return 2 + stores.rank + (tradeSkill('axe').rank >= 2 ? 1 : 0);
+}
+function supplies(op, gain) {
+  const total = { ...gain };
+  for (const [key, n] of Object.entries(yieldBonus(op, gain))) total[key] += n;
+  return listSupplies(total);
+}
 function harvest(a) {
   const { op, site, rock } = a;
   if (Number.isInteger(site) && op === 'axe') {
     const o = scenery[site];
     if (!o?.hp || o.retired || o.powder || o.burn) return bad('Find fresh timber or a crate');
     if (limits(o.x, o.y)) return bad('Move closer');
-    return { at: o, site: o, label: (o.tree ? 'Fell tree' : 'Break ' + o.kind) + ' · ' + o.hp + '/' + o.max };
+    const hits = Math.ceil(o.hp / cuts());
+    const gain = salvageOf(o);
+    const yieldText = o.tree ? supplies(op, gain) : listSupplies(gain);
+    return { at: o, site: o, label: yieldText + ' · ' + hits + (hits === 1 ? ' swing' : ' swings') };
   }
-  if (!Number.isInteger(rock) || rock < 0 || taken(rock)) return bad('Aim at a tree, crate or urn');
+  if (!Number.isInteger(rock) || rock < 0 || taken(rock)) return bad('Aim at a tree, rock, crate or urn');
   const island = rock >= isleId,
     o = island ? isleProps[rock - isleId] : obstacles[rock];
   if (!o || o.hidden || limits(o.x, o.y)) return bad('Move closer');
   const wood = island && ['tree', 'palm', 'driftwood'].includes(o.kind);
   if (op !== (wood ? 'axe' : 'pick') || (island && !wood && o.kind !== 'rock')) return bad('Choose a matching tool');
   const gain = wood ? { wood: 6 } : { stone: 4, iron: stores.rank === 2 ? 2 : 1 };
-  return { at: o, gain, rock, label: listSupplies(gain) };
+  return { at: o, gain, rock, label: supplies(op, gain) };
 }
 function canCarve(x, y) {
   // A sliver of natural floor may fit the cursor but not a walking hero. Cut through that lip too.
@@ -194,6 +209,17 @@ function dismantle(c) {
   };
 }
 const soil = { soil: 1 };
+function oreYield(op, gain) {
+  return op === 'pick' && (gain.iron || gain.crystal) ? supplies(op, gain) : listSupplies(gain);
+}
+// Survey only unworked seams in a legal dig. Replacing dirt does not regenerate deposits.
+export function prospect(k) {
+  const depth = tile(k)?.depth || 0;
+  for (let n = Math.max(3, depth + 1); n <= 4; n++) {
+    const type = seam(k, n);
+    if (type !== 'stone') return { type, depth: n };
+  }
+}
 function earth(op, c, k, x, y, solid) {
   const level = c?.level || 0,
     depth = c?.depth || 0;
@@ -202,7 +228,7 @@ function earth(op, c, k, x, y, solid) {
     if (op !== 'pick' || y < DEEP || !canCarve(x, y)) return bad('Solid landmark or water');
     if (!sides.some((d) => inCave(midX(k + d), midY(k + d), 4))) return bad('Start at an open tunnel face');
     const gain = yieldAt(k, 5);
-    return { delta: { tunnel: true }, gain, label: 'Tunnel · ' + listSupplies(gain) };
+    return { delta: { tunnel: true }, gain, label: 'Tunnel · ' + oreYield(op, gain) };
   }
   if (op === 'rake' && !level) return bad('Already at the original grade');
   if (op === 'fill' || (op === 'rake' && level < 0)) {
@@ -212,10 +238,12 @@ function earth(op, c, k, x, y, solid) {
   if (level === -4) return bad(y < DEEP ? 'Bedrock · fit a shaft here' : 'Bedrock · tunnel sideways');
   const next = level - 1;
   const gain = next < -depth ? yieldAt(k, -next) : soil;
+  const vein = op === 'pick' && prospect(k);
+  const survey = vein && vein.depth > -next ? ' · ' + vein.type + ' at ' + vein.depth : '';
   return {
     delta: { level: next, depth: Math.max(depth, -next) },
     gain,
-    label: (next < 0 ? 'Layer ' + -next + '/4' : 'Lower to ' + next) + ' · ' + listSupplies(gain),
+    label: (next < 0 ? 'Layer ' + -next + '/4' : 'Lower to ' + next) + ' · ' + oreYield(op, gain) + survey,
   };
 }
 function planCottage(k, plots) {
@@ -310,8 +338,11 @@ export function build(a) {
   player.swordSwing = 0.24;
   if (work.site) {
     const o = work.site;
-    chop(o, 2 + stores.rank);
-    if (!o.hp) work.gain = salvageOf(o);
+    chop(o, cuts());
+    if (!o.hp) {
+      work.gain = salvageOf(o);
+      if (o.tree) cutKindling();
+    }
   } else {
     if (work.cost) payMaterials(work.cost);
     if (work.gain) deposit(work.gain);
@@ -334,6 +365,9 @@ export function build(a) {
         if (work.pair) change(k + BELOW, work.pair);
         realign(k);
       }
+      // A trunk on a plot edge can miss every tile-centre collision check.
+      // Give a finished building the same clearance as it gets on campaign restore.
+      if (work.plots || work.delta?.prop || work.delta?.base) shelterGrovePlots();
       for (const h of residents())
         if (!h.problem && !previous.has(h.bed.k)) {
           const { x, y } = h.route[0];
@@ -349,7 +383,13 @@ export function build(a) {
     else if (op === 'pick' || op === 'stonewall' || op === 'pave') name = 'quarry';
     emit({ type: 'sfx', name, kind: 'crate', x, y });
   }
-  emit({ type: 'craft', x, y, op, label: work.gain ? '+' + listSupplies(work.gain) : '' });
+  const gain = work.gain;
+  let label = gain ? '+' + listSupplies(gain) : '';
+  if (gain && (work.site?.tree || work.rock != null || (op === 'pick' && (gain.iron || gain.crystal)))) {
+    deposit(yieldBonus(op, gain));
+    label = '+' + supplies(op, gain) + practise(op);
+  }
+  emit({ type: 'craft', x, y, op, label });
   burst(x, y - 5, op === 'pick' ? '#aed7e5' : '#ffcd80', 7);
 }
 export function fitting() {

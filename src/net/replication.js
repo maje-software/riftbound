@@ -141,7 +141,7 @@ export function netStart() {
         netBadge();
         if (again) return netHostReturned(m.peers);
         showRoomInfo();
-        lobbyStartButton(true, 'ENTER THE HOLLOW');
+        lobbyStartButton(true, localSlot.avatar.originLocked ? 'CONTINUE ADVENTURE' : 'ENTER EMBERWATCH');
       },
       onMessage: netHostReceive,
       onPeerLeave: netHostPeerLeft,

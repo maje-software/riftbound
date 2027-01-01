@@ -1,7 +1,10 @@
 // How Emberwatch looks: thatched cottages, the palisade and its watchtowers, the campfire, smoke and lantern light.
+import { addPatrol, addMemorial } from './patrol.js';
+import { patrolId } from '../quests/book/patrol.js';
 import { atelier, tradeLights, chimneySmoke, cottage as paintHome, flueOf } from './hamlets.js';
-import { state } from '../core/state.js';
-import { EMBERWATCH, banditCamps, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
+import { localSlot, player, state } from '../core/state.js';
+import { EMBERWATCH, banditCamps, campfire, cottages, signalCart, stakes, towers } from '../world/emberwatch.js';
+import { drawAnswer, drawSignalCart } from './signalCart.js';
 import { ctx, inView } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
 import { depthSource, liftOf } from './depth.js';
@@ -201,6 +204,7 @@ export function setupEmberwatchLooks() {
     tower = (o) => {
       drawSprite(art.tower, o.x, o.y);
       light(ctx, o.x + 14, o.y - 91, 24 + Math.sin(state.time * 4 + o.y) * 3, '#ffb24499');
+      drawAnswer(o);
     };
   depthSource((add) => {
     for (const site of banditCamps)
@@ -209,7 +213,12 @@ export function setupEmberwatchLooks() {
     art ??= bake();
     for (const c of cottages) if (inView(c.x, c.y, 340)) add(c.y, cottage, c, liftOf(c));
     for (const o of stakes) if (inView(o.x, o.y, 60)) add(o.y, stake, o, liftOf(o));
-    for (const o of towers) if (inView(o.x, o.y, 140)) add(o.y, tower, o, liftOf(o));
+    for (const o of towers) if (inView(o.x, o.y, 250)) add(o.y, tower, o, liftOf(o));
+    const cart = signalCart();
+    if (cart && inView(cart.x, cart.y, 210)) add(cart.y, drawSignalCart, cart, liftOf(cart));
+    if (localSlot?.patrol) addPatrol(add, localSlot.patrol);
+    else if (cart && inView(cart.x, cart.y, 230) && localSlot?.progress.story?.done?.[patrolId(player.classId)])
+      addMemorial(add, cart, player.classId);
     if (inView(campfire.x, campfire.y, 200)) add(campfire.y, drawFire, campfire, liftOf(campfire));
   });
 }

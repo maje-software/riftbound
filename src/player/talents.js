@@ -3,7 +3,7 @@
 // recomputed from them, so learning, resetting and loading can never leave anything behind.
 import { toast, uiChanged } from '../core/events.js';
 import { player, skills, slots, state } from '../core/state.js';
-import { engaged } from '../encounters/rules.js';
+import { personallyEngaged } from '../encounters/rules.js';
 import { treesOf } from './talentTrees.js';
 import { brandCost } from '../enemies/auras.js';
 
@@ -81,6 +81,8 @@ export function refundBlock(x, a = player) {
 }
 // Only the talent lockout can elapse during a solo talent pause. Never advance world
 // time or mutate foughtAt, which also controls mounting and other combat rules.
+// A stray mob fighting a guard (or another player) is not this hero's combat.
+// Personal attacks and damage refresh foughtAt. A raid still locks its participants.
 const waits = new WeakMap();
 function remaining(wait) {
   const credit = wait && wait.since === player.foughtAt ? wait.credit : 0;
@@ -94,7 +96,7 @@ export function talentPause(open) {
   }
   if (slots.length !== 1) return;
   const credit = prev && prev.since === player.foughtAt ? prev.credit : 0;
-  waits.set(player, { since: player.foughtAt, credit, open: true, combat: engaged() });
+  waits.set(player, { since: player.foughtAt, credit, open: true, combat: personallyEngaged() });
 }
 export function tickTalentPause(dt) {
   const wait = waits.get(player);
@@ -112,7 +114,7 @@ export function talentPauseHint() {
   return left ? 'Refunds and reset in ' + Math.ceil(left) + 's' : '';
 }
 function cannotRefund(verb) {
-  if (engaged()) return 'LEAVE COMBAT TO ' + verb + ' TALENTS';
+  if (personallyEngaged()) return 'LEAVE COMBAT TO ' + verb + ' TALENTS';
   const left = remaining(waits.get(player));
   if (left > 0) return verb + ' AVAILABLE IN ' + Math.ceil(Math.min(6, left)) + 's';
   return '';
@@ -155,7 +157,7 @@ export function trimTalents(level) {
 }
 // A free reset, but not in the middle of a fight.
 export function resetTalents() {
-  if (state.dead) return;
+  if (state.dead || state.downed) return;
   const busy = cannotRefund('RESET');
   if (busy) return toast(busy);
   player.talentRanks = {};

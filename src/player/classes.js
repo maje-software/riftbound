@@ -201,8 +201,8 @@ export const CLASS_DEFS = {
     cd: [0.6, 6, 9, 6, 3],
   },
 };
-// Each race has its own looks (render/hero.js: hair, ears, horns, fins…) and its own homeland, where a new
-// character of that race begins (world/homelands.js; land: its name). hair: the colours a head of hair may have.
+// Ancestry provides looks, bonuses and a homeland for older saves. New heroes meet in Emberwatch.
+// land is the name of the ancestral region. hair lists the available hair colours.
 // trim: the rim of its icons.
 export const RACE_DEFS = {
   human: {

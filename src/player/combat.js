@@ -1,4 +1,8 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { awardTreasure } from '../items/gear.js';
+import { fieldSource } from '../items/fieldTreasures.js';
+import { huntSource } from '../items/hunts.js';
+import { recordHunt } from '../items/heirlooms.js';
 import { mechDamage } from '../world/helix.js';
 import { claimEmber } from './rush.js';
 import { assistsFor, engageEnemy } from './assists.js';
@@ -35,12 +39,12 @@ import { classOf } from './origins.js';
 import { combatPower, killXp, recoveryTime, statTotals, setPieces } from './progress.js';
 import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
-import { dens, onBellFloor } from '../world/bellCaves.js';
+import { dens, onBellFloor, warming } from '../world/bellCaves.js';
 import { cows } from '../world/map.js';
 
 // Test the owner at impact too. A projectile, companion or lingering field can
 // reach into the arena while its player is still safe on the entrance stair.
-const inFight = (e, avatar) => e.kind !== 'hearthwyrm' || onBellFloor(dens[2], avatar);
+const inFight = (e, avatar) => e.kind !== 'hearthwyrm' || (!warming(e) && onBellFloor(dens[2], avatar));
 
 // A kill counts for the tasks and the god of everybody who is near. (Elites and residents: their own files do it.)
 function countKill(en) {
@@ -55,7 +59,7 @@ function countKill(en) {
         findEvidence(en);
       });
 }
-export function defeatEnemy(en) {
+export function defeatEnemy(en, bySoldier = false) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
@@ -70,8 +74,18 @@ export function defeatEnemy(en) {
     if (en.sami) reporting(null, en, () => bossSay('SAMI', 'Bury me… downwind.'));
     const xp = en.sami ? 45 : undefined;
     killXp(en, xp);
-    for (const ally of assistsFor(en)) if (inFight(en, ally.avatar)) asPlayer(ally, () => killXp(en, xp));
+    // Read the assist ledger once. The soldiers' fallback owner is not a player kill.
+    const source = bySoldier ? undefined : huntSource(en);
+    for (const ally of assistsFor(en))
+      if (inFight(en, ally.avatar))
+        asPlayer(ally, () => {
+          killXp(en, xp);
+          if (source) recordHunt(source);
+        });
     spawnLoot(en);
+    const sourceId = bySoldier ? undefined : fieldSource(en);
+    if (sourceId) awardTreasure(sourceId, en);
+    if (source) recordHunt(source);
     burst(en.x, en.y, '#a8fff0', 12);
     gameSfx('kill');
     if (en.kind === 'dogmonkey') recordMonkeyKill();

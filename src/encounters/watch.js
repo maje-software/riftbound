@@ -9,7 +9,7 @@ import { respawnOf, steerMob } from '../enemies/mobs.js';
 import { collides } from '../world/collision.js';
 import { setSupport } from '../world/elevation.js';
 import { provinces } from '../world/provinces.js';
-import { inStartingZone } from '../world/dawnGate.js';
+import { beyondCamp, inStartingZone } from '../world/dawnGate.js';
 import { prosperityLevel } from '../world/prosperity.js';
 import { enemies } from '../world/map.js';
 
@@ -131,7 +131,11 @@ function update() {
   while (watch.volleys.length && state.time - watch.volleys[0].at > 1.65) watch.volleys.shift();
   for (const p of provinces) {
     if (!slots.some((s) => Math.abs(s.avatar.x - p.x) < 1300 && Math.abs(s.avatar.y - p.y) < 1300)) continue;
-    if (p.kind === 'outpost' && !inStartingZone(p.x, p.y)) {
+    if (
+      p.kind === 'outpost' &&
+      !inStartingZone(p.x, p.y) &&
+      slots.some((s) => Math.abs(s.avatar.x - p.x) < 1300 && Math.abs(s.avatar.y - p.y) < 1300 && beyondCamp(s))
+    ) {
       const next = raids.get(p.id);
       if (next === undefined) raids.set(p.id, state.time + 3);
       else if (state.time >= next) {

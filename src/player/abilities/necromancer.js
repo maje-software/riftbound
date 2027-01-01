@@ -4,7 +4,7 @@ import { elementHit } from '../../combat/elements.js';
 import { quenchArea } from '../../world/breakables.js';
 import { player, skills, state } from '../../core/state.js';
 import { summon } from '../minions.js';
-import { flashFx, foesNear, shoot, slow, strike } from '../strike.js';
+import { classShot, flashFx, foesNear, shoot, slow, strike } from '../strike.js';
 import { addZone } from '../zones.js';
 
 const minionDamage = (tal, power) => (6 + tal[1] * 4) * power;
@@ -16,6 +16,7 @@ export const necromancer = [
       homing: 3.4,
       damage: player.shotDamage + tal[0] * 7 + tal[2] * 5,
       skill: 0,
+      [classShot]: true,
       ...(scenery ? { site: scenery.id, homing: 0 } : {}),
       bloodBlade: player.bloodWeapon,
     });

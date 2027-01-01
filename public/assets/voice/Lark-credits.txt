@@ -1,0 +1,12 @@
+Riftbound · Lark, the First Flight guide
+
+Original English dialogue. The voice is synthetic. Each phrase was rendered
+offline with Kokoro-82M v1.0 through kokoro-onnx, using a blend of the supplied
+voice styles af_heart (58%), bf_emma (20%) and af_bella (22%).
+
+The performance uses individually timed phrases, short pauses, de-essing,
+gentle compression, brief reflections and peak limiting. Captions are in
+src/ui/larkLines.js. The game plays the finished MP3 recordings locally.
+
+Speech model    https://huggingface.co/hexgrad/Kokoro-82M
+ONNX runtime    https://github.com/thewh1teagle/kokoro-onnx

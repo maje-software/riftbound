@@ -1,13 +1,17 @@
 // The HUD, derived from state about 10 times a second.
-import { building, updateBuilding } from './construction.js';
+import { lanternLead, paintLantern } from './patrol.js';
+import { building, buildingPrompt, updateBuilding } from './construction.js';
 import { setupFirstFlight, updateFirstFlight } from './firstFlight.js';
+import './training.css';
+import { learned, nextSkill, requirement } from '../player/training.js';
+import { ultimates } from '../player/ultimates.js';
 import { inAudience } from '../world/helix.js';
 import { decorateMenu } from './engraving.js';
 import { rushReady, rushWindow } from '../player/rush.js';
 import { otherLayer } from '../world/layers.js';
 import { placeHere } from './places.js';
 import { prettyKey, withKeys } from './bindings.js';
-import { safe, setText } from './html.js';
+import { compass, safe, setText } from './html.js';
 import { incomingShape } from '../combat/shapes.js';
 import { playSfx as alertSound } from '../audio/audio.js';
 import { renderRecap } from './recap.js';
@@ -15,18 +19,19 @@ import { updateStatusEffects } from './effects.js';
 import { spaceDistance } from '../combat/altitude.js';
 import { rawCooldown, recoveryTime, statTotals, progress } from '../player/progress.js';
 import { classOf } from '../player/origins.js';
-import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
+import { castCost } from '../player/spells.js';
+import { releaseReady } from '../player/abilities/hemomancer.js';
 
 import { districts } from '../world/relief.js';
 import { campaignHome } from '../world/homelands.js';
 import { tracking, follow, campaignLead } from './tracker.js';
 import { pin } from '../render/minimap.js';
-import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.js';
+import { setupRibbon, updateRibbon, destinations, refreshKeys, revealSkill } from './ribbon.js';
 import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { clamp, count } from '../core/math.js';
 import { freeFlight } from '../core/session.js';
 import { gear, localSlot, lootState, player, skills, slots, state, worldPaused } from '../core/state.js';
-import { costFactor, pathTalent, spentTotal } from '../player/talents.js';
+import { pathTalent, spentTotal } from '../player/talents.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
@@ -81,8 +86,7 @@ const purposeTitle = document.getElementById('qtitle'),
   purposeText = document.getElementById('qdesc');
 function campaignGoal() {
   const side = progress().war?.side;
-  // The starting area first: the tasks of one's own homeland (Warden Hale's at Emberwatch for humans, quests/book/homelands.js
-  // for the other races) lead to Hearthmere and the choice of a side.
+  // Follow Hale or the saved settlement’s elder to Hearthmere.
   const home = campaignHome();
   const first = !side && campaignLead();
   if (first) {
@@ -90,7 +94,10 @@ function campaignGoal() {
       giver = personById(first.giver).name;
     if (step) return [first.title, step.text + (step.count > 1 ? ` · ${story().on[first.id].have || 0}/${step.count}` : '')];
     if (ready(first)) return [first.title, `Done. Go back to ${giver}.`];
-    return [first.title, `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districts.find((o) => o.id === home)?.name || home}.`];
+    return [
+      first.title,
+      `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districts.find((o) => o.id === home)?.name || home}.`,
+    ];
   }
   if (!side)
     return [
@@ -114,8 +121,9 @@ function campaignGoal() {
 function sayPurpose({ goal, advice }) {
   const tracked = follow(pin), // before anything else: the pin follows its quest wherever the hero is
     quest = tracked && [tracked.num + ' · ' + tracked.q.title, tracked.text];
-  const [head, words] = goal || quest || advice || campaignGoal();
-  destinations(goal || advice ? null : campaignLead());
+  const lantern = paintLantern(!goal && lanternLead());
+  const [head, words] = goal || lantern || quest || advice || campaignGoal();
+  destinations(goal || advice || lantern ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
@@ -146,20 +154,20 @@ function dressSlot(u, i, cost, recovery) {
   b.querySelector('.skill-art').style.setProperty('background', emblem(card.icon) + ' center/cover', 'important');
   b.setAttribute('aria-label', card.label);
   const branch = path ? ` · ${pathTalent(i).name} · ${pathTalent(i).text}` : '';
-  b.dataset.tip = `${card.name} · ${card.note}  •  ${cost} Ember  •  ${recovery}s${branch}`;
+  b.dataset.tip = `${card.name} · ${card.note}  •  ${cost ? cost + ' Ember' : 'Free'}  •  ${recovery}s${branch}`;
 }
 // The brass rail shrinks on the simulation clock, so it pauses and expires with the combo.
 const gauge = document.getElementById('classGauge');
 let lastGauge = '';
 function updateGauge() {
   const shadow = player.classId === 'shadowstalker';
-  const visible = shadow || player.classId === 'warrior';
+  const ambush = shadow && player.opener && player.stealthUntil > state.time;
+  const visible = (shadow && (learned(4) || ambush)) || player.classId === 'warrior';
   if (gauge.hidden !== !visible) gauge.hidden = !visible;
   if (!visible) return;
   const limit = shadow ? 5 : 2;
   const left = (shadow ? player.edgeUntil : player.comboUntil) - state.time;
   const points = left > 0 ? (shadow ? player.edges : player.combo) || 0 : 0;
-  const ambush = shadow && player.opener && player.stealthUntil > state.time;
   const full = points === limit;
   const action = ambush ? 'Nightblades ×2.5' : !full ? '' : shadow ? 'Death Mark' : '360° Smash';
   const skill = shadow && !ambush ? 4 : 0;
@@ -178,16 +186,38 @@ function updateGauge() {
   }
   gauge.style.setProperty('--remaining', points ? Math.min(1, left / (shadow ? 10 : 3)).toFixed(3) : '0');
 }
+// This opens the spellbook. It is separate from the action buttons, so a preview cannot queue a cast.
+const preview = document.createElement('button');
+function updatePreview() {
+  const i = nextSkill();
+  if (i < 0) {
+    if (!preview.hidden) preview.hidden = true;
+    return;
+  }
+  const stamp = [i, player.classId, player.raceId, player.bodyId, gear.mainhand?.weapon].join('/');
+  if (!preview.hidden && preview.dataset.stamp === stamp) return;
+  preview.hidden = false;
+  preview.dataset.stamp = stamp;
+  preview.dataset.next = i;
+  const card = i === 5 ? { ...ultimates[player.classId || 'warrior'], icon: 5 } : skillCard(classOf(), i);
+  const when = requirement(i);
+  preview.querySelector('i').style.backgroundImage = emblem(card.icon);
+  preview.querySelector('b').textContent = card.name;
+  preview.querySelector('small').textContent = when;
+  preview.dataset.tip = card.name + ' · ' + (card.note || card.text) + ' · Open spellbook';
+  preview.setAttribute('aria-label', 'Preview ' + card.name + ' in spellbook. ' + when);
+}
 export function updateSkillHud() {
-  const haste = 1 + statTotals().haste / 100,
-    half = mastered() ? 0.5 : 1;
+  const haste = 1 + statTotals().haste / 100;
   refreshKeys(skillUI, building());
+  updatePreview();
   skills.forEach((sk, i) => {
-    const u = skillUI[i],
-      cd = state.skillCooldowns[i],
+    const u = skillUI[i];
+    if (!revealSkill(u.b, i)) return;
+    const cd = state.skillCooldowns[i],
       burst = releaseReady(i),
       empowered = !burst && rushReady(i),
-      cost = empowered ? 0 : sk.cost * costFactor(i) * half,
+      cost = castCost(i, empowered),
       shown = Math.round(cost * 10) / 10,
       slotState = burst ? 'ready' : cd > 0 ? 'cooling' : player.energy < cost ? 'no-energy' : 'ready';
     u.b.classList.toggle('rushReady', empowered);
@@ -222,7 +252,7 @@ export function updateSkillHud() {
       u.shade.style.setProperty('--recharge', shade);
       u.lastShade = shade;
     }
-    const xp = burst ? 'Release' : empowered ? 'Free · ½ CD' : shown + ' Ember';
+    const xp = burst ? 'Release' : empowered ? 'Free · ½ CD' : shown ? shown + ' Ember' : 'Free';
     if (xp !== u.lastXp) {
       u.xp.textContent = xp;
       u.lastXp = xp;
@@ -233,7 +263,7 @@ export function updateSkillHud() {
   const chain = document.getElementById('emberRush');
   const ready = rushReady(1);
   const left = (ready ? player.rushUntil : player.chainUntil) - state.time;
-  chain.toggleAttribute('hidden', !(left > 0) || state.dead || !!player.voyage);
+  chain.toggleAttribute('hidden', !(left > 0) || state.dead || !!player.voyage || !learned(1));
   if (!chain.hidden) {
     const line = ready ? 'Ember Rush  ·  Free skill  ·  ' + Math.ceil(left) + 's' : 'Ember Rush  ·  ' + player.embers + ' / 3';
     if (chain.textContent !== line) chain.textContent = line;
@@ -361,7 +391,9 @@ export function renderHud() {
   announceZone(place.zone);
   updateFlyHint();
   // Player stats, interaction hint. In co-op the world goes on behind an open window, where E answers something else.
-  const hint = state.talentsPaused ? '' : withKeys(interactHint());
+  const rawHint = state.talentsPaused ? '' : interactHint();
+  if (building()) buildingPrompt(rawHint);
+  const hint = withKeys(rawHint);
   setText(document.getElementById('hint'), hint);
   document.getElementById('hint').classList.toggle('show', !!hint);
   setText(document.getElementById('hptext'), `${Math.ceil(player.hp)} / ${player.max}`);
@@ -379,7 +411,7 @@ export function renderHud() {
 const tracker = document.createElement('div');
 let tracked = '';
 function updateTracker() {
-  const primary=tracking.id || (!player.surfaceId && campaignLead()?.id);
+  const primary = lanternLead()?.id || tracking.id || (!player.surfaceId && campaignLead()?.id);
   const list = activeQuests()
       .filter((q) => q.id !== primary)
       .slice(0, 4),
@@ -450,8 +482,7 @@ function renderPartyFrames() {
       .map((s) => {
         const a = s.avatar,
           hp = s.sim.dead ? 0 : Math.max(0, a.hp / a.max);
-        const bearing = Math.atan2(a.y - player.y, a.x - player.x);
-        const direction = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][(Math.round((bearing * 4) / Math.PI) + 8) % 8];
+        const direction = compass(a.x - player.x, a.y - player.y);
         const away = otherLayer(player, a);
         const location = away || direction + '  ' + Math.round(spaceDistance(a, player) / 10) + ' m';
         const status = s.sim.downed
@@ -480,6 +511,17 @@ export function setupHud() {
   tracker.id = 'tracker';
   document.getElementById('objectives').append(tracker);
   setupRibbon();
+  preview.id = 'nextSkill';
+  preview.type = 'button';
+  preview.hidden = true;
+  preview.innerHTML = '<i aria-hidden="true"></i><span>Up next</span><b></b><small></small>';
+  preview.onclick = () => {
+    openFrontPanel('spells');
+    const article = document.querySelector('#frontContent [data-ability="' + preview.dataset.next + '"]');
+    article?.focus({ preventScroll: true });
+    article?.scrollIntoView({ block: 'nearest' });
+  };
+  document.getElementById('signature').before(preview);
   setupFirstFlight();
   updateExpansionHud();
   frontHud.id = 'frontHud';

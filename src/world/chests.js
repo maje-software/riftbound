@@ -26,7 +26,7 @@ import { asPlayer, curSlot, player } from '../core/state.js';
 import { NET } from '../core/session.js';
 import { placeGateGuards } from '../encounters/dungeon.js';
 import { frontierSites } from '../encounters/frontier.js';
-import { addRelic, equipmentBases, rarityColors } from '../items/gear.js';
+import { awardTreasure, addRelic, equipmentBases, rarityColors } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { progress } from '../player/progress.js';
 import { landClear } from './city.js';
@@ -249,6 +249,7 @@ function awardChest(c) {
   gameSfx('loot');
   burst(c.x, c.y, rarityColors[rarity], 14 + t * 4);
   toast(grade.name.toUpperCase() + ' · ' + reward);
+  awardTreasure(rarity === 'Common' ? 'commonChest' : 'rareChest');
 }
 // The lid belongs to the host's world. Rewards and progress belong to its opener.
 export function chestOpened(c) {

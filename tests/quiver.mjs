@@ -11,6 +11,7 @@ try {
   await page.click('[data-class=ranger]');
   await startCampaign(page);
   const detail = await page.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = window.__riftboundDebug,
       P = D.peek();
     const { bag, gear, player, state, lootState, projectiles, stormZones, curSlot, mouseWorld } = await import(

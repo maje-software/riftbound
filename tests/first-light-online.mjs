@@ -1,8 +1,9 @@
 // Verify guest healing, party DPS, specialisation and dungeon ownership through the relay.
 import assert from 'node:assert/strict';
-import { openPair } from './browser.mjs';
+import { openPair, veteranGuest } from './browser.mjs';
 const { host, guest, errors, close } = await openPair({ classes: [null, 'hemomancer'] });
 try {
+  await veteranGuest(host, guest);
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.classId === 'hemomancer'));
   await guest.waitForSelector('#sworn [data-ally="1"]', { visible: true });
   // Grounded teammates see the reward and both trims. They never inherit flight.

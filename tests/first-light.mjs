@@ -42,6 +42,7 @@ try {
         boss = () => P.enemies.find((e) => e.kind === 'clockmaker' && e.hp > 0),
         slay = (e) => S.strike(e, 99999, 0);
       if (suite === 'Hemomancer') {
+        (await import('/tests/veteran.mjs')).veteranKit();
         await (async () => {
           const H = await import('/src/player/abilities/hemomancer.js'),
             c = H.crimson();
@@ -118,12 +119,20 @@ try {
           }
           test(end('ember1'), 'end');
           test(q('ember2'), 'accept dry wood');
-          for (const wood of J.gatherSpots(quest('ember2'), 0)) {
-            move(wood);
-            D.interact();
-            step();
+          const { watchTimber } = await import('/src/world/breakables.js');
+          const { signalCart } = await import('/src/world/emberwatch.js');
+          const tree = watchTimber().sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y))[0];
+          move(tree, 60);
+          for (let i = 0; i < 3 && tree.hp; i++) {
+            D.act({ type: 'build', op: 'axe', site: tree.id });
+            step(24);
             test(!C.state.dead && P.blood.state === 'hidden', 'unsafe wood');
           }
+          test(!tree.hp && J.stepOf(quest('ember2'))?.type === 'repair' && !end('ember2'), 'cart still broken');
+          move(signalCart(), 0, 35);
+          D.interact();
+          step();
+          test(!C.state.dead && P.blood.state === 'hidden', 'unsafe signal');
           test(end('ember2'), 'dry wood turnin');
           test(q('ember3'), 'road');
           J.talked(quest('ember3'));
@@ -154,7 +163,8 @@ try {
       }
       if (suite === 'Classes') {
         return await (async () => {
-          const O = await import('/src/player/origins.js'),
+          const { veteranKit } = await import('/tests/veteran.mjs'),
+            O = await import('/src/player/origins.js'),
             sig = await import('/src/player/signatures.js'),
             T = await import('/src/player/talentTrees.js');
           const list = [];
@@ -162,6 +172,7 @@ try {
           for (const id of Object.keys(T.TREES)) {
             a.originLocked = false;
             O.chooseOrigin(id, 'human', true);
+            veteranKit();
             a.level = 1;
             a.inv = 99;
             const dummy = P.enemies.find((e) => e.kind === 'stalker');

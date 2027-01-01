@@ -1,0 +1,118 @@
+/* Compact camp and settlement controls stay accessible beside the touch tools. */
+#campPlan header {
+  cursor: pointer;
+}
+#frontPanel .homeRoute {
+  display: flex;
+  margin-bottom: 8px;
+}
+#frontPanel .homeRoute button {
+  background: linear-gradient(#235152, #123038);
+  border-color: #7bc7af;
+  color: #d1ffed;
+}
+#hud #buildUse {
+  display: none;
+}
+@media (max-width: 700px), (max-height: 475px) {
+  #hud #campPlan:not([hidden]) {
+    display: block;
+    z-index: 5;
+    width: min(260px, calc(100vw - 18px));
+    padding: 5px 9px 8px;
+    top: 6px;
+    right: 7px;
+    transform: none;
+    max-height: max(48px, calc(100vh - 175px));
+    overflow: auto;
+    font-size: 13px;
+  }
+  #hud #campPlan.folded {
+    width: min(231px, calc(100vw - 18px));
+    padding: 3px 7px 3px 10px;
+  }
+  #campPlan header {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  #campPlan header button {
+    height: 32px;
+    min-width: 61px;
+    font-size: 14px;
+  }
+  #campPlan h3 {
+    margin: -4px 0 2px;
+    font-size: 15px;
+  }
+  #campPlan section button,
+  #campPlan .houseLog button,
+  #campPlan .supply {
+    min-height: 32px;
+    font-size: 12px;
+  }
+  #campPlan p,
+  #campPlan .supply {
+    margin-top: 4px;
+  }
+  #hud.builder.larkWood #campPlan:not([hidden]),
+  #hud.builder :is(#objectives, #damageMeter),
+  #hud.builder:has(#buildUse:not([hidden])) #hint {
+    display: none;
+  }
+  #hud.builder:not(.larkWood, .tending) #buildUse:not([hidden]) {
+    display: block;
+    position: absolute;
+    z-index: 4;
+    top: 84px;
+    left: 7px;
+    width: 138px;
+    min-height: 36px;
+    font: 700 13px/1.15 var(--label);
+    background: linear-gradient(#235152f7, #123038f7);
+    color: #d1ffed;
+    border: 1px solid #7bc7af;
+    border-radius: 7px;
+    padding: 6px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+@media (max-height: 475px) {
+  #campPlan canvas {
+    display: none;
+  }
+  #hud #campPlan:not([hidden]):not(.folded) {
+    padding: 3px 8px 5px;
+  }
+  #campPlan .houseLog div,
+  #campPlan .supply,
+  #campPlan p {
+    margin-top: 2px;
+  }
+  #campPlan.town .houseLog b {
+    display: none;
+  }
+  #campPlan .built i {
+    position: static;
+    padding-left: 2px;
+  }
+  #campPlan h3 {
+    display: none;
+  }
+}
+@media (max-width: 470px) {
+  #hud #campPlan:not([hidden]) {
+    top: 85px;
+    width: calc(100vw - 18px);
+    right: 9px;
+    max-height: max(48px, calc(100vh - 414px));
+  }
+  #hud.builder:not(.larkWood, .tending) #buildUse:not([hidden]) {
+    left: 50%;
+    top: auto;
+    bottom: 304px;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 28px);
+  }
+}

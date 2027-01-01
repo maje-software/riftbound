@@ -33,7 +33,7 @@ crossings and technical notes. WILDFIRE.md covers the earlier combat update.
 
 ON THE ROAD
 
-Finish your first homeland quest for a class weapon. Equip it from your bag.
+Finish your first hunt for a class weapon. Equip it from your bag.
 Look for a striped cart and an alarm bell on the road. E trades at the cart
 or starts three defence waves at the bell. When a skull appears instead,
 track the Tollkeeper. Your first victory earns a ring. Attune a new
@@ -51,7 +51,7 @@ around you. As Shadowstalker, vanish, attack up close and spend five Edges
 with Death Mark. Press P for your spellbook and C for equipment. Aim at a
 trunk and strike it or press I to light it. Step through after it falls.
 
-The regular game starts in your homeland. Hover over a creature to see
+New heroes meet in Emberwatch. Hover over a creature to see
 its distance and height or a warning about cover. The triangle on the
 minimap gives your height in metres when no map pin is active.
 
@@ -106,7 +106,8 @@ Press H for the guide and F to see your class armour and weapon upgrades.
 
 YOUR FIRST ADVENTURE
 
-Talk to your camp elder, or to Warden Hale if you start in Emberwatch.
+Follow Lark to Warden Hale at the fire. Returning heroes can continue
+with the elder in their original settlement.
 Press Q for the quest log and select Show on map to track an objective.
 East of Briarfall, look for Tavi Reed in Moonglass Reach. Finish her three
 quests to unlock the Glasswing mount and six Legendary weapon patterns.

@@ -303,7 +303,7 @@ export function forgeView(btn) {
         .join('');
   if (current === 'salvage')
     body =
-      '<p>Salvage permanently removes an item from your bag. Legendary items, set pieces and special effects are protected.</p>' +
+      '<p>Salvage permanently removes an item from your bag. Legendary items, set pieces, unique finds and special effects are protected.</p>' +
       (bag
         .map((it, index) => ({ it, index }))
         .filter(({ it }) => canSalvage(it))

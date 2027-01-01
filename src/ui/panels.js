@@ -7,7 +7,7 @@ import { labels, title, unit, tierNote, itemCard, itemHoverTip, previewPattern }
 import { watchDrop } from '../render/fieldDrops.js';
 import { pointer } from '../render/pointer.js';
 import { canvas } from '../render/canvas.js';
-import { talentPauseHint } from '../player/talents.js';
+import { talentPauseHint, spentTotal } from '../player/talents.js';
 import { prettyKey, withKeys } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -316,7 +316,12 @@ export function renderTalents() {
 }
 export function renderTalentStatus() {
   const status = slots.length === 1 ? 'GAME PAUSED' : 'ONLINE WORLD CONTINUES';
-  document.getElementById('talentpoints').textContent = [talentSummary(), status, talentPauseHint()].filter(Boolean).join(' · ');
+  const hint = talentPauseHint();
+  const reset = document.getElementById('resetTalents');
+  reset.disabled = !spentTotal() || !!hint;
+  reset.textContent = hint ? (hint.includes('combat') ? 'IN COMBAT' : 'RESET · ' + hint.split(' ').at(-1)) : 'RESET ALL';
+  reset.title = hint || (reset.disabled ? 'No points spent' : 'Refund all ranks in every tree for free');
+  document.getElementById('talentpoints').textContent = [talentSummary(), status, hint].filter(Boolean).join(' · ');
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');

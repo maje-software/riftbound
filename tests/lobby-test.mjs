@@ -64,7 +64,11 @@ try {
     'guest lost race on navigation',
   );
   await startCampaign(guest);
-  check(await guest.$eval('#start', (b) => b.textContent.includes('WAITING FOR HOST')), 'guest should wait for a shared camp');
+  check(await guest.$eval('#start', (b) => b.textContent.includes('WAITING FOR HOST')), 'guest should wait for the world');
+  await guest.click('#start');
+  check(await guest.$eval('#start', (b) => b.textContent === 'ENTER EMBERWATCH'), 'guest can cancel and keep editing');
+  await guest.click('#start');
+  check(await guest.$eval('#start', (b) => b.textContent.includes('WAITING FOR HOST')), 'guest can ready up again');
   await startCampaign(host);
   await guest.waitForFunction(() => document.getElementById('overlay').style.display === 'none');
   await host.waitForFunction(() => __riftboundDebug.peek().slots[1]?.progress.firstFlight?.camp === 'ember');

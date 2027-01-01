@@ -11,6 +11,7 @@ try {
   await p.click('[data-class=mage]');
   await startCampaign(p);
   const result = await p.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = window.__riftboundDebug;
     const { state, player, asPlayer, slots, frostNovaFx, projectiles, stormZones } = await import('/src/core/state.js');
     const { enemies, cows } = await import('/src/world/map.js');

@@ -20,7 +20,11 @@ export function monsterPose(e, warning = 0, duration = 1) {
   if (now > a.time) {
     const dt = now - a.time,
       dist = Math.min(Math.hypot(e.x - a.x, e.y - a.y), dt * 380);
-    a.phase += dist * 0.09;
+    // Smooth the captain's long strides through the gaps between network snapshots.
+    if (e.type === 'corsairCaptain') {
+      a.stride = (a.stride || 0) + (Math.min(155, dist / dt) - (a.stride || 0)) * (1 - Math.exp(-dt * 14));
+      a.phase += a.stride * dt * 0.069;
+    } else a.phase += dist * 0.09;
     a.speed += (Math.min(1, dist / (dt * 75)) - a.speed) * Math.min(1, dt * 15);
     a.x = e.x;
     a.y = e.y;

@@ -1,4 +1,5 @@
 // Each class has its own ultimate, and all share one recovery time. No cost in Ember.
+import { rejectLocked } from './training.js';
 import { elementHit } from '../combat/elements.js';
 import { smashArea } from '../world/breakables.js';
 import { cue } from './cues.js';
@@ -43,7 +44,7 @@ export function endField() {
   curSlot.ultimateField = null;
 }
 export function ultimate() {
-  if (!mayCast() || a.ultReady > state.time) return;
+  if (!mayCast() || rejectLocked({ type: 'ultimate' }) || a.ultReady > state.time) return;
   const id = a.classId || 'warrior',
     { name, color } = ultimates[id],
     d = a.shotDamage,

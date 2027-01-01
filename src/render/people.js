@@ -5,7 +5,7 @@ import { isNight } from '../world/day.js';
 import { mantle, diadem } from './royalRegalia.js';
 import { ctx } from './canvas.js';
 import { light } from './gradients.js';
-import { word } from './words.js';
+import { word, wordPicture } from './words.js';
 import { beginFigure, part } from './parts.js';
 
 // look: { skin, hair, style, coat, trim, beard, hat, face, aura }
@@ -149,7 +149,7 @@ function supportHand(n, l, t, visitor, { side, wrist, carry, beat, greeting }) {
 const NAME = { font: '700 13px Barlow, sans-serif', size: 13, edge: '#0d0f14bb', width: 3 },
   MARK = { font: 'bold 26px Georgia', size: 26, edge: '#2a1a06', width: 5 };
 // mark: '!' (has a task), '?' (waits for your report), '…' (a task is going on), '' (nothing)
-export function drawPerson(n, mark = '') {
+export function drawPerson(n, mark = '', labels, z = 0) {
   const l = lookOf(n),
     t = state.time,
     night = isNight(),
@@ -195,7 +195,23 @@ export function drawPerson(n, mark = '') {
     trade(t, l.skin, work);
   }
   ctx.globalAlpha = 1;
-  if (n.name) word(n.name, 0, l.royal ? -40 : -36, NAME, n.vendor ? '#f5ce70' : '#f0e2c0');
+  const base = l.royal ? -40 : -36;
+  const colour = n.vendor ? '#f5ce70' : '#f0e2c0';
+  if (labels && n.name) {
+    const picture = wordPicture(n.name, NAME, colour);
+    const { dx, dy } = labels.place(n.x, n.y - z + base * size, picture.w * size, (mark ? 85 + base : 15) * size, 6 * size, true);
+    // Keep the speaker identifiable if the text has to leave the head.
+    if (Math.abs(dx) + Math.abs(dy) > 12) {
+      ctx.strokeStyle = '#ffdb88c9';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, base + 5);
+      ctx.lineTo(dx / size, base + dy / size + 5);
+      ctx.stroke();
+    }
+    ctx.translate(dx / size, dy / size);
+  }
+  if (n.name) word(n.name, 0, base, NAME, colour);
   if (mark) word(mark, 0, -54 + Math.sin(t * 3) * 3, MARK, mark === '…' ? '#b9bec8' : '#ffd23c');
   ctx.restore();
 }

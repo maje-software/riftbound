@@ -14,6 +14,7 @@ try {
     await startCampaign(page);
     const art = await page.evaluate(
       async ({ id, index }) => {
+        (await import('/tests/veteran.mjs')).veteranKit();
         const D = __riftboundDebug,
           a = D.peek().player;
         const step = (n = 1) => {

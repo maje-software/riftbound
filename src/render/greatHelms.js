@@ -47,35 +47,41 @@ function visor(g, metal, rim) {
     for (const x of [3, 7]) path(g, 'M' + x + ' 6l2 1 -1 5 -1 1Z', ink);
   });
 }
-function siege(g, back) {
+function siege(g, back, layer) {
   const metal = steel(),
     rim = gilt();
-  plate(g, metal);
-  // Swept brass wings and a segmented red horsehair crest.
-  path(g, 'M-5 -15L-8 -25L-2 -23L0 -30L5 -25L9 -26L5 -15Z', '#8c152c', 2.4);
-  path(g, 'M-4 -17L-6 -23L-2 -20L0 -29L2 -19L7 -25L4 -17Z', '#ff5530');
-  pair(g, () => {
-    path(g, 'M12 -3L19 -10L27 -19L26 -9L22 -6L25 -7L20 0L15 2Z', rim, 2.4);
-    path(g, 'M17 -5L26 -17L24 -10Z', ivory);
-    path(g, 'M16 0L23 -8L20 -2Z', '#9f5237');
-  });
+  if (layer !== 'detail') {
+    plate(g, metal);
+    // Swept brass wings and a segmented red horsehair crest.
+    path(g, 'M-5 -15L-8 -25L-2 -23L0 -30L5 -25L9 -26L5 -15Z', '#8c152c', 2.4);
+    path(g, 'M-4 -17L-6 -23L-2 -20L0 -29L2 -19L7 -25L4 -17Z', '#ff5530');
+    pair(g, () => {
+      path(g, 'M12 -3L19 -10L27 -19L26 -9L22 -6L25 -7L20 0L15 2Z', rim, 2.4);
+      path(g, 'M17 -5L26 -17L24 -10Z', ivory);
+      path(g, 'M16 0L23 -8L20 -2Z', '#9f5237');
+    });
+    if (layer === 'shell') return;
+  }
   if (back) return nape(g, metal, rim);
   visor(g, metal, rim);
   path(g, 'M-5 -17L0 -23L5 -17L2 -4L0 5L-2 -4Z', rim, 2);
   path(g, 'M-3 -17L0 -21V1Z', ivory);
   for (const s of [-1, 1]) disk(g, 12 * s, -13, 1.4, ivory);
 }
-function inferno(g, back) {
+function inferno(g, back, layer) {
   const metal = ash(),
     rim = gilt();
-  plate(g, metal);
-  pair(g, () => {
-    path(g, 'M10 -12L19 -16L25 -27L26 -16L23 -9L14 -4Z', rim, 2.7);
-    path(g, 'M12 -10L21 -16L25 -26L24 -15L20 -10Z', ivory);
-    path(g, 'M13 -12L18 -19L19 -13L22 -9L12 -5Z', metal, 1.6);
-    path(g, 'M15 3L24 -3L19 6L23 5L12 15L8 10Z', metal, 2.6);
-    path(g, 'M14 7L22 0L18 7L20 7L12 13Z', '#f57121');
-  });
+  if (layer !== 'detail') {
+    plate(g, metal);
+    pair(g, () => {
+      path(g, 'M10 -12L19 -16L25 -27L26 -16L23 -9L14 -4Z', rim, 2.7);
+      path(g, 'M12 -10L21 -16L25 -26L24 -15L20 -10Z', ivory);
+      path(g, 'M13 -12L18 -19L19 -13L22 -9L12 -5Z', metal, 1.6);
+      path(g, 'M15 3L24 -3L19 6L23 5L12 15L8 10Z', metal, 2.6);
+      path(g, 'M14 7L22 0L18 7L20 7L12 13Z', '#f57121');
+    });
+    if (layer === 'shell') return;
+  }
   if (back) return nape(g, metal, rim);
   visor(g, metal, rim);
   path(g, 'M-10 -15L-5 -15L0 -27L5 -15L10 -15L0 1Z', rim, 2);
@@ -86,16 +92,19 @@ function inferno(g, back) {
     path(g, 'M4 7L13 3L9 7L5 12Z', ivory);
   });
 }
-function revenant(g, back) {
+function revenant(g, back, layer) {
   const metal = iron(),
     rim = steel();
-  plate(g, metal);
-  pair(g, () => {
-    path(g, 'M3 -12L11 -28L14 -16L22 -23L20 -9L16 -4Z', metal, 2.5);
-    path(g, 'M7 -14L11 -27L10 -14L20 -20L16 -11Z', rim);
-    path(g, 'M12 -5L24 -12L19 3L22 2L13 14L6 9Z', metal, 2.4);
-    path(g, 'M16 2L22 -9L17 6L20 4L14 10Z', '#52c0cf');
-  });
+  if (layer !== 'detail') {
+    plate(g, metal);
+    pair(g, () => {
+      path(g, 'M3 -12L11 -28L14 -16L22 -23L20 -9L16 -4Z', metal, 2.5);
+      path(g, 'M7 -14L11 -27L10 -14L20 -20L16 -11Z', rim);
+      path(g, 'M12 -5L24 -12L19 3L22 2L13 14L6 9Z', metal, 2.4);
+      path(g, 'M16 2L22 -9L17 6L20 4L14 10Z', '#52c0cf');
+    });
+    if (layer === 'shell') return;
+  }
   if (back) return nape(g, metal, rim);
   path(
     g,
@@ -112,11 +121,14 @@ function revenant(g, back) {
   path(g, 'M-16 -11L-6 -12L0 -26L6 -12L16 -11L0 -4Z', metal, 2);
   path(g, 'M-3 -12L0 -21L3 -12L0 -8Z', soul[1], 1.2);
 }
-function shroud(g, back) {
+function shroud(g, back, layer) {
   const silk = linear(-19, -18, 16, 10, '#9160e5', '#382567', '#17142d', '#0d0b21', '#54419e');
   const rim = linear(-8, -13, 13, 7, '#c590ef', '#f1d8ff', '#8f6dc8', '#48237a');
-  path(g, 'M-20 9L-19 -6Q-18 -19 -6 -22L2 -26L16 -19L20 -7L19 3L23 13L14 11L12 17L0 14L-15 17L-14 12L-23 14Z', silk, 3.3);
-  path(g, 'M-19 5L-16 -10L-10 -17L2 -24L10 -20L0 -18L-8 -14Z', '#b99aff86');
+  if (layer !== 'detail') {
+    path(g, 'M-20 9L-19 -6Q-18 -19 -6 -22L2 -26L16 -19L20 -7L19 3L23 13L14 11L12 17L0 14L-15 17L-14 12L-23 14Z', silk, 3.3);
+    path(g, 'M-19 5L-16 -10L-10 -17L2 -24L10 -20L0 -18L-8 -14Z', '#b99aff86');
+    if (layer === 'shell') return;
+  }
   if (back) {
     path(g, 'M-19 10L-7 0L-4 -12L-1 -2L9 -10L4 2L20 10L0 17Z', silk, 2);
     path(g, 'M-12 9L0 13L14 8L0 17Z', rim);
@@ -131,14 +143,17 @@ function shroud(g, back) {
   path(g, 'M-4 -14L0 -21L4 -14L0 -8Z', rim, 1.8);
   path(g, 'M-2 -14L0 -18L2 -14L0 -11Z', dusk[0]);
 }
-function stranger(g, back) {
+function stranger(g, back, layer) {
   const metal = iron(),
     rim = steel();
-  plate(g, metal);
-  pair(g, () => {
-    path(g, 'M4 -13L10 -16L21 -26L17 -12L21 -8L15 6L11 -2Z', metal, 2.4);
-    path(g, 'M10 -12L20 -24L15 -10L18 -8L14 -3Z', '#8e8fff');
-  });
+  if (layer !== 'detail') {
+    plate(g, metal);
+    pair(g, () => {
+      path(g, 'M4 -13L10 -16L21 -26L17 -12L21 -8L15 6L11 -2Z', metal, 2.4);
+      path(g, 'M10 -12L20 -24L15 -10L18 -8L14 -3Z', '#8e8fff');
+    });
+    if (layer === 'shell') return;
+  }
   if (back) return nape(g, metal, rim);
   // A split porcelain mask bound to an indigo cowl.
   path(
@@ -156,15 +171,18 @@ function stranger(g, back) {
   path(g, 'M0 -17L2 -11L0 -8L-2 -11Z', moon[1]);
   path(g, 'M-4 8L0 4L4 8L0 15Z', metal);
 }
-function unburnt(g, back) {
+function unburnt(g, back, layer) {
   const metal = iron(),
     rim = gilt();
-  plate(g, metal);
-  pair(g, () => {
-    path(g, 'M8 -13L15 -27L17 -16L25 -20L20 -7L12 0Z', rim, 2.6);
-    path(g, 'M13 -9L15 -23L16 -13L23 -18L19 -9Z', metal);
-    path(g, 'M12 -6L17 -12L21 -13L16 -6Z', '#ff5924');
-  });
+  if (layer !== 'detail') {
+    plate(g, metal);
+    pair(g, () => {
+      path(g, 'M8 -13L15 -27L17 -16L25 -20L20 -7L12 0Z', rim, 2.6);
+      path(g, 'M13 -9L15 -23L16 -13L23 -18L19 -9Z', metal);
+      path(g, 'M12 -6L17 -12L21 -13L16 -6Z', '#ff5924');
+    });
+    if (layer === 'shell') return;
+  }
   if (back) return nape(g, metal, rim);
   path(g, 'M-16 -9L0 -5L16 -9L12 6L0 14L-12 6Z', ink);
   pair(g, () => {
@@ -206,6 +224,9 @@ function helm(paint, colors, scale, shadow = false) {
     light: colors[0],
     shadow,
     paint: (g) => paint(g, false),
+    casing: { ...frame, paint: (g) => paint(g, false, 'shell') },
+    neck: { ...frame, paint: (g) => paint(g, true, 'detail') },
+    visor: { ...frame, paint: (g) => paint(g, false, 'detail'), motion: (g, t, flash) => eyeFire(g, t, flash, colors) },
     motion: (g, t, flash) => eyeFire(g, t, flash, colors),
     rear: { ...frame, paint: (g) => paint(g, true) },
   };

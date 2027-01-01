@@ -1,4 +1,7 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { hunts } from '../items/hunts.js';
+import { grantCurrency } from '../items/loot.js';
+import { signalCart } from '../world/emberwatch.js';
 import { nearbyLantern, lightLantern, lanternNames } from './firstFlight.js';
 import { acrossBank } from '../world/soundings.js';
 import { swimFromBank, useOcean } from '../encounters/tide.js';
@@ -6,7 +9,7 @@ import { oceanHint } from '../world/navigation.js';
 import { lootHint, takeNearby } from '../items/field.js';
 import { civicHere, civicHint, civicInteract } from './civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
-import { burst, reporting, toast } from '../core/events.js';
+import { burst, gameSfx, reporting, toast } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
 import { dungeonHint, dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
@@ -18,7 +21,9 @@ import { chestGuardCount, chestName, nearestChest, openChest } from '../world/ch
 import { discovered, discoveryInteract, discoveryNear } from '../world/discoveries.js';
 import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
-import { nearThing, pickThing } from '../quests/journey.js';
+import { exposed, nearAnchor } from '../world/voidMarch.js';
+import { helix } from '../world/helix.js';
+import { lightSignal, nearThing, patrolPrompt, pickThing, repairSite, usePatrol } from '../quests/journey.js';
 
 // The same cow counts as a new friend again after as long as a god waits between two prayers.
 const FRIENDS_FOR = 240,
@@ -69,6 +74,36 @@ export function setupFittings(find, hint, use) {
 const USES = [
   // Quest items can share a pickup radius with a chest or a discovery. The active objective goes first, E reaches the ordinary
   // object on the next press.
+  { find: () => repairSite(), hint: () => 'E · MEND CART & LIGHT SIGNAL', use: () => lightSignal() },
+  { find: patrolPrompt, hint: (text) => 'E · ' + text, use: usePatrol },
+  {
+    find() {
+      const h = curSlot.progress.hunts;
+      if (
+        !h?.found.payroll ||
+        h.paid ||
+        state.downed ||
+        player.hp <= 0 ||
+        player.alt ||
+        player.jumpT ||
+        player.fallT ||
+        player.dive
+      )
+        return;
+      const site = signalCart();
+      return site && closeEnough(player, site, 88) && site;
+    },
+    hint: () => 'E · OPEN THE WIDOW’S PAYROLL · ' + hunts.bandits.gold + ' GOLD',
+    use(site) {
+      curSlot.progress.hunts.paid = true;
+      const titles = (curSlot.progress.titles ??= []);
+      if (!titles.includes(hunts.bandits.title)) titles.push(hunts.bandits.title);
+      grantCurrency('coin', hunts.bandits.gold);
+      gameSfx('sea-treasure');
+      burst(site.x, site.y - 16, '#ffca5e', 20);
+      toast('TITLE · ' + hunts.bandits.title.toUpperCase() + ' · +' + hunts.bandits.gold + ' GOLD');
+    },
+  },
   { find: () => nearThing(), hint: () => 'E · TAKE IT', use: (thing) => pickThing(thing) },
   {
     find: () => nearbyLantern(),
@@ -76,6 +111,15 @@ const USES = [
     use: lightLantern,
   },
   fittingUse,
+  // A warden drops loot on its own shard. Bind it while the window is open, then take the loot.
+  {
+    find() {
+      const i = nearAnchor();
+      return i >= 0 && exposed(helix.voidSites[i]) && fights().find((f) => f.id === 'helix');
+    },
+    hint: (f) => f.hint(),
+    use: (f) => reporting(f, null, () => f.start()),
+  },
   { find: () => lootHint(), hint: (text) => text, use: () => takeNearby() },
   // Doors, guards and services. Townsfolk talk like everybody else, further down.
   {

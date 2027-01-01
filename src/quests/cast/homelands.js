@@ -38,7 +38,7 @@ export const HOMELANDERS = [
     vendor: 'kindred',
     look: { style: 'braids', hat: 'hood', coat: '#4a1f26', trim: '#ff9468', hair: '#1b1220', skin: '#d16c6c', crest: 'flames' },
     after: {
-      ash3: [['Both armies will look at your horns before they look at your sword. Let them look. Then show them the sword.']],
+      ash3: [['Both armies sent me a flag. I’m wearing one of them. The other’s keeping the rain off my goats.']],
     },
     lines: [['Nobody else wanted this valley. The ash makes good soil if you’re patient. So are we.']],
   },

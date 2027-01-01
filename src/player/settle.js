@@ -78,10 +78,13 @@ function move(source, index, destination, limit, one) {
   else source[index] = { ...it, qty: qty - amount };
   return true;
 }
+function feedback(text) {
+  emit({ type: 'toast', station: curSlot.townKey, text });
+}
 // Both participants must still see the quoted revision. Repeated or racing clicks cannot take a replacement item.
 function transfer(a, commit) {
   const box = chestAt(a.k);
-  if (!box || curSlot.boxKey !== a.k || box.version !== a.version) return toast('The chest changed. Choose again.');
+  if (!box || curSlot.boxKey !== a.k || box.version !== a.version) return feedback('The chest changed. Choose again.');
   const before = box.items.slice(),
     oldBag = bag.slice();
   const storing = a.op === 'store',
@@ -93,32 +96,34 @@ function transfer(a, commit) {
   } else if (storing || a.op === 'take') {
     const it = src[a.index];
     if (!Number.isInteger(a.index) || !it || it.id !== a.id || it.name !== a.name || (it.qty || 1) !== a.qty)
-      return toast('That item changed. Choose again.');
-    if (!storable(it)) return toast('Story items stay with their hero');
+      return feedback('That item changed. Choose again.');
+    if (!storable(it)) return feedback('Story items stay with their hero');
     if (move(src, a.index, dest, storing ? CAPACITY : BAG_LIMIT, a.one === true)) count++;
   } else return;
-  if (!count) return toast(storing ? 'Chest full' : 'No room in your bag');
+  if (!count) return feedback(storing ? 'Chest full' : 'No room in your bag');
   // Host and guest inventories live in separate saves. Keep the old arrays until both records have been written.
   if (!commit(curSlot)) {
     box.items = before;
     bag.length = 0;
     for (const it of oldBag) bag.push(it);
-    return toast('Could not save the transfer. Your items stayed in place.');
+    return feedback('Could not save the transfer. Your items stayed in place.');
   }
   chestChanged(box);
+  if (a.op === 'takeAll' && src.length) feedback('Bag full · Remaining items stayed in the chest');
+  else feedback(storing ? 'Stored in the shared chest' : 'Moved to your bag');
   uiChanged('bag');
   gameSfx('latch');
 }
 export function townAction(a, commit) {
   if (NET.role === 'guest' || curSlot.townKey !== a.k || !Number.isInteger(a.k)) return;
   const c = tile(a.k);
-  if (!reachable(c) || c.prop !== a.prop) return toast('Return to the building to use it');
+  if (!reachable(c) || c.prop !== a.prop) return feedback('Return to the building to use it');
   if (c.prop === 'coffer') return transfer(a, commit);
   const town = c.prop === 'bell' ? townAt(c.k) : null;
   if (a.op === 'ring' && town?.rank >= 3 && safeTravel()) {
     const dest = townAt(a.to);
     if (!dest || dest === town || dest.rank < 3 || pocketAt(dest.x, dest.y) || collides(dest.x, dest.y, 16))
-      return toast('Route unavailable');
+      return feedback('Route unavailable');
     teleportTo(dest.x, dest.y);
     state.talentsPaused = false;
     curSlot.townKey = null;
@@ -128,7 +133,7 @@ export function townAction(a, commit) {
     uiChanged('frontClose');
     return;
   }
-  if (a.op === 'ring') return toast('Ring from a town with three residents when safe outside encounters');
+  if (a.op === 'ring') return feedback('Ring from a town with three residents when safe outside encounters');
   if (a.op !== 'buy') return;
   const h = houseAt(a.bed);
   if (
@@ -138,12 +143,12 @@ export function townAction(a, commit) {
     h.bed.trade !== a.trade ||
     a.price !== priceAt(h)
   )
-    return toast('The town changed. Check its offers.');
+    return feedback('The town changed. Check its offers.');
   const t = h.trade;
-  if (t.tonic && bag.length >= BAG_LIMIT && !bag.some((it) => it.tonic === t.tonic)) return toast('Bag full');
-  if (!pay({ coin: priceAt(h) })) return toast('Not enough gold');
+  if (t.tonic && bag.length >= BAG_LIMIT && !bag.some((it) => it.tonic === t.tonic)) return feedback('Bag full');
+  if (!pay({ coin: priceAt(h) })) return feedback('Not enough gold');
   if (t.stock) deposit(t.stock);
   else giveTonic(t.tonic);
-  toast(t.stock ? 'Delivered to world stores' : 'Added to your bag');
+  feedback(t.stock ? 'Delivered to world stores' : 'Added to your bag');
   gameSfx('rivet');
 }

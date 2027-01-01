@@ -315,6 +315,14 @@ const WIDE = { horror: 30, beast: 28, wyrm: 40, rider: 26 },
   };
 const LEADER = { font: 'bold 10px Georgia', size: 10, edge: '#0b0a12cc', width: 3 },
   LORD = { ...LEADER, font: 'bold 12px Georgia', size: 12 };
+// Keep the same leading foot when the captain is chasing almost vertically.
+const seaFacing = new WeakMap();
+function silhouette(e,look) {
+  const x = Math.cos(e.face);
+  if(look!=='corsair') return x<0?-1:1;
+  if(Math.abs(x)>.18 || !seaFacing.has(e)) seaFacing.set(e,x<0?-1:1);
+  return seaFacing.get(e);
+}
 export function drawElite(e) {
   // The kite paints its own arrival, body and shadows. Roster previews take this route too.
   if (e.type === 'nightKite') return drawNightKite(e);
@@ -336,7 +344,7 @@ export function drawElite(e) {
   ctx.globalAlpha = 1;
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.save();
-  ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
+  ctx.scale(silhouette(e, d.look) * s, s);
   const duration = e.act === 'jab' ? JAB : MOVES[e.act]?.wait || 0.3,
     left = e.act ? clamp((e.strikeAt || 0) - state.time, 0.01, duration) : 0;
   const motion = monsterPose(e, left, duration);

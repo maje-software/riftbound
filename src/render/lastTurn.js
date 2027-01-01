@@ -239,6 +239,82 @@ function city(x, y, k, t) {
   });
 }
 // Looking out over the Marches. The light in the windows fails as the wave passes each ridge.
+// A travelling fracture. Each piece of the valley floor heaves out of the
+// preceding crack, shedding chips before the weight of the slab settles.
+function faultFront(ring, base) {
+  for (const sign of [-1, 1]) {
+    let lastX = 0,
+      lastY = base;
+    for (let i = 0; i < 10; i++) {
+      const n = noise(i + sign * 43),
+        w = 45 + 42 * n;
+      const m = sat((ring - Math.abs(lastX) / 900) * 4);
+      if (!m) break;
+      const x = lastX + sign * w,
+        y = base + 18 + noise(i + sign) * 72;
+      const h = (29 + 91 * n + 52 * sin(i * 0.35)) * (smooth(m) + 0.21 * sin(m * PI));
+      const dx = sign * h * 0.32;
+      line('#4f1b68', 21, lastX, lastY, x, y);
+      line(lilac, 4, lastX, lastY, x, y);
+      const u = lastX + dx,
+        v = lastY - h,
+        tip = x + dx,
+        top = y - h * 0.87;
+      poly(
+        [
+          [lastX, lastY + 12],
+          [u, v],
+          [tip, top],
+          [x, y + 14],
+        ],
+        '#211032',
+        '#150922',
+        4,
+      );
+      poly(
+        [
+          [u, v],
+          [u + sign * 14, v - 16],
+          [tip + sign * 5, top - 17],
+          [tip, top],
+        ],
+        '#a14bb0',
+        lilac,
+        1.6,
+      );
+      poly(
+        [
+          [lastX, lastY + 11],
+          [u, v],
+          [u + sign * w * 0.32, v + 5],
+          [u + sign * w * 0.19, v + h * 0.56],
+        ],
+        '#592570',
+      );
+      line('#e68bff', 2, u, v, u + sign * w * 0.46, v + 8, u + sign * w * 0.55, v + h * 0.34);
+      for (let j = 0; j < 6; j++) {
+        const f = sat(m * 1.3 - j * 0.045),
+          size = 2 + noise(i * 6 + j) * 7;
+        if (f === 1) continue;
+        at(u + sign * f * (j * 23 - 64), v - (64 + j * 18) * sin(f * PI), size, f * (3 + j), () =>
+          poly(
+            [
+              [-1, -1],
+              [1, -0.3],
+              [0.2, 1],
+              [-1, 0.6],
+            ],
+            '#230e35',
+            lilac,
+            0.16,
+          ),
+        );
+      }
+      lastX = x;
+      lastY = y;
+    }
+  }
+}
 function witness(t) {
   const u = t - ripTime,
     q = smooth((u - 0.94) / 3.51),
@@ -344,32 +420,7 @@ function witness(t) {
           current(t * 0.23, 0, base, x, y, '#ca72ff', i + 91, 0.86);
           if (i % 3 === 0) shine(x, y, 126, '#c773ff69');
         }
-        for (let i = 0; i < 17; i++) {
-          const x = (i - 8) * 69,
-            m = sat((ring - Math.abs(x) / 792) * 3.4);
-          if (m > 0) {
-            const d = m * (38 + 253 * noise(i)),
-              y = base + noise(i + 3) * 88;
-            poly(
-              [
-                [x - 26, y],
-                [x + 3, y - d],
-                [x + 21, y - 8],
-              ],
-              '#160a21',
-              lilac,
-              1.3,
-            );
-            poly(
-              [
-                [x - 26, y],
-                [x + 3, y - d],
-                [x - 4, y - 37],
-              ],
-              '#732b92',
-            );
-          }
-        }
+        faultFront(ring, base);
         shine(0, base, 510, '#ed77ffa6', 0.39);
       }
     }
@@ -444,14 +495,42 @@ function abyss(t) {
     for (let i = 0; i < horrors.length; i++) {
       const v = sat((u - 1.18 - i * 0.54) / 3.13);
       if (!v || v === 1) continue;
-      const a = [-2.8, -0.34, 2.52, 0.49][i] + 1.9 * (1 - v);
-      const d = v * v * 993;
-      fadeAt(Math.min(6 * v, 6 * (1 - v)), () =>
-        at(cos(a) * d, sin(a) * d * 0.64 + 50, v * 3.94, 0.36 * sin(4 * v + i), () => {
-          shine(0, -26, 109, '#ff7cfe82');
-          drawHorror(horrors[i], t);
-        }),
-      );
+      // First they claw against the suction. A broken tether lets each
+      // creature accelerate outwards on its own path, past the camera.
+      const path = (f) => {
+        const recoil = smooth((f - 0.27) / 0.14);
+        const jump = sat((f - 0.42) / 0.58);
+        const turn = [-2.83, -0.32, 2.54, 0.55][i] + (i % 2 ? -1 : 1) * (1.56 * (1 - smooth(f * 1.8)) + 0.09 * sin(f * 17 + i));
+        const d = 170 * smooth(f / 0.28) - 73 * recoil + 1090 * jump ** 1.65;
+        return [cos(turn) * d, sin(turn) * d * 0.65 + 46 - 139 * sin(PI * jump) + 12 * sin(f * 18 + i)];
+      };
+      const [x, y] = path(v),
+        launch = sat((v - 0.42) / 0.58);
+      fadeAt(Math.min(8 * v, 8 * (1 - v)), () => {
+        if (v < 0.48) current(t, 0, 0, x, y, '#eeaaff', i * 5, 0.54);
+        else
+          for (const sign of [-1, 1]) {
+            const trail = [];
+            for (let j = 6; j >= 0; j--) {
+              const [u, w] = path(v - 0.014 * j);
+              trail.push(u, w + sign * (24 + 17 * launch) * sin((6 - j) * 0.48));
+            }
+            line('#b537ff52', 10, ...trail);
+            line('#ffcbfaaf', 1.7, ...trail);
+          }
+        const flex = sin(PI * sat((v - 0.31) / 0.26));
+        at(
+          x,
+          y,
+          0.12 + 1.35 * smooth(v / 0.29) + 3.42 * launch ** 2,
+          (i % 2 ? 1 : -1) * (0.47 * flex - 0.36 * launch) + 0.12 * sin(18 * v + i),
+          () => {
+            g.scale(1 - 0.21 * flex, 1 + 0.34 * flex);
+            shine(0, -26, 109, '#ff7cfe82');
+            drawHorror(horrors[i], t * 1.8 + i);
+          },
+        );
+      });
     }
     // The thing underneath is larger than the opening.
     const q = smooth((u - 3.9) / 1.74);

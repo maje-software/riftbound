@@ -4,6 +4,7 @@ import { medallion, crest } from './medallions.js';
 import { refreshMeter } from './meter.js';
 import { keyHtml, prettyKey } from './bindings.js';
 import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
+import { learned } from '../player/training.js';
 import { crimson, isHemo, mastered, team, allyName, healBlock } from '../player/abilities/hemomancer.js';
 import { SIGNATURE, signature } from '../player/signatures.js';
 import { ART_COST, weaponArt } from '../player/armory.js';
@@ -15,7 +16,7 @@ import { gear, bag, localSlot, player, state } from '../core/state.js';
 import { unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
 import { progress, statTotals } from '../player/progress.js';
-import { isActive } from '../quests/journey.js';
+import { isActive, ready } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { bodies } from '../render/ancestry.js';
 import { paintHero } from '../render/hero.js';
@@ -33,6 +34,15 @@ const write = (id, value) => {
   if (o.textContent !== String(value)) o.textContent = value;
 };
 const potion = (it) => it.id === 'item_potion_001';
+// Keep each numbered key on its original button while the hero learns the kit.
+export function revealSkill(button, i) {
+  const available = learned(i);
+  if (button.hidden === available) {
+    button.hidden = !available;
+    button.classList.toggle('justLearned', available && state.started);
+  }
+  return available;
+}
 export function quickHeal() {
   if (!state.started || state.dead || state.talentsPaused || state.shopOpen) return;
   const index = bag.findIndex(potion);
@@ -65,6 +75,12 @@ export function refreshKeys(icons, building) {
     document.querySelector('[data-ui="' + id + '"] kbd').textContent = prettyKey(key);
 }
 let previous = '';
+function destinationLabel(q) {
+  if (!isActive(q)) return 'Find ' + personById(q.giver).name;
+  if (ready(q)) return 'Return to ' + personById(q.giver).name;
+  if (q.id === 'ember2') return progress().story.on.ember2.step === 0 ? 'Track a tree' : 'Find the cart';
+  return q.id === 'ember1' ? 'Track the hunt' : 'Track objective';
+}
 export function destinations(lead) {
   const box = el('destinations');
   // Leave a deliberately selected side quest alone. Never offer the capitals during
@@ -73,7 +89,7 @@ export function destinations(lead) {
     tracking.id || lead === null
       ? []
       : lead
-        ? [[lead.giver, isActive(lead) ? 'Track objective' : 'Find ' + personById(lead.giver).name]]
+        ? [[lead.giver, destinationLabel(lead)]]
         : !progress().war?.side
           ? [
               ['edda', 'Highcrown'],
@@ -111,7 +127,12 @@ export function destinations(lead) {
     const d =
       target && (otherLayer(player, target) || Math.round(Math.hypot(player.x - target.x, player.y - target.y) / 10) + ' m');
     const marked = target && !isActive(lead) && pin.at?.giver === lead.giver;
-    const title = target?.name?.startsWith('Ferry to') ? target.name : options[0][1];
+    const title =
+      !target && lead.id === 'ember1' && isActive(lead)
+        ? 'Track when they return'
+        : target?.name?.startsWith('Ferry to')
+          ? target.name
+          : options[0][1];
     const label = (marked ? '✓  ' + target.name + ' marked' : '◇  ' + title) + (d ? ' · ' + d : '');
     if (button.textContent !== label) button.textContent = label;
   }
@@ -172,6 +193,7 @@ export function updateRibbon() {
   const ult = el('ultimate'),
     { name, text, color } = ultimates[player.classId] || ultimates.warrior,
     rem = remaining(player.ultReady);
+  revealSkill(ult, 5);
   if (ult.dataset.stamp !== stamp) {
     ult.dataset.stamp = stamp;
     ult.dataset.name = name;
@@ -326,6 +348,9 @@ function setupPaperDoll() {
 }
 export function setupRibbon() {
   setupPaperDoll();
+  el('skillbar').addEventListener('animationend', (e) => {
+    if (e.animationName === 'skill-earned') e.target.closest('button')?.classList.remove('justLearned');
+  });
   el('bearing').lastElementChild.onclick = () => {
     showTarget(null, pin);
     pin.at = null;

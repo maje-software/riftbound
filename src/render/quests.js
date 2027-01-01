@@ -14,7 +14,7 @@ import { terrainZ } from '../world/elevation.js';
 const marks = new Map();
 let nextLook = 0;
 // The direct pass puts actors and quest markers above projection and the night tint.
-export function drawPeople(projected = false) {
+export function drawPeople(projected = false, labels) {
   const direct = projected === true;
   if (state.time > nextLook || state.time < nextLook - 2) {
     nextLook = state.time + 0.4;
@@ -30,7 +30,7 @@ export function drawPeople(projected = false) {
       ctx.translate(0, -z);
     }
     if (p.faith && p.faith !== 'any') drawShrine(p);
-    drawPerson(p, marks.get(p));
+    drawPerson(p, marks.get(p), labels, z);
     if (direct) ctx.restore();
   }
   for (const o of thingsHere()) {

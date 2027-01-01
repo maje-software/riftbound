@@ -1,5 +1,8 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
 // What older records need to be brought up to date is in migrateHero(), save/hero.js.
+import { validTreasure } from '../items/treasures.js';
+import { validHunts } from '../items/hunts.js';
+import { PATROL } from '../quests/book/patrol.js';
 import { BAG_LIMIT, nonnegative, numbers, record, validItem as item } from '../core/validation.js';
 import { validKey, validWorks } from '../world/earthworks.js';
 import { FACTIONS } from '../world/front.js';
@@ -55,6 +58,49 @@ function fields(o, depth = 0) {
     if (['__proto__', 'prototype', 'constructor'].includes(k) || k.includes('<') || !fields(o[k], depth + 1)) return false;
   return true;
 }
+function invalidPatrol(story, job) {
+  if (story.letter !== undefined && (!story.done.watch_necromancer || !['roll', 'father'].includes(story.letter))) return true;
+  for (const q of PATROL) {
+    const active = story.on[q.id];
+    const done = story.done[q.id];
+    if (active === undefined && done === undefined) continue;
+    if (q.job !== job || !story.done.ember2 || (done !== undefined && done !== 1)) return true;
+    if (
+      active !== undefined &&
+      (done ||
+        active.step > q.steps.length ||
+        active.have !== 0 ||
+        (active.alarm !== undefined && (q.job !== 'shadowstalker' || active.alarm !== true || active.step < 2)))
+    )
+      return true;
+  }
+  return false;
+}
+// Only serialized equipment earned by this hero can follow them to a new checkpoint.
+// Do not hydrate world positions, quest pickups, timers or copies of already carried gear.
+function validDrops(d) {
+  if (d.earnedDrops === undefined) return true;
+  if (!Array.isArray(d.earnedDrops) || !Number.isSafeInteger(d.expansionItemId)) return false;
+  const held = new Set();
+  for (const group of [d.bag, Object.values(d.gear), d.progress.pendingItems || []])
+    for (const it of group) if (it) held.add(it.id);
+  for (const it of d.earnedDrops) {
+    if (
+      !item(it) ||
+      it.type !== 'Equipment' ||
+      typeof it.equipSlot !== 'string' ||
+      !Object.hasOwn(d.gear, it.equipSlot) ||
+      !it.name ||
+      !numbers(it.stats) ||
+      !/^shadow_relic_[1-9]\d*$/.test(it.id) ||
+      Number(it.id.slice('shadow_relic_'.length)) > d.expansionItemId ||
+      held.has(it.id)
+    )
+      return false;
+    held.add(it.id);
+  }
+  return true;
+}
 // The record in this text, or null if it is damaged. Solo saves and the records kept by hosts all pass here before anything
 // reads them.
 export function decodeCampaign(raw) {
@@ -88,6 +134,7 @@ export function decodeCampaign(raw) {
     (p.pendingItems != null && !list(p.pendingItems, item)) ||
     !record(d.gear) ||
     Object.values(d.gear).some((o) => o !== null && !item(o)) ||
+    !validDrops(d) ||
     !list(d.skills, skill) ||
     d.skills.length !== 5 ||
     (d.chests != null && !list(d.chests, Number.isSafeInteger)) ||
@@ -95,6 +142,10 @@ export function decodeCampaign(raw) {
   )
     return null;
   if (
+    (p.treasure !== undefined && (!p.hunts || !validTreasure(p.treasure))) ||
+    (p.hunts !== undefined && !validHunts(p.hunts)) ||
+    (p.training !== undefined &&
+      (!record(p.training) || p.training.v !== 1 || (p.training.hit !== undefined && typeof p.training.hit !== 'boolean'))) ||
     (p.firstFlight != null &&
       (!record(p.firstFlight) ||
         !Number.isInteger(p.firstFlight.feathers) ||
@@ -115,7 +166,8 @@ export function decodeCampaign(raw) {
     (p.story != null &&
       (!record(p.story.done) ||
         !record(p.story.on) ||
-        Object.values(p.story.on).some((s) => !record(s) || !Number.isSafeInteger(s.step) || s.step < 0)))
+        Object.values(p.story.on).some((s) => !record(s) || !Number.isSafeInteger(s.step) || s.step < 0) ||
+        invalidPatrol(p.story, a.classId)))
   )
     return null;
   return d;

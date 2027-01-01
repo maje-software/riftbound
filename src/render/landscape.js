@@ -247,7 +247,7 @@ export function drawOutcrops(x,y,w,h){
   for(let j=Math.floor((y-110)/512);j<=Math.floor((y+h+400)/512);j++)
     for(let i=Math.floor((x-110)/512);i<=Math.floor((x+w+110)/512);i++){
       for(const o of outcrops.get(cell(i,j))||[]){
-        if(taken(o.rockId)||o.x<x-100||o.x>x+w+100||o.y<y-100||o.y>y+h+400)continue;
+        if(o.hidden||taken(o.rockId)||o.x<x-100||o.x>x+w+100||o.y<y-100||o.y>y+h+400)continue;
         const r = o.r,
           { py, n, region } = settled.get(o) || settle(o);
         shade(o.x,py+3,r*1.12,r*.5);
@@ -422,12 +422,16 @@ export function motes(x, y, c, n, r) {
     ctx.restore();
   }
 }
-export function plaque(text, x, y, color = '#ffe6a4') {
+export function plaque(text, x, y, color = '#ffe6a4', labels, originX, originY) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = '700 13px Barlow, sans-serif';
   ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 18;
+  if (labels) {
+    const { dx, dy } = labels.place(originX + x, originY + y, w, 12, 12, true);
+    ctx.translate(dx, dy);
+  }
   ctx.fillStyle = '#090d18df';
   ctx.strokeStyle = '#c698637d';
   ctx.lineWidth = 1;
@@ -439,13 +443,13 @@ export function plaque(text, x, y, color = '#ffe6a4') {
   ctx.fillText(text, x, y);
   ctx.restore();
 }
-export function wagon(n) {
+export function wagon(n, labels, y) {
   if (!sprites[9]) return false;
   const t = state.time;
   shade(0, 6, 53, 16);
   stamp(ctx, 9, -10, 6, 102, 94);
   for (const x of [-54, 31]) glow(x, -34, 20 + 3 * Math.sin(t * 5), '#ffaf32', 0.64);
-  plaque(n.name + '  ·  TRADER', -6, -96);
+  plaque(n.name + '  ·  TRADER', -6, -96, undefined, labels, n.x, y);
   return true;
 }
 export function seal(isHidden) {

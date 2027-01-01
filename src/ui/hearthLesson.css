@@ -1,0 +1,114 @@
+/* The first Hearth takes the place of the larger camp plan. Keep the centre open for digging. */
+#hud #hearthLesson {
+  position: absolute;
+  z-index: 5;
+  top: 16px;
+  right: 18px;
+  box-sizing: border-box;
+  width: min(298px, calc(100vw - 18px));
+  padding: 10px 13px 12px;
+  border: 1px solid #d1a066;
+  border-radius: 12px 3px;
+  color: #ffebbd;
+  background: radial-gradient(ellipse at top left, #523323be, transparent 69%), linear-gradient(145deg, #1f293bfa, #0c1122fa);
+  box-shadow:
+    0 3px 12px #080b19b5,
+    inset 0 0 0 3px #101321,
+    inset 0 0 0 4px #b28e535c;
+  font: 600 16px/1.25 var(--label);
+  pointer-events: auto;
+}
+#hearthLesson :is(header, footer) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#hearthLesson small {
+  font-size: 14px;
+  color: #9cf3d8;
+  flex: 1;
+  text-align: center;
+}
+#hearthLesson p {
+  margin: 4px 0 0;
+  color: #fff4de;
+}
+#hearthLesson button {
+  font: 700 15px/1.15 var(--label);
+  background: linear-gradient(150deg, #5e3a1d, #34251d);
+  color: #ffdb95;
+  border: 1px solid #ba8547;
+  border-radius: 5px;
+  cursor: pointer;
+  padding: 6px 8px;
+  min-height: 32px;
+  margin-top: 7px;
+  flex: 1;
+}
+#hearthLesson button.skip {
+  background: #181926;
+  border-color: #817465;
+  color: #dbcbb1;
+  font-size: 14px;
+  flex: none;
+  margin: 0;
+}
+#hearthLesson button:is(:hover, :focus-visible) {
+  color: white;
+  border-color: #ffdfa0;
+}
+#hud #hearthLesson [hidden],
+#hud #hearthLesson[hidden],
+#hud.builder.tending :is(#quest, #objectives, #damageMeter, #hint),
+#hud.builder #bottom .tips {
+  display: none;
+}
+#hud #buildTrigger span {
+  font-size: 0.89em;
+  color: #ffcf80;
+  letter-spacing: 0.02em;
+}
+/* Fit beside the potion on short screens, keeping the invitation on a second line. */
+@media (max-width: 700px) {
+  #hud #buildTrigger:not([hidden]):has(span:not([hidden])) {
+    flex-direction: column;
+    gap: 0;
+    min-width: 54px;
+    padding: 3px 6px;
+    justify-content: center;
+  }
+  #hud #buildTrigger:has(span:not([hidden])) :is(canvas, kbd) {
+    display: none;
+  }
+}
+
+@media (max-width: 800px), (max-height: 520px) {
+  #hud #hearthLesson {
+    top: 6px;
+    right: 7px;
+    width: 247px;
+    font-size: 13px;
+    padding: 6px 9px 8px;
+  }
+  #hearthLesson button {
+    font-size: 13px;
+    margin-top: 4px;
+    padding: 3px 7px;
+  }
+  #hearthLesson button.skip {
+    min-height: 28px;
+  }
+  #hearthLesson small {
+    font-size: 12px;
+  }
+  #hearthLesson p {
+    margin-top: 1px;
+  }
+}
+@media (max-width: 470px) {
+  #hud #hearthLesson {
+    top: 84px;
+    left: 9px;
+    width: calc(100vw - 18px);
+  }
+}

@@ -11,6 +11,7 @@ import { sovereign } from '../world/hadal.js';
 import { inReef, chartPoint, range } from '../world/navigation.js';
 import { cay, sea, ship, coast, decks, wreck } from '../world/tide.js';
 import { bells } from '../world/belfry.js';
+import { voidJourney } from '../world/voidMarch.js';
 import { helix, roomAt, zone } from '../world/helix.js';
 import { halls } from '../world/warren.js';
 import { works } from '../world/works.js';
@@ -144,6 +145,7 @@ const PLACES = [
       goal: disputeGoal(realm),
       zone: [disputes[realm].name.toUpperCase(), statusOf('disputes') || 'Return at either landing', true],
     },
+  voidJourney,
   () => depth(player.x, player.y) < 1 && { zone: ['SHADOW WASTES · 60+', 'Find three whispering stones and the buried throne'] },
   (realm) =>
     realm === 'aerie' && {

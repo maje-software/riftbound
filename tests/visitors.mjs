@@ -22,6 +22,17 @@ try {
   }
   const h = observe(await browser.newPage());
   let g = observe(await visitors.newPage());
+  const trophies = () =>
+    g.evaluate(() => {
+      const { progress, bag, gear } = st.localSlot;
+      const floor = progress.unclaimed || [];
+      const owned = [...bag, ...Object.values(gear), ...(progress.pendingItems || [])];
+      return {
+        waiting: floor.filter((d) => !d.expires).map((d) => d.item),
+        fading: floor.filter((d) => d.expires).map((d) => d.item),
+        owned: owned.filter((it) => it?.name.endsWith(' trophy')),
+      };
+    });
   const join = async (seed) => {
     await h.goto(url('new', seed));
     await h.waitForSelector('#roomInfo .code');
@@ -49,14 +60,17 @@ try {
     day.setHour(23);
   });
   await g.waitForFunction(() => sun.cycleLength() === 30 && sun.isNight() && sun.hour() >= 23);
-  const first = await h.evaluate(async () => {
+  const [first, prize, temporary] = await h.evaluate(async () => {
     const { slots, asPlayer } = await import('/src/core/state.js');
     const { gainXp } = await import('/src/player/progress.js');
-    const { grantPattern, equipRelic, removeCloak } = await import('/src/items/gear.js');
+    const { dropPattern, grantPattern, equipRelic, removeCloak } = await import('/src/items/gear.js');
     const { masterworks } = await import('/src/items/reach.js');
     const { VENDORS } = await import('/src/items/vendors.js');
     const { saveVisitor } = await import('/src/save/visitors.js');
     const s = slots[1];
+    const charm = { equipSlot: 'neck', name: 'Boss trophy', icon: '◇', stats: { vitality: 13, crit: 4 } };
+    dropPattern(slots[0].avatar, { ...charm, name: 'Host trophy' }, 'Epic');
+    let prize, temporary;
     asPlayer(s, () => {
       gainXp(s.avatar.nextXp - s.avatar.xp + 8);
       const bow = masterworks.find((it) => it.weapon === 'bow');
@@ -65,16 +79,24 @@ try {
       VENDORS.gems.wares.find((w) => w.cut === 'mainhand').give();
       removeCloak();
       grantPattern({ equipSlot: 'ring', name: 'Guest ring', icon: '◌', stats: { haste: 3 } }, 'Common');
+      prize = dropPattern(s.avatar, charm, 'Epic');
+      temporary = dropPattern(s.avatar, { ...charm, name: 'Temporary trophy' }, 'Rare', true);
       s.lootState.coins = 217;
       s.progress.roadWins = 4;
     });
     s.privDirty = true;
     saveVisitor(s);
-    return [s.visitorState, s.avatar.classId, s.avatar.raceId, s.avatar.level, slots[0].avatar.level];
+    return [[s.visitorState, s.avatar.classId, s.avatar.raceId, s.avatar.level, slots[0].avatar.level], prize, temporary];
   });
   console.log(first);
   assert.deepEqual(first, ['saved', 'ranger', 'human', 2, 1]);
   await g.waitForFunction(() => session.visitorState === 'saved' && st.bag.some((o) => o.name === 'Guest ring'));
+  assert.match(prize.id, /^shadow_relic_\d+$/);
+  assert.deepEqual(
+    await trophies(),
+    { waiting: [prize], fading: [temporary], owned: [] },
+    'only the guest sees both guest drops',
+  );
   const equipped = await g.evaluate(() => st.player.look);
   assert.equal(equipped.mainhand.gem, 'Blood Ruby');
   assert.equal(equipped.mainhand.enchant, 2);
@@ -149,6 +171,11 @@ try {
     st.player.max, st.player.shotDamage, st.localSlot.progress.homeDistrict, st.localSlot.progress.waypoints.includes('claw'),
   ]);
   assert.deepEqual(migration, [168, 31, 'claw', true]);
+  assert.deepEqual(
+    await trophies(),
+    { waiting: [prize], fading: [], owned: [] },
+    'only the permanent roll follows the guest to the new world',
+  );
   await h.keyboard.press('o');
   await h.waitForSelector('[data-room-testing]', { visible: true });
   await h.click('[data-room-testing]');
@@ -160,11 +187,26 @@ try {
   await h.click('[data-room-testing]');
   await g.waitForFunction(() => !session.testing && !st.player.godMode);
   await shot(g, 'back');
+  // The new checkpoint is on a different seed. Test the host at the exact landing,
+  // then use the guest's real E key without moving them to the item.
+  const stolen = await h.evaluate(async () => {
+    const { slots } = await import('/src/core/state.js');
+    const { teleportTo } = await import('/src/player/teleport.js');
+    const { takeNearby } = await import('/src/items/field.js');
+    const [drop] = slots[1].progress.unclaimed;
+    teleportTo(drop.x, drop.y);
+    takeNearby();
+    return [slots[0].bag.some((it) => it.id === drop.item.id), slots[1].progress.unclaimed.includes(drop)];
+  });
+  assert.deepEqual(stolen, [false, true], 'the host must not collect a visitor reward');
+  await g.keyboard.press('e');
+  await g.waitForFunction((id) => st.bag.some((it) => it.id === id), {}, prize.id);
+  assert.deepEqual(await trophies(), { waiting: [], fading: [], owned: [prize] }, 'one pickup without rerolling');
   await g.close();
   await h.bringToFront();
   await h.waitForFunction(() => __riftboundDebug.peek().slots.length === 1, { polling: 100 });
   // A fresh tab with its own seat can still own this visitor ID while the first tab is offline.
-  const reclaimed = await h.evaluate(async () => {
+  const [reclaimed, kept] = await h.evaluate(async () => {
     const { NET } = await import('/src/core/session.js');
     const { addPlayer } = await import('/src/core/state.js');
     const { enterVisitor, guestRoster } = await import('/src/save/visitors.js');
@@ -175,9 +217,13 @@ try {
     enterVisitor(next, { hero: saved.id, bodyId: saved.bodyId, styleCode: saved.styleCode });
     const another = addPlayer('Another guest');
     another.visitor = old.visitor;
-    return [next.heroId === old.heroId, next.visitorState, NET.away.has(old.key), guestRoster(another).length];
+    return [
+      [next.heroId === old.heroId, next.visitorState, NET.away.has(old.key), guestRoster(another).length],
+      [next.progress.unclaimed || [], next.bag.filter((it) => it.name.endsWith(' trophy'))],
+    ];
   });
   assert.deepEqual(reclaimed, [true, 'saved', false, 0]);
+  assert.deepEqual(kept, [[], [prize]], 'a later restore must not reissue the collected drop');
   assert.deepEqual(errors, []);
   console.log('Returning guest, solo export, room testing, private recap and separate inventory passed.');
 } finally {

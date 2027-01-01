@@ -13,7 +13,8 @@ import { liftOf, shaftDepth } from '../world/air.js';
 import { focus } from './scout.js';
 import { DUNGEON_BOUNDS, FAR_ROOMS, MAW_GATE, OVERWORLD_WIDTH, pocketAt, world } from './constants.js';
 import { clamp, terrainSmooth } from './math.js';
-import { player, state } from './state.js';
+import { descending, followCliff } from '../world/descent.js';
+import { player, slots, state } from './state.js';
 import { H, W, cam } from '../render/canvas.js';
 import { layerTop } from '../world/layers.js';
 
@@ -75,7 +76,7 @@ function openView(p, realm) {
     : p.ropeRide
       ? Math.min(62, H * 0.09) * Math.sin(Math.PI * shaftDepth(p))
       : 0;
-  const height = (p.z || 0) + (p.fallT && !p.shaftUntil ? 0 : liftOf(p)) + lag;
+  const height = (p.z || 0) + (p.fallT && !p.shaftUntil ? 0 : liftOf(p)) + lag + descending(p);
   const roof = realm && realm !== 'tide' ? Math.min(H * 0.15, 86) : 0;
   let gate = 0,
     hold = 0,
@@ -134,6 +135,7 @@ export function cameraFor(p) {
   return { x: view.x + (middle.x - view.x) * framing.court, y: view.y + (middle.y - view.y) * framing.court };
 }
 export function followPlayer() {
+  for (const s of slots) followCliff(s.avatar, state.time);
   const a = focus();
   Object.assign(cam, cameraFor(a ? { x: a.x, y: a.y + layerTop(player.y) } : player));
 }

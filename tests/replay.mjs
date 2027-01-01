@@ -45,7 +45,7 @@ page.on('console', (m) => {
 await page.goto(base + '?seed=12345&manual', { waitUntil: 'load' });
 
 const t0 = Date.now();
-const result = await page.evaluate((rounds) => {
+const result = await page.evaluate(async (rounds) => {
   const D = window.__riftboundDebug,
     P = D.peek(),
     dt = 1 / 60,
@@ -146,6 +146,7 @@ const result = await page.evaluate((rounds) => {
   ];
 
   D.start();
+  (await import('/tests/veteran.mjs')).veteranKit();
   for (let round = 1; round <= rounds; round++) {
     const R = rounds > 1 ? ` #${round}` : '';
     label = 'spawn area' + R;

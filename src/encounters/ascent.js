@@ -74,7 +74,7 @@ export function beginRoom(index, spawn) {
     Object.assign(e, { cast: 'watch', wind: 0, turn: i, clock: 0.34 + i * 0.29 });
   }
 }
-export function guardDeath(e) {
+export function guardDeath(e, awardFloor) {
   const room = ascentRoom();
   if (!room || c.cleared) return;
   burst(e.x, e.y, '#f63458', 19);
@@ -90,6 +90,7 @@ export function guardDeath(e) {
       receiveHealing(player.max * 0.26);
       player.energy = min(100, player.energy + 25);
       burst(player.x, player.y, '#fca896', 10);
+      awardFloor(room.index);
     });
   fightSfx('archiveBreak');
   announce('STAIR UNSEALED · ' + nextLanding(room).toUpperCase());

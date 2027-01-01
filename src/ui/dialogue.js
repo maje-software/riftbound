@@ -1,11 +1,16 @@
 // The conversation window: a portrait that talks, the whole text at once with the voice walking through it, and the answers.
 import './trade.css';
+import { showWeapon } from './earnedWeapon.js';
+import { statLine } from '../items/attributes.js';
 import './helixRadio.css';
 import { seal } from '../render/heraldry.js';
 import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js.
-import { ALLY_REP, questById, rewardText } from '../quests/journey.js';
+import { crest } from './medallions.js';
+import { itemArt } from './icons.js';
+import { progress } from '../core/record.js';
+import { ALLY_REP, firstWeapon, questById, questRelic, rewardText, trainingReward } from '../quests/journey.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { helix } from '../world/helix.js';
 import { player, state, worldPaused } from '../core/state.js';
@@ -31,32 +36,91 @@ export function openDialogue(e) {
   clearInput();
   queueAction({ type: 'menuPause', open: true });
   const offer = talk.options.find((o) => o.op === 'accept');
-  const q = offer && questById(offer.id);
+  const claim = talk.options.find((o) => o.op === 'finish' && (o.id === 'ember1' || o.id === 'ember2' || questById(o.id)?.job));
+  const contract = offer || claim;
+  const q = contract && questById(contract.id);
   const details = box.querySelector('.parchment');
   details.replaceChildren();
-  details.hidden = !q;
-  box.classList.toggle('contract', !!q);
+  const reward = !q && e.weapon?.id && e.weapon;
+  details.hidden = !q && !reward;
+  box.classList.toggle('contract', !!q || !!reward);
+  if (reward) talk.refresh = showWeapon(details, reward);
   if (q) {
     name.textContent = q.title;
-    title.textContent = `${e.who.name} · Recommended ${q.level || 1}${player.level < q.level ? ' · This will be hard' : ''}`;
+    title.textContent = claim
+      ? `${e.who.name} · Quest complete`
+      : player.level < q.level
+        ? `${e.who.name} · Suggested level ${q.level}`
+        : `${e.who.name} · Level ${q.level || 1} quest`;
     const head = document.createElement('h3');
-    head.textContent = 'Objectives';
+    head.textContent = claim
+      ? 'Completed'
+      : q.job
+        ? 'Class story · First step'
+        : q.steps.length === 1
+          ? 'Objective'
+          : 'Objectives';
     details.append(head);
-    for (const s of q.steps) {
+    for (const s of q.job ? (claim ? q.steps.slice(-1) : q.steps.slice(0, 1)) : q.steps) {
       const li = document.createElement('div');
       li.className = 'questStep';
-      li.textContent = (s.routes ? '◆  ' : '◇  ') + s.text + (s.routes ? ` · Choose a community for +${ALLY_REP} standing` : '');
+      li.textContent =
+        (claim ? '✓  ' : s.routes ? '◆  ' : '◇  ') + s.text + (s.routes ? ` · Choose a community for +${ALLY_REP} standing` : '');
       details.append(li);
     }
     const reward = document.createElement('h3');
     reward.textContent = 'Rewards';
     details.append(reward);
     const pay = document.createElement('div');
-    pay.textContent = rewardText(q.reward);
+    // Preview the actual class pattern without rolling an item or allocating a loot ID.
+    const weapon = q.reward.firstWeapon && !progress().firstWeapon && firstWeapon();
+    const prize = weapon || ((q.id === 'ember2' || q.job) && questRelic(q));
+    if (prize) {
+      const row = document.createElement('div');
+      row.className = 'questWeapon';
+      const art = document.createElement('span');
+      art.innerHTML = itemArt({ rarity: 'Common', ...prize });
+      const label = document.createElement('strong');
+      label.textContent = prize.name;
+      const slot = document.createElement('small');
+      slot.textContent = weapon ? 'Main hand' : q.job ? 'Rare ring' : 'Trinket';
+      if (q.job) {
+        const stats = document.createElement('span');
+        stats.className = 'ringStats';
+        stats.textContent = statLine(prize.stats);
+        label.append(stats);
+      }
+      row.append(art, label, slot);
+      details.append(row);
+    }
+    const skill = trainingReward(q.id);
+    if (skill) {
+      const row = document.createElement('div');
+      row.className = 'questSkill';
+      row.innerHTML = crest(skill.slot);
+      const label = document.createElement('strong');
+      label.textContent = skill.label;
+      row.append(label);
+      if (skill.needs) {
+        const need = document.createElement('small');
+        need.textContent = skill.needs;
+        row.append(need);
+      }
+      details.append(row);
+    }
+    pay.className = 'questPay';
+    const otherRewards = { ...q.reward };
+    if (weapon) delete otherRewards.firstWeapon;
+    else if (prize) delete otherRewards.relic;
+    pay.textContent = rewardText(otherRewards);
     details.append(pay);
-    offer.note = '';
-    offer.label = 'Accept quest';
-    talk.options.at(-1).label = 'Decline';
+    if (claim) {
+      if (q.job !== 'necromancer') claim.label = 'Claim rewards';
+    } else {
+      offer.note = '';
+      offer.label = 'Accept quest';
+      talk.options.at(-1).label = 'Not now';
+    }
   }
   box.scrollTop = 0;
   text.textContent = full;
@@ -93,6 +157,7 @@ function showChoices() {
     const b = document.createElement('button');
     b.className = 'answer ' + (o.tone || '');
     b.dataset.op = o.op;
+    if (o.id) b.dataset.quest = o.id;
     b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`;
     b.lastChild.textContent = o.label;
     if (o.note) {
@@ -178,6 +243,7 @@ export function dialogueFrame(now) {
   if (waiting > 0 && (waiting -= dt) <= 0 && !talk) box.style.display = 'none';
   if (!talk) return;
   if (state.dead || state.shopOpen) return closeDialogue();
+  talk.refresh?.(now);
   voiceOn(dt);
   const t = now / 1000,
     mouth = talkingMouth(),
@@ -223,7 +289,11 @@ export function setupDialogue() {
       e.stopImmediatePropagation();
       if (!talk) return;
       if (e.key === 'Tab' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        const options = [...choices.children, box.querySelector('.leave')];
+        const options = [
+          ...box.querySelectorAll('[data-equip-reward]:not(:disabled)'),
+          ...choices.children,
+          box.querySelector('.leave'),
+        ];
         const at = options.indexOf(document.activeElement);
         const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
         const index = at < 0 ? (back ? options.length - 1 : 0) : (at + (back ? -1 : 1) + options.length) % options.length;

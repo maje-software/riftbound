@@ -4,6 +4,17 @@ import { NET } from '../core/session.js';
 import { slots } from '../core/state.js';
 import { enemies } from '../world/map.js';
 
+// Personal combat locks use the target chosen by the simulation. A null slot
+// indicates a skirmish with an NPC. Unknown targets remain threats until resolved.
+const opponents = new WeakMap();
+export function trackOpponent(e, slot) {
+  opponents.set(e, slot?.id ?? null);
+}
+export function threatens(e, slot) {
+  if (e.ai?.swingPid != null) return e.ai.swingPid === slot.id;
+  return !opponents.has(e) || opponents.get(e) === slot.id;
+}
+
 const RESTS = 2200; // both ways, from every living player
 // A resting creature notes where it stands and how far the players may travel, all their steps added up, before one of them
 // can be near it. A symbol, so that neither the network nor saves and snapshots see these notes.

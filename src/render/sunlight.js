@@ -1,4 +1,5 @@
 // Grounded sun and moon shadows, bounced light, region colours and local lamps. Painted beneath all combat markings.
+import { descending } from '../world/descent.js';
 import { canopyInfo, canopyModel, canopyWind } from './landscape.js';
 import { ridgeShadow } from './ridgeArt.js';
 import { paintCrown } from './pines.js';
@@ -354,7 +355,7 @@ function localSources(coast) {
   }
 }
 function body(p, amount = 1) {
-  if (p.hp <= 0 || p.jumpT || p.alt > 0.04 || p.fallT > 0 || !visible(p, 100)) return;
+  if (p.hp <= 0 || descending(p) || p.jumpT || p.alt > 0.04 || p.fallT > 0 || !visible(p, 100)) return;
   const r = Math.max(10, Math.min(50, p.r || 16));
   cast(p.x, p.y - heightOf(p) + 9, r * 2, r * 3.4, 'body', amount);
 }

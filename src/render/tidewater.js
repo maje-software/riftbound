@@ -89,7 +89,14 @@ function outsideClaw(g, local) {
   }
   g.clip(path, 'evenodd');
 }
-export function seaChart(g) {
+// Allow atlas preparation to return to the title between expensive full-coast strokes.
+function* chartBands(g, layers) {
+  for (const layer of layers) {
+    bands(g, edge, [layer]);
+    yield;
+  }
+}
+export function* seaChart(g) {
   if (!coastline.length) return;
   prepare();
   g.save();
@@ -98,14 +105,14 @@ export function seaChart(g) {
   // Match the open water outside the mainland sheet. The coast bands add local depth.
   g.fillStyle = '#102c41';
   g.fill(water, 'evenodd');
-  bands(g, edge, [
+  yield* chartBands(g, [
     [266, '#312a3988'],
     [159, '#362839'],
     [118, '#bf8956'],
     [85, '#ffdc93'],
   ]);
   g.clip(water, 'evenodd');
-  bands(g, edge, [
+  yield* chartBands(g, [
     [1390, '#19455d55'],
     [1050, '#1a5065aa'],
     [740, '#215e72'],
@@ -115,6 +122,7 @@ export function seaChart(g) {
     [74, '#d6f3d4'],
   ]);
   for (let i = 0; i < 3700; i++) {
+    if (i % 96 === 0) yield;
     const x = hash2(i, 511) * width,
       y = hash2(i, 16) * height,
       k = 68 + hash2(i, 203) * 77;

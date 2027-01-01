@@ -1,4 +1,7 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { signalCart } from '../world/emberwatch.js';
+import { showTreasures, refreshTreasures } from './treasureBook.js';
+import { findButton, showFinds } from './huntBook.js';
 import { refreshHall, orderFor, selectStation, stationTitle } from './townHall.js';
 import { homePoint } from '../world/waypoints.js';
 import { playSfx } from '../audio/audio.js';
@@ -141,6 +144,9 @@ export function openFrontPanel(tab) {
   if (!frontTab) {
     clearInput();
     queueAction({ type: 'menuPause', open: true });
+  } else if (frontTab === 'town' && tab !== 'town') {
+    // Switching tabs keeps the book open but ends the visit and its private chest feed.
+    queueAction({ type: 'menuPause', open: true, leaveTown: true });
   }
   if (tab !== frontTab) {
     playSfx('folio');
@@ -186,6 +192,8 @@ export function renderFrontPanel() {
           ? 'Underroads'
           : 'World Atlas',
     quests: 'Quest Log',
+    hunts: 'Rare Finds',
+    treasures: 'Equipment Drops',
     forge: 'The Ashen Forge',
     settings: 'Options',
     town: stationTitle(),
@@ -212,17 +220,21 @@ export function renderFrontPanel() {
                 : 'Explore this area to find passages and exits.'),
       tasks = records(true).filter((r) => r.target && onAtlas(r.target));
     el.innerHTML =
+      (homePoint() ? '<div class="homeRoute">' + btn('travel', 'homestead', '⚑ Return to home camp') + '</div>' : '') +
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset">Full map</button></div>' +
       '<p><b>Wheel</b> zooms. Drag or hover at an edge to pan. ' +
       (plan || surfaceKey(chart) || chart === 'sky' || chart === 'deep' ? 'Click to pin. ' : '') +
       legend +
       (tasks.length ? ' Click a numbered objective to track it.' : '') +
       '</p><div class="atlasLog">' +
-      (homePoint() ? btn('travel', 'homestead', '⚑ Return to home camp') : '') +
       tasks.map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safe(r.q.title) + '</button>').join('') +
       '</div>';
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   }
+  frontPanel.querySelector('.findButton').innerHTML =
+    frontTab === 'quests' ? '<button data-treasure-book>Equipment drops</button>' + findButton(p.hunts) : '';
+  if (frontTab === 'treasures') showTreasures(el);
+  if (frontTab === 'hunts') showFinds(el, p.hunts);
   if (frontTab === 'town') refreshHall(el, hideTooltip, true);
   if (frontTab === 'mounts') showStable(el);
   if (frontTab === 'spells') el.innerHTML = spellbook();
@@ -279,6 +291,7 @@ export function frontierFrame(elapsed) {
   frontFrameTime += elapsed;
   frontFrames++;
   if (frontFrameTime >= 900) {
+    if (frontTab === 'treasures') refreshTreasures();
     if (frontTab === 'guide') refreshDispatches(progress().war?.side);
     fpsText = frontSettings.fps
       ? Math.round((frontFrames * 1000) / frontFrameTime) + ' FPS · ' + Math.round(renderQuality * 100) + '% render'
@@ -315,7 +328,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel" role="dialog" aria-labelledby="frontTitle"><header><div><div class="kicker">RIFTBOUND</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="mounts">Mounts</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel" role="dialog" aria-labelledby="frontTitle"><header><div><div class="kicker">RIFTBOUND</div><h2 id="frontTitle"></h2></div><div class="findButton"></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="mounts">Mounts</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -325,6 +338,32 @@ export function setupFrontierPanel() {
       if (order) queueAction(order);
       else renderFrontPanel();
       b.blur();
+      return;
+    }
+    if (b.hasAttribute('data-treasure-book')) {
+      openFrontPanel('treasures');
+      frontPanel.querySelector('[data-back-hunts]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (b.hasAttribute('data-hunt-book') || b.hasAttribute('data-back-hunts')) {
+      const open = b.hasAttribute('data-hunt-book');
+      openFrontPanel(open ? 'hunts' : 'quests');
+      frontPanel.querySelector(open ? '[data-back-hunts]' : '[data-hunt-book]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (frontTab === 'hunts' && b.dataset.heirloom) {
+      const id = b.dataset.heirloom;
+      if (!progress().hunts?.found[id]) return;
+      if (id === 'whistle') {
+        closeFrontPanel();
+        queueAction({ type: 'heirloom', id });
+      } else if (id === 'payroll' && !progress().hunts.paid) {
+        const cart = signalCart();
+        if (!cart) return;
+        pin.at = { x: cart.x, y: cart.y, name: 'Widow’s payroll', payroll: true };
+        focusAtlas(pin.at);
+        openFrontPanel('map');
+      }
       return;
     }
     if (b.hasAttribute('data-debug-open')) {
@@ -449,7 +488,11 @@ export function setupFrontierPanel() {
     'keydown',
     (e) => {
       const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e);
-      if ((frontTab === 'debug' || frontTab === 'guide') && e.target.matches?.('input,select') && k !== 'escape') {
+      if (
+        (frontTab === 'debug' || frontTab === 'guide' || frontTab === 'treasures') &&
+        e.target.matches?.('input,select') &&
+        k !== 'escape'
+      ) {
         e.stopImmediatePropagation();
         return;
       }

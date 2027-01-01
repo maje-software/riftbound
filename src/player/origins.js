@@ -4,9 +4,10 @@ import { fitRanger, spareKnife } from '../items/loadout.js';
 import { validStyle } from './appearance.js';
 import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { bag, curSlot, gear, player, skills } from '../core/state.js';
+import { bag, gear, player, skills } from '../core/state.js';
 import { applyTalents } from './talents.js';
-import { hostCamp, startAtHomeland } from '../world/homelands.js';
+import { regionAt } from '../world/regions.js';
+import { startAtHomeland } from '../world/homelands.js';
 import { CLASS_DEFS, RACE_DEFS, validBody, validClass, validRace } from './classes.js';
 
 // The tables themselves are in classes.js.
@@ -34,6 +35,7 @@ export function equippedLook(worn) {
         ...(v.material ? { material: v.material } : {}),
         ...(v.gem ? { gem: v.gem } : {}),
         ...(v.awakened ? { awakened: true } : {}),
+        ...(v.flourish === 'cinderscale' ? { flourish: v.flourish } : {}),
         id: v.id,
         name: v.name,
         rarity: v.rarity || 'Common',
@@ -45,7 +47,7 @@ export function refreshAppearance() {
   player.look = equippedLook(gear);
 }
 // body: 'male' or 'female' (looks only).
-export function chooseOrigin(c, r, lock = false, body, styleCode, camp) {
+export function chooseOrigin(c, r, lock = false, body, styleCode) {
   if (player.originLocked) return false;
   c = validClass(c);
   r = validRace(r);
@@ -64,11 +66,15 @@ export function chooseOrigin(c, r, lock = false, body, styleCode, camp) {
   player.shotDamage = Math.max(1, player.shotDamage + d.atk + race.atk - old.atk - oldRace.atk);
   nameSkills();
   applyTalents(); // another class: its own trees (talents of the old class are forgotten)
-  // Guests can request the host's actual starting camp, never arbitrary coordinates or another district.
+  // Record the opening once, on the authority that locks a new hero. Old saves without
+  // a camp still follow their ancestral quest line, even if their class or look changes.
   if (lock && player.level <= 1 && !player.xp) {
+    progress().training ??= { v: 1 };
     const f = (progress().firstFlight ??= { feathers: 0, skipped: 0 });
-    if (curSlot.remote && camp && camp !== race.home && camp === hostCamp()) f.camp = camp;
+    f.camp = 'ember';
     startAtHomeland();
+    const visited = progress().visited;
+    if (visited.length === 1 && visited[0] === 'forest') visited[0] = regionAt(player.x, player.y).id;
     f.x = player.x;
     f.y = player.y;
   }

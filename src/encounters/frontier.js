@@ -1,7 +1,7 @@
 // Expeditions at the three frontier sites, their waves and rewards.
 import { waystoneCompass } from '../items/prizes.js';
 import { fieldHealth } from '../enemies/health.js';
-import { grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
+import { awardTreasure, grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { advanceMark, enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { far } from '../core/constants.js';
@@ -102,6 +102,7 @@ function frontierKill(e) {
   Object.assign(e, { windup: 0, attackIn: 1.6, arrival: 1.6 }); // for a wild one that comes back
   killXp(e, e.xpReward || 2);
   spawnLoot(e);
+  if (e.wild) awardTreasure('wild' + e.site, e);
 }
 export function newFrontMob(s, x, y, hp, extra = {}) {
   return {
@@ -260,6 +261,7 @@ function updateFrontiers(dt) {
         if (f.wave >= 3) {
           forEachParticipant(s, () => {
             progress().events[s.id]++;
+            awardTreasure(s.id, s);
             didDeed(s.id);
             killXp(player, 20);
             grantCurrency('coin', 16);

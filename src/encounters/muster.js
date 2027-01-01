@@ -11,7 +11,7 @@ import { SWING, strikePlayer } from '../enemies/soldiers.js';
 import { pleases } from '../player/faith.js';
 import { unreachable, airborne } from '../player/flight.js';
 import { grantCurrency } from '../items/loot.js';
-import { dropPattern } from '../items/gear.js';
+import { awardTreasure, dropPattern } from '../items/gear.js';
 import { progress } from '../player/progress.js';
 import { passers, convoy } from '../world/passers.js';
 import { enemies, npcs, traders } from '../world/map.js';
@@ -273,6 +273,7 @@ function defeat(p, c) {
     asPlayer(s, () => {
       const amount = { village: 48, town: 95, outpost: 72 }[p.kind];
       grantCurrency('coin', amount);
+      awardTreasure('conquest');
       const first = 'liberated-' + p.id;
       const fresh = !progress().claimed.includes(first);
       if (fresh) {

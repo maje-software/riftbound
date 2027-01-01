@@ -85,7 +85,7 @@ export function mountDebug(el) {
     <output id="debugResult" aria-live="polite">Select an item to spawn it.</output></div>
     <div class="debugActions debugHelix">
       <strong>Helix Engine</strong>
-      <button data-helix="cycle" title="Skip one of four cycles in an active trial">Finish platform cycle</button>
+      <button data-helix="cycle" title="Clear the current Helix objective and its guards">Finish platform trial</button>
       <button data-helix="throne" title="Bring the raid to the west checkpoint outside ORISON’s pull range">Teleport to ORISON</button>
       <button data-helix="replay" title="Bring the raid to the throne and replay the full speech before combat">Replay ORISON intro</button>
       <button data-helix="ending">Play ORISON finale &amp; unlock endgame</button>

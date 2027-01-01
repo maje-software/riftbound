@@ -1,4 +1,5 @@
 // Ancestry portraits and field models share the same face, hair and expression under every hood.
+import { enclosed, templeClip } from './headTurn.js';
 import { insignia, houses } from './insignia.js';
 import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
@@ -46,50 +47,54 @@ const profiles = {
     'M-13 -3Q-11 -14 0 -14Q12 -14 13 -3Q14 8 1 13Q-12 11 -13 -3Z',
   ],
 };
-function ears(g, b, v) {
+function ear(g, b, v, s) {
   const { p, oval, ramp, jewel } = b,
     { race, skin, hair, eye, t, fem } = v;
-  for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    const flick = Math.sin(t * 2.7 + s) * 0.9;
-    if (race === 'human') {
-      oval(12, 1, 3.8, 4.7, ink);
-      oval(12, 1, 2.8, 3.6, skin);
-      oval(12.6, 1, 1.5, 2.15, '#742a5077');
-      if (fem || s < 0) {
-        oval(13, 5, 1.4, 1.45, ink);
-        oval(13, 5, 1, 1, gold);
-        if (fem) jewel(13.2 + flick, 8, 1.55, eye);
-      }
-    } else if (race === 'sylvan') {
-      g.rotate(fem ? -0.18 : 0.07);
-      g.rotate(flick * 0.032);
-      path(g, 'M8 -4Q18 -5 29 -15Q22 2 11 5Z', ramp(11, 2, 13, -10, skin, skin, '#fcdd93'));
-      p('#632a4694', [11, 0, 16, -3, 25, -11 + flick, 19, -1, 11, 3], null);
-      p(gold, [18, -6, 20, -7, 21, -1, 19, 1], ink, 0.65);
-      oval(19, 1.9, 1.1, 2.35, gold);
-      jewel(19, 2, 1.75, eye);
-      if (fem) jewel(19 + flick, 6, 1.35, gold);
-    } else if (race === 'dreadborn') {
-      p(ramp(11, -4, 9, 4, skin, '#802342'), fem ? [9, -3, 20, -8, 18, 0, 10, 4] : [10, -4, 22, -4, 17, 3, 10, 5]);
-      jewel(16, 2, 1.85, gold);
-    } else if (race === 'tidekin') {
-      g.rotate(flick * 0.052 - (fem ? 0.14 : 0));
-      path(g, 'M9 -3Q19 -6 25 -14Q22 -4 29 -1Q22 -1 24 9Q16 5 12 8Z', ramp(11, -3, 13, 10, hair, skin, eye));
-      path(g, 'M12 1Q21 -4 24 -12Q21 -4 19 -2L27 -1L19 1L23 8Q17 2 12 3Z', '#ffffff86', null);
-      path(g, 'M14 0L22 -5L18 -1L25 -1L18 1L21 5Z', '#17285060', null);
-      oval(19, -3, 1, 1, cream);
-      oval(17, -4, 0.65, 0.65, cream);
-      jewel(15, 5, 1.8, gold);
-      if (fem) jewel(15 + flick, 10, 1.4, eye);
-    } else if (race === 'stonekin') {
-      p(ramp(10, -5, 3, 10, '#f0ded2', skin, ink), [11, -4, 17, -6, 18, 2, 15, 6, 11, 5]);
-      p('#ffffff50', [12, 0, 15, -3, 17, 1, 14, 3], null);
-      jewel(16, 2, 2, eye);
+  const side = v.side;
+  if (s === 1 && side > 0.91) return;
+  g.save();
+  if (s < 0) {
+    g.translate((race === 'human' ? 7.25 : 5.25) * side * side - 0.75 * side, side * 0.8);
+    g.scale(1 - side * 0.1, 1 - side * 0.12);
+  } else g.scale(1 - side * 0.89, 1);
+  g.scale(s, 1);
+  const flick = Math.sin(t * 2.7 + s) * 0.9;
+  if (race === 'human') {
+    oval(12, 1, 3.8, 4.7, ink);
+    oval(12, 1, 2.8, 3.6, skin);
+    oval(12.6, 1, 1.5, 2.15, '#742a5077');
+    if (fem || s < 0) {
+      oval(13, 5, 1.4, 1.45, ink);
+      oval(13, 5, 1, 1, gold);
+      if (fem) jewel(13.2 + flick, 8, 1.55, eye);
     }
-    g.restore();
+  } else if (race === 'sylvan') {
+    g.rotate(fem ? -0.18 : 0.07);
+    g.rotate(flick * 0.032);
+    path(g, 'M8 -4Q18 -5 29 -15Q22 2 11 5Z', ramp(11, 2, 13, -10, skin, skin, '#fcdd93'));
+    p('#632a4694', [11, 0, 16, -3, 25, -11 + flick, 19, -1, 11, 3], null);
+    p(gold, [18, -6, 20, -7, 21, -1, 19, 1], ink, 0.65);
+    oval(19, 1.9, 1.1, 2.35, gold);
+    jewel(19, 2, 1.75, eye);
+    if (fem) jewel(19 + flick, 6, 1.35, gold);
+  } else if (race === 'dreadborn') {
+    p(ramp(11, -4, 9, 4, skin, '#802342'), fem ? [9, -3, 20, -8, 18, 0, 10, 4] : [10, -4, 22, -4, 17, 3, 10, 5]);
+    jewel(16, 2, 1.85, gold);
+  } else if (race === 'tidekin') {
+    g.rotate(flick * 0.052 - (fem ? 0.14 : 0));
+    path(g, 'M9 -3Q19 -6 25 -14Q22 -4 29 -1Q22 -1 24 9Q16 5 12 8Z', ramp(11, -3, 13, 10, hair, skin, eye));
+    path(g, 'M12 1Q21 -4 24 -12Q21 -4 19 -2L27 -1L19 1L23 8Q17 2 12 3Z', '#ffffff86', null);
+    path(g, 'M14 0L22 -5L18 -1L25 -1L18 1L21 5Z', '#17285060', null);
+    oval(19, -3, 1, 1, cream);
+    oval(17, -4, 0.65, 0.65, cream);
+    jewel(15, 5, 1.8, gold);
+    if (fem) jewel(15 + flick, 10, 1.4, eye);
+  } else if (race === 'stonekin') {
+    p(ramp(10, -5, 3, 10, '#f0ded2', skin, ink), [11, -4, 17, -6, 18, 2, 15, 6, 11, 5]);
+    p('#ffffff50', [12, 0, 15, -3, 17, 1, 14, 3], null);
+    jewel(16, 2, 2, eye);
   }
+  g.restore();
 }
 // The lid aperture, iris and brows are independent so a gaze can track without
 // sliding outside the face. Each ancestry retains its profile during blinks.
@@ -158,13 +163,15 @@ function gaze(g, b, v, s) {
   }
   g.restore();
 }
-function expression(g, b, v) {
+// The mouth turns round the chin. The far eye runs out of visible cheek before the near eye.
+function expression(g, b, v, nose, far, near) {
   const { p, oval, ramp, jewel } = b,
-    { fem, turn, race, eye, mark, hair } = v;
+    { fem, race, eye, mark, hair } = v;
   const stone = race === 'stonekin',
     born = race === 'dreadborn';
   g.save();
-  g.translate(turn * 1.32, 0.2);
+  g.translate(nose * 0.5, 0.2);
+  g.scale(1 - nose * 0.033, 1);
   const shortBeard = !fem && ((race === 'human' && [0, 3].includes(v.cut)) || (born && v.cut === 2));
   if (shortBeard) {
     path(g, 'M-13 -3L-10 -2Q-9 6 -2 7L4 7Q12 5 12 -2L13 4L12 8L9 11L8 10L5 13L-3 14L-10 11L-13 5Z', hair, null);
@@ -190,9 +197,13 @@ function expression(g, b, v) {
     p('#00000045', [4, 10, 8, 8, 6, 12, 1, 16], null);
     jewel(0, 14.4, 2.45, gold);
   }
+  g.restore();
   for (const s of [-1, 1]) {
+    const w = s > 0 ? far : near;
+    if (w < 0.06) continue;
     g.save();
-    g.scale(s, 1);
+    g.translate(s > 0 ? nose * 1.05 : nose - 1.8 * (1 - near), 0.2);
+    g.scale(s * w, 1);
     p('#51143527', [1, 1, 7, -2, 11, 1, 8, 5, 4, 4], null);
     p('#fff9c54d', [4, 3, 11, 1, 10, 3, 7, 4], null);
     if (stone) {
@@ -212,6 +223,9 @@ function expression(g, b, v) {
     gaze(g, b, v, s);
     g.restore();
   }
+  g.save();
+  g.translate(nose, 0.2);
+  g.scale(1 - 0.62 * v.side, 1);
   if (mark === 3) jewel(0, -4, 2.1, eye);
   if (!fem) {
     const w = stone ? 4 : 2.7;
@@ -406,9 +420,9 @@ const windSwept = {
     'M-13 8Q-17 -11 -9 -14Q-7 -20 4 -18Q10 -17 10 -21Q12 -17 8 -16Q18 -12 12 6L9 -5Q2 -5 0 -11Q-3 -6 -10 -5L-10 2Z',
   ],
 };
-function fringe(g, b, v) {
+function fringe(g, b, v, back) {
   const { p, ramp, jewel } = b,
-    { cut, hair, t, fem, back } = v;
+    { cut, hair, t, fem } = v;
   const gloss = ramp(-8, -22, 11, back ? 37 : 26, '#ffe2ac', hair, hair, ink);
   g.save();
   g.translate(0, 0.24 * Math.sin(3 * t));
@@ -425,12 +439,7 @@ function fringe(g, b, v) {
       gloss,
     );
     path(g, 'M-12 -7Q-4 -16 8 -10Q-3 -13 -4 -9L-5 -11Z', '#ffe3ac55', null);
-    path(
-      g,
-      'M-13 -4Q-8 1 -5 0L-8 -5L-2 -2L-6 -8Q-2 -1 9 -6Q3 -1 0 -2L4 1L8 -1Q5 5 0 7L0 3L-5 7L-4 3L-10 2Z',
-      '#190e334d',
-      null,
-    );
+    path(g, 'M-13 -4Q-8 1 -5 0L-8 -5L-2 -2L-6 -8Q-2 -1 9 -6Q3 -1 0 -2L4 1L8 -1Q5 5 0 7L0 3L-5 7L-4 3L-10 2Z', '#190e334d', null);
     path(g, 'M-11 -6L-9 -3L-6 -2L-10 -1Z M-4 -7Q1 -5 6 -8L1 -5Z M7 -6L12 -8L10 -4L9 -5L7 -3Z', '#fff2cf59', null);
     path(g, 'M-11 3L-6 6L-6 10Z M-4 4L1 7L5 4L0 10Z M6 7L12 2L8 9Z', '#ecd9ac35', null);
     path(g, 'M-12 -1Q-6 10 0 8L4 3L5 10L11 6L7 12L1 10L-4 12Z', '#15062755', null);
@@ -772,16 +781,20 @@ export function faceArt(g, b, v, helm) {
   const piece = v.kit.head;
   if (piece?.design?.rear) {
     // The shell replaces the entire head. Hair, ears and facial markings stay inside it.
-    paintRelic(g, back ? piece.design.rear : piece.design, v.t, v.rig.focus);
-    if (piece.socket) b.jewel(0, back ? 4 : -10, 2.7, piece.gem);
+    enclosed(g, b, v, piece);
     g.restore();
     return;
   }
   if (v.cut !== 3 || !helm) locks(g, b, v);
-  ears(g, b, v);
+  const { side, depth } = v;
+  const temple = Math.min(1, Math.max(0, (0.79 - depth) / 1.35));
+  const exposed = temple < 1;
+  const earOver = !helm && side > 0.39;
+  if (!earOver) ear(g, b, v, -1);
+  ear(g, b, v, 1);
   const profile = (profiles[race] || profiles.human)[+fem];
-  path(g, profile, back ? hair : skin, ink, 1.65);
-  if (!back) {
+  path(g, profile, exposed ? skin : hair, ink, 1.65);
+  if (exposed) {
     path(g, profile, b.ramp(-6, -9, 9, 21, '#fff3c764', '#ffc06b0d', '#53163051'), null);
     g.save();
     g.clip(outline(profile));
@@ -789,13 +802,37 @@ export function faceArt(g, b, v, helm) {
     path(g, 'M-14 0Q-10 10 1 12Q10 10 12 3L15 0L11 14L-3 17L-13 10Z', '#4514334a', null);
     path(g, 'M-10 2L-6 4L-8 7L-11 4Z', '#fff5c436', null);
     g.restore();
-    expression(g, b, v);
+    const nose = Math.min(fem ? 11 : 12, Math.max(0, 10.8 * (1 - depth)));
+    const far = Math.max(0, Math.min(1, (depth - 0.12) * 1.44));
+    const near = Math.min(1, Math.max(0, 0.93 + depth * 1.85));
+    if (near > 0.28) expression(g, b, v, nose, far, near);
+    if (side > 0.53 && depth > -0.21) {
+      const x = (fem ? 12.3 : 13.6) + (race === 'stonekin' ? 1 : race === 'sylvan' ? -1 : 0);
+      const tip = x + (side - 0.53) * (fem ? 2.1 : 3.5);
+      b.p(skin, [x - 0.6, -0.3, tip, 3, x - 1.3, 4.7], ink, 0.92);
+      b.p('#ffe6a481', [x - 1, 1.8, tip - 0.45, 2.8, x - 1.3, 3.25], null);
+    }
   }
-  if (v.kit.head?.design) {
-    paintRelic(g, v.kit.head.design, v.t);
-    if (v.kit.head.socket) b.jewel(0, -20, 2.3, v.kit.head.gem);
+  // In profile the nape covers the trailing cheek. Open helms need the same
+  // occlusion under the brim, even when the design itself has no rear plate.
+  if (exposed && !helm) {
+    g.save();
+    g.translate(0.7 * side, 0);
+    fringe(g, b, v, false);
+    g.restore();
+  }
+  if (temple > 0) {
+    g.save();
+    if (exposed) templeClip(g, temple, side);
+    if (helm) path(g, profile, hair, ink, 1.65);
+    else fringe(g, b, v, true);
+    g.restore();
+  }
+  if (piece?.design) {
+    paintRelic(g, piece.design, v.t);
+    if (piece.socket) b.jewel(0, -20, 2.3, piece.gem);
   } else if (helm) helmet(g, b, v);
-  else fringe(g, b, v);
+  if (earOver) ear(g, b, v, -1);
   crown(g, b, v, helm);
   // The clasp sits on the nape. A braided cord hangs below an enclosed helmet
   // without changing the selected haircut or concealing the race silhouette.

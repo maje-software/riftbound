@@ -1,5 +1,5 @@
 // Each host browser owns guest records. No inventory, stats or checkpoint is ever imported from a network peer.
-import { returnSceptre } from '../items/field.js';
+import { returnPrizes } from '../items/field.js';
 import { NET } from '../core/session.js';
 import { asPlayer, localSlot, newPlayerTemplate, player, slots, state } from '../core/state.js';
 import { toast, uiChanged } from '../core/events.js';
@@ -90,7 +90,7 @@ export function enterVisitor(s, action) {
   asPlayer(s, () => {
     const d = record(s, action.hero);
     if (!d || active(s, action.hero)) {
-      chooseOrigin(action.classId, action.raceId, true, action.bodyId, action.styleCode, action.camp);
+      chooseOrigin(action.classId, action.raceId, true, action.bodyId, action.styleCode);
       s.heroId = newKey();
       s.heroRevision = null;
       if (action.hero) toast('HERO UNAVAILABLE · NEW HERO IN A SEPARATE SLOT');
@@ -106,7 +106,7 @@ export function enterVisitor(s, action) {
       // Never import chest locks from a guest's old campaign, even on a matching seed.
       // The host restores the world's opened chest IDs when loading its own save.
       const where = restoreCheckpoint(d.checkpoint);
-      returnSceptre();
+      returnPrizes(d.earnedDrops);
       // Another tab can reclaim this hero while its previous seat is offline. Retire that copy
       // before the old connection can resume with the same inventory and a stale save revision.
       for (const [key, away] of NET.away) if (away.visitor === s.visitor && away.heroId === s.heroId) NET.away.delete(key);

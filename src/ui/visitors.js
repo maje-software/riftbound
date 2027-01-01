@@ -2,11 +2,6 @@
 import { NET } from '../core/session.js';
 import { CLASS_DEFS, RACE_DEFS } from '../player/classes.js';
 
-export function offerCamp(camp) {
-  if (NET.returnHero) return;
-  document.getElementById('originPicker')?.dispatchEvent(new CustomEvent('partyCamp', { detail: camp }));
-}
-
 export function offerVisitors(heroes) {
   document.getElementById('visitorRoster')?.remove();
   const root = document.getElementById('originPicker');

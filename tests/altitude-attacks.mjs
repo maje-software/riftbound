@@ -12,6 +12,7 @@ try {
   await page.click('[data-class=warrior]');
   await startCampaign(page);
   await page.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = window.__riftboundDebug,
       { player: p, state, mouseWorld, stormZones, projectiles, minions, curSlot, gear } = await import('/src/core/state.js'),
       { enemies, cows } = await import('/src/world/map.js'),

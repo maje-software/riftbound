@@ -1,10 +1,8 @@
 // Live character creation. The preview and ancestry portraits use the same rigs as the adventure.
 import './atelier.css';
-import './campChoice.css';
 import { gear } from '../core/state.js';
 import { CLASS_DEFS, RACE_DEFS, BODY_DEFS, validClass, validRace, validBody } from '../player/classes.js';
 import { part, alter, hues, styleCount, swatches, validStyle } from '../player/appearance.js';
-import { treesOf } from '../player/talentTrees.js';
 import { paintHero } from '../render/hero.js';
 import { bodies } from '../render/ancestry.js';
 import { emblem, medallion } from './medallions.js';
@@ -12,7 +10,7 @@ import { statLine } from '../items/attributes.js';
 const button = (attrs, content) => '<button type="button" ' + attrs + '>' + content + '</button>';
 // '+5 Health · +2% Critical chance': what a race adds to every hero of it.
 const gifts = (r) => statLine({ vitality: r.hp, attack: r.atk, defense: r.def, crit: r.crit });
-const kin = (r) => r.desc + ' · ' + gifts(r) + ' · Home: ' + r.land;
+const kin = (r) => r.desc + ' · ' + gifts(r) + ' · ' + r.land + ' ancestry';
 const option = (key, list) =>
   Object.entries(list)
     .map(([id, d]) =>
@@ -57,10 +55,10 @@ const markup = () => `
   <section class="loomSide lineage" aria-label="Choose a race and class">
     <h2>Race</h2>
     <div class="loomCards" role="group" aria-label="Race">${option('race', RACE_DEFS)}</div>
-    <div class="raceGifts"></div>
+    <div class="raceGifts" aria-live="polite"></div>
     <h2>Class</h2>
     <div class="loomCards" role="group" aria-label="Class">${option('class', CLASS_DEFS)}</div>
-    <div class="specialties"></div>
+    <div class="firstAttack" aria-live="polite"></div>
   </section>
   <section class="mannequin">
     <div class="loomHeadline"><div class="loomCalling"></div><strong aria-live="polite"></strong></div>
@@ -72,11 +70,7 @@ const markup = () => `
     </div>
     <div class="heroDetails">
       <div class="careerGifts"></div>
-      <div class="where"></div>
-      <div class="campChoice" role="group" aria-label="Starting camp" hidden>
-        <button type="button" data-camp="party"><small>Host’s camp</small><b></b></button>
-        <button type="button" data-camp="own"><small>My homeland</small><b></b></button>
-      </div>
+      <div class="where"><span>All heroes begin here</span>Emberwatch · Western Forest</div>
     </div>
     <button id="watchPrologue" type="button">▷ Prologue</button>
   </section>
@@ -159,7 +153,7 @@ export function setupAtelier(root, profile, save) {
   const actions = document.createElement('div');
   actions.className = 'heroActions';
   actions.innerHTML =
-    button('id="acceptOrigin" aria-label="Accept race and class"', 'Accept') +
+    button('id="acceptOrigin"', 'Next · Appearance') +
     button('id="backOrigin" class="secondary"', 'Back');
   start.before(actions);
   actions.append(start);
@@ -204,13 +198,11 @@ export function setupAtelier(root, profile, save) {
     }
   }
   accept.onclick = () => showPage(true, true);
-  function cancelWait() {
-    if (!profile.waitingForCamp) return;
-    profile.waitingForCamp = false;
-    start.textContent = 'ENTER THE HOLLOW';
-  }
   back.onclick = () => {
-    cancelWait();
+    if (profile.waitingForHost) {
+      profile.waitingForHost = false;
+      start.textContent = 'ENTER EMBERWATCH';
+    }
     if (resumed) location.href = resumed.visitor ? location.href : location.pathname;
     else showPage(false, true);
   };
@@ -218,32 +210,6 @@ export function setupAtelier(root, profile, save) {
     if (e.repeat || e.isComposing) return;
     if (e.key === 'Enter') (accept.hidden ? start : accept).click();
     if (e.key === 'Escape' && !back.hidden) back.click();
-  });
-  let partyHome;
-  let together = true;
-  function showCamp(ancestry) {
-    const choice = query('.campChoice');
-    const canJoin = partyHome && !resumed;
-    profile.camp = canJoin && together ? partyHome.home : undefined;
-    const different = canJoin && partyHome.home !== ancestry.home;
-    choice.hidden = !different;
-    const label = resumed ? 'Homeland' : different ? 'Choose a starting camp' : canJoin ? 'Host’s camp' : 'Starting lands';
-    query('.where').innerHTML = '<span>' + label + '</span>' + (different ? '' : ancestry.land);
-    if (!different) return;
-    for (const b of choice.querySelectorAll('button')) {
-      const host = b.dataset.camp === 'party';
-      b.querySelector('b').textContent = host ? partyHome.land : ancestry.land;
-      b.setAttribute('aria-pressed', host === together);
-    }
-  }
-  root.addEventListener('partyCamp', ({ detail }) => {
-    partyHome = detail === 'pending' ? { home: detail, land: 'Choosing…' } : Object.values(RACE_DEFS).find((r) => r.home === detail);
-    showCamp(RACE_DEFS[profile.raceId]);
-    if (profile.waitingForCamp && profile.camp !== 'pending') {
-      cancelWait();
-      // Finish the snapshot before sending the guest's confirmed character choice.
-      queueMicrotask(() => start.click());
-    }
   });
   function refresh() {
     const { classId: id, raceId: race, styleCode, bodyId } = profile;
@@ -266,14 +232,12 @@ export function setupAtelier(root, profile, save) {
     }
     for (const b of root.querySelectorAll('[data-read]'))
       b.textContent = palette[b.dataset.read][part(styleCode, b.dataset.read)];
-    showCamp(ancestry);
+    query('.where').hidden = !!resumed;
     query('.loomHeadline strong').textContent = ancestry.name + ' ' + job.name;
     query('.loomCalling').textContent = resumed ? 'Resuming · Level ' + resumed.level : job.role;
     query('.raceGifts').textContent = gifts(ancestry);
     query('.careerGifts').textContent = job.trait;
-    query('.specialties').textContent = treesOf(id)
-      .map((tree) => tree.name)
-      .join(' · ');
+    query('.firstAttack').textContent = 'First attack · ' + job.names[0];
     Object.assign(model, { classId: id, raceId: race, styleCode, bodyId });
   }
   function draw(ms) {
@@ -345,12 +309,6 @@ export function setupAtelier(root, profile, save) {
     if (!b || b.disabled || b.id === 'watchPrologue') return;
     e.stopPropagation();
     const d = b.dataset;
-    if (d.camp) {
-      cancelWait();
-      together = d.camp === 'party';
-      showCamp(RACE_DEFS[profile.raceId]);
-      return;
-    }
     if (d.turn) {
       facing += (Number(d.turn) * Math.PI) / 4;
       return;

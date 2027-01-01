@@ -20,6 +20,7 @@ import { wayhouses } from '../world/wayhouses.js';
 import { drawRefuge, outsideWayhouses } from '../encounters/refuges.draw.js';
 import { drawAerie } from '../encounters/wyrm.draw.js';
 import { drawSpans } from './spans.js';
+import { townLabels } from './players.js';
 import { drawPeople } from './quests.js';
 import { lightsForView, lightLandscape } from './sunlight.js';
 import { drawTidalSpans, drawRivers } from './rivers.js';
@@ -62,7 +63,7 @@ import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawCrossing, drawMember, drawParty, drawTradersAndChests, grazingAnimals } from './actors.js';
 import { drawGore } from './gore.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, cam, ctx, inView as visible } from './canvas.js';
 import { solidSection } from '../world/shafts.js';
 import { focus as scoutFocus } from '../core/scout.js';
 import { underwater, gauge } from './pelagic.js';
@@ -228,11 +229,7 @@ function scene(realm, place) {
   // Emberfall city and the Ashen Keep landmark silhouettes
   for (const b of structures) {
     if (!inView(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) + 240)) continue;
-    if (b.type === 'wall' || b.type === 'gate') {
-      drawKeepWall(b);
-    } else {
-      drawFloatingMonument(b);
-    }
+    if (b.type !== 'wall' && b.type !== 'gate') drawFloatingMonument(b);
   }
   lap('draw.abyss+structures');
   // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
@@ -267,16 +264,18 @@ function scene(realm, place) {
   lightLandscape();
 
   drawLanterns();
-  drawPeople(true);
+  const labels = townLabels();
+  drawPeople(true, labels);
   drawWatch(inView);
-  drawTradersAndChests(inView);
+  drawTradersAndChests(inView, labels);
   drawRoadStop(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs)
     if (inView(n.x, n.y, 200)) {
       ctx.save();
-      ctx.translate(0, -terrainZ(n.x, n.y));
-      drawPerson(n);
+      const z = terrainZ(n.x, n.y);
+      ctx.translate(0, -z);
+      drawPerson(n, '', labels, z);
       ctx.restore();
     }
   lap('draw.people');
@@ -286,7 +285,7 @@ function scene(realm, place) {
   rememberRim();
   drawMouthNames();
   if (player.dive) paintSection();
-  else drawParty(true);
+  else drawParty(true, labels);
   drawFlight();
   for (const a of art) a.front?.();
   lap('draw.party');
@@ -315,6 +314,13 @@ export function setupScene() {
   depthSource(grazingAnimals);
   depthSource(drawQueuedGates);
   depthSource(dawnWalls);
+  depthSource((add) => {
+    for (const b of structures) {
+      if (b.type !== 'wall' && b.type !== 'gate') continue;
+      if (visible(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) / 2 + 240))
+        add(b.y + b.h, drawKeepWall, b, liftOf(b, b.y + b.h));
+    }
+  });
   depthSource(hearthStandards);
   depthSource(provinceObjects);
   depthSource(breachScenery);

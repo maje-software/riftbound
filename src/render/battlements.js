@@ -206,7 +206,13 @@ let mask;
 function tile(s, x, y) {
   const near = (u, v, r) => u >= x - r && u <= x + cell + r && v >= y - 55 && v <= y + cell + 380;
   const walls = s.walls.filter(
-      (w) => near((w.x + w.x2) / 2, (w.y + w.y2) / 2, 136) || near(w.x, w.y, 120) || near(w.x2, w.y2, 120),
+      // Include the whole projected span. A long diagonal can cross a tile with
+      // both ends and its midpoint outside the tile's padded bounds.
+      (w) =>
+        Math.max(w.x, w.x2) >= x - 65 &&
+        Math.min(w.x, w.x2) <= x + cell + 65 &&
+        Math.max(w.y, w.y2) >= y - 65 &&
+        Math.min(w.y, w.y2) <= y + cell + WALL_UP + 70,
     ),
     towers = s.towers.filter((o) => near(o.x, o.y, 95)),
     gates = s.gates.filter((o) => o.x >= x - 270 && o.x <= x + cell + 270 && o.y >= y - 265 && o.y <= y + cell + 508);

@@ -34,6 +34,7 @@ export function helixRadio() {
   const file = asked.get('boss')?.file;
   return speaking.has('boss') && file?.startsWith('voice/helix-') && file !== 'voice/helix-phase3';
 }
+export const larkSpeaking = () => speaking.has('lark');
 function stopLine(who) {
   try {
     speaking.get(who)?.stop();
@@ -52,6 +53,11 @@ export function say(who, file, level = 0.9, channel = 'voice') {
   asked.set(who, line);
   clip(file).then((buffer) => {
     if (!buffer || !audible() || asked.get(who) !== line) return;
+    // The guide can wait for replay. Never let a late download talk over a
+    // live greeting, a boss cue or a death, or let the guide mask one.
+    if (who === 'lark') {
+      if (speaking.size) return;
+    } else if (asked.has('lark')) hushVoice('lark');
     stopLine(who);
     const s = audio.ac.createBufferSource(),
       g = audio.ac.createGain();

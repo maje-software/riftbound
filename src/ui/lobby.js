@@ -208,7 +208,7 @@ export function setupLobby(play) {
     note.className = 'offlineNote';
     note.textContent = terrainLab
       ? 'F6 targets  ·  F7 tour  ·  F8 survey  ·  F9 duel  ·  F10 wings  ·  Separate save'
-      : 'Single player  ·  Each race has its own homeland';
+      : 'Single player  ·  New heroes start at Emberwatch';
     document.getElementById('start').after(note);
     return;
   }

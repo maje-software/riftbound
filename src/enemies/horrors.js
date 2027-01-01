@@ -4,6 +4,9 @@ import { worldSeed } from '../core/seed.js';
 import { NET } from '../core/session.js';
 import { people } from '../quests/people.js';
 import { createRng, deriveSeed } from '../rng.js';
+import { state } from '../core/state.js';
+import { helix } from '../world/helix.js';
+import { anchors } from '../world/voidMarch.js';
 import { isBreached } from '../world/breach.js';
 import { collides, felled } from '../world/collision.js';
 import { worldClear } from '../world/discoveries.js';
@@ -73,7 +76,27 @@ export function releaseHorrors() {
       }
     }
   }
-  if (vortex.ready) surround(vortex, 4, 1080, 1530);
+  helix.voidSites = [];
+  if (vortex.ready) {
+    surround(vortex, 4, 1080, 1530);
+    // Inventories, buildings and terrain differ between campaigns. Fill empty sectors
+    // from a wider ring, still using the same exclusions as all other breach spawns.
+    for (let j = 0; j < 320 && lairs.length < anchors.length; j++) {
+      const angle = j * 2.39996,
+        r = 1000 + roll() * 925;
+      place(vortex.x + r * Math.cos(angle), vortex.y + r * Math.sin(angle), species[lairs.length]);
+    }
+    helix.voidSites = lairs.slice(0, anchors.length).map((e, i) => {
+      const site = { x: e.x, y: e.y, until: 0 };
+      // Keep the host's loot identity off the wire. Any one of the four bodies may guard this shard.
+      Object.defineProperty(e, 'voidAnchor', { value: anchors[i] });
+      e.name = 'Warden of ' + anchors[i];
+      e.onDeath = () => {
+        site.until = state.time + 55;
+      };
+      return site;
+    });
+  }
   surround(respawnPoint, 7, 1110, 2050);
   for (const camp of camps) surround(camp.fire, 5, 1080, 2180);
   // Stratify the rest so remote corners of a biome don't get skipped, with a denser wave in the old starting zones.

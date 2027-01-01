@@ -72,25 +72,32 @@ const landZ = (x, y) => shelfZ(x, y, bed(x, y));
 let hillshade;
 // A small relief print below the roads. Sample the same heights that determine combat cover.
 // Reuse the print when the atlas clips in individual islands, before fog and labels.
-function printRelief() {
+function* printRelief() {
   const w = 560,
     h = Math.ceil((w * world.h) / OVERWORLD_WIDTH);
   const tile = stillCanvas(w, h),
     c = tile.getContext('2d'),
     im = c.createImageData(w, h);
   const stride = OVERWORLD_WIDTH / w;
-  for (let j = 0, p = 0; j < h; j++)
+  // Each south-east sample becomes next row's centre. Float64 preserves landZ exactly.
+  const row = new Float64Array(w);
+  for (let j = 0, p = 0; j < h; j++) {
+    if (j % 6 === 0) yield;
+    let next = 0;
     for (let i = 0; i < w; i++, p += 4) {
       const x = i * stride,
         y = j * stride;
-      const z = landZ(x, y);
-      const slope = landZ(x + stride, y + stride) - z + (z - 68) * 0.09;
+      const z = j && i ? row[i] : landZ(x, y);
+      row[i] = next;
+      next = landZ(x + stride, y + stride);
+      const slope = next - z + (z - 68) * 0.09;
       const bright = slope > 0;
       im.data[p] = bright ? 254 : 10;
       im.data[p + 1] = bright ? 232 : 19;
       im.data[p + 2] = bright ? 170 : 47;
       im.data[p + 3] = Math.min(bright ? 51 : 92, Math.abs(slope) * (bright ? 2.45 : 4.4));
     }
+  }
   c.putImageData(im, 0, 0);
   return tile;
 }
@@ -106,14 +113,17 @@ function sheetLand(g) {
   g.fillStyle = '#e6e6ed';
   g.fillRect(0, 0, g.canvas.width, g.canvas.height);
   g.globalCompositeOperation = 'source-over';
-  g.drawImage((hillshade ??= printRelief()), 0, 0, g.canvas.width, g.canvas.height);
+  g.drawImage(hillshade, 0, 0, g.canvas.width, g.canvas.height);
   g.restore();
 }
-function makeSheet() {
+function* makeSheet() {
   const c = stillCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
     g = c.getContext('2d'),
     k = SHEET / OVERWORLD_WIDTH;
+  hillshade ??= yield* printRelief();
+  yield;
   sheetLand(g);
+  yield;
   g.scale(k, k);
   g.lineJoin = g.lineCap = 'round';
   const path = (points) => {
@@ -123,9 +133,13 @@ function makeSheet() {
   };
   atlasRelief(g);
   provincialBorders(g);
-  printRanges(g);
+  yield;
+  yield* printRanges(g);
   chartChasms(g);
-  for (const river of rivers) atlasRiver(g, river);
+  for (const river of rivers) {
+    atlasRiver(g, river);
+    yield;
+  }
   for (const [color, w] of [
     ['#2a1f14aa', 110],
     ['#d9bd86', 56],
@@ -136,13 +150,42 @@ function makeSheet() {
   }
 
   for (const town of cities()) atlasTown(g, town, outlines[town.side]);
-  reliefAtlas(g, sheetLand);
+  yield;
+  yield* reliefAtlas(g, sheetLand);
+  yield;
   atlasCrossings(g);
   atlasVoyages(g);
   foxholtTrail(g);
   chartHarbours(g, false);
   printCliffs(g, false);
   return c;
+}
+
+// Paint the static sheet in idle slices after generation. Never sample survey fog, marks or hero state here.
+// Starting immediately drains this same iterator. A late full-resolution mainland supersedes a draft.
+let draft, source, published = false;
+function advanceSheet(idle) {
+  if (source !== mainland) {
+    draft = makeSheet();
+    source = mainland;
+    sheet = null;
+  }
+  const until = idle ? performance.now() + Math.min(6, idle.timeRemaining()) : Infinity;
+  while (draft) {
+    const step = draft.next();
+    if (step.done) {
+      sheet = step.value;
+      draft = undefined;
+    } else if (idle && performance.now() >= until) break;
+  }
+}
+export function prepareSheet() {
+  if (!globalThis.requestIdleCallback || state.started || published) return;
+  requestIdleCallback((idle) => {
+    if (state.started || published) return;
+    if (idle.timeRemaining() > 1) advanceSheet(idle);
+    if (!sheet) prepareSheet();
+  });
 }
 
 const cities = () => [...strongholds, { ...CITY, buildings, walls: cityWalls, gates, towers: cityTowers, side: 'home' }];
@@ -273,8 +316,13 @@ function underMist(m) {
   return later;
 }
 function paintLand({ g, w, h, view, scale, X, Y }) {
-  // Made once, which takes a quarter of a second.
-  sheet ??= makeSheet();
+  if (!published) {
+    if (!sheet || source !== mainland) advanceSheet();
+    // As before, publish once. A slow terrain worker finishing after the first map
+    // must not trigger a second entire atlas bake during movement.
+    published = true;
+    source = undefined;
+  }
   const k = SHEET / OVERWORLD_WIDTH;
   g.imageSmoothingEnabled = true;
   // Only the part in view: enlarging the whole sheet every frame is what made the atlas stutter.

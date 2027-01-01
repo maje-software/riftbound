@@ -1,5 +1,6 @@
 // What you do on the other layers: going in and out of caves, mining, wind rings, talking to Aeris. (Written as an entry
 // of encounters/fights.js, so hints, the E key, minimap and online sync work by themselves.)
+import { practise, yieldBonus } from '../player/gathering.js';
 import { deposit } from './earthworks.js';
 import { CROSSING, enterSection, reaches, shaftKeys, stepSection } from './shafts.js';
 import { camps } from './underlands.js';
@@ -11,7 +12,7 @@ import { burst, gameSfx, toast } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
 import { asPlayer, curSlot, player, state } from '../core/state.js';
 import { cellarEncounter, tongue } from '../encounters/gravemaw.js';
-import { bossFell, grantPattern } from '../items/gear.js';
+import { awardTreasure, bossFell, grantPattern } from '../items/gear.js';
 import { inFight, fightBusyToast, encounterActive } from '../encounters/rules.js';
 import { grantCurrency } from '../items/loot.js';
 import { airborne, backOnFeet } from '../player/flight.js';
@@ -187,7 +188,9 @@ function finishDrop() {
 }
 function mine(v) {
   exploring.mined[v.id] = state.time + REGROWS;
-  deposit({ crystal: 3 });
+  const crystal = 3 + (yieldBonus('pick', { crystal: 3 }).crystal || 0);
+  deposit({ crystal });
+  const skill = practise('pick');
   const gold = grantCurrency('frostCrystal', 2) + grantCurrency('coin', 3);
   gainXp(2);
   progress().mined = (progress().mined || 0) + 1;
@@ -196,7 +199,7 @@ function mine(v) {
   if (halls.some((h) => h.name === 'Salt Cathedral' && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50)) didDeed('cathedral');
   gameSfx('iceSpike');
   burst(v.x, v.y - 10, '#8fe6ff', 18);
-  toast(`CRYSTAL VEIN · +3 CRYSTAL · +${gold} GOLD`);
+  toast(`CRYSTAL VEIN · +${crystal} CRYSTAL · +${gold} GOLD${skill}`);
 }
 function talkToAeris() {
   const p = progress(),
@@ -245,7 +248,10 @@ export function feelWind() {
   }
 }
 export const gravemawFight = cellarEncounter(encounterActive, () => {
-  if (!bossFell('gravemaw')) return toast('GRAVEMAW · THE BELLS ARE FREE');
+  if (!bossFell('gravemaw')) {
+    awardTreasure('gravemaw');
+    return toast('GRAVEMAW · THE BELLS ARE FREE');
+  }
   grantPattern(tongue, 'Epic');
   const gold = grantCurrency('coin', 350);
   gainXp(80);

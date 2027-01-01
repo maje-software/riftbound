@@ -9,7 +9,7 @@ import { light } from './gradients.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { drawShore, seaChart } from './tidewater.js';
-import { peakRuns, districts, districtAt } from '../world/relief.js';
+import { peakRuns, districts, districtAt, isles } from '../world/relief.js';
 import { state } from '../core/state.js';
 import { glow } from './landscape.js';
 import { depthSource } from './depth.js';
@@ -102,10 +102,16 @@ function district(g, o, map) {
   }
 }
 // land(g): paints the atlas's land inside the current clip (render/minimap.js), for the isles.
-export function reliefAtlas(g, land) {
-  for (const o of districts) district(g, o, true);
-  seaChart(g);
-  drawIsleLand(g, land);
+export function* reliefAtlas(g, land) {
+  for (const o of districts) {
+    district(g, o, true);
+    yield;
+  }
+  yield* seaChart(g);
+  for (const isle of isles) {
+    drawIsleLand(g, land, [isle]);
+    yield;
+  }
 }
 const drawPeak = (p) => crag(rockAt(p.x, p.y), p.x, p.y, p.r * 1.08); // until its sheet is there
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.

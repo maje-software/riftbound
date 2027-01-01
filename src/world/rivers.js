@@ -174,6 +174,27 @@ export function onBridge(x, y, r = 0, among = bridges) {
   });
 }
 
+// A click beyond the opposite bank should take a bridge already within reach.
+// Leave short clicks into the water alone so a swimmer can still approach a bank.
+export function bridgeApproach(from, to) {
+  for (const b of bridges) {
+    const dx = from.x - b.x,
+      dy = from.y - b.y;
+    if (Math.abs(dx) > b.long + 290 || Math.abs(dy) > b.long + 290) continue;
+    const cross = Math.abs(dy * b.ax - dx * b.ay);
+    if (cross > b.wide + 160) continue;
+    const target = (to.x - b.x) * b.ax + (to.y - b.y) * b.ay;
+    const direction = Math.sign(target);
+    const along = direction * (dx * b.ax + dy * b.ay);
+    if (Math.abs(target) < b.long + 24 || along < -b.long - 165 || along >= b.long) continue;
+    const approach = cross > b.wide - from.r - 5;
+    if (approach && along >= 0) continue;
+    const d = (approach ? -1 : 1) * direction * (b.long + 20);
+    return { x: b.x + d * b.ax, y: b.y + d * b.ay };
+  }
+  return to;
+}
+
 // Lookup grid, so asking "is this water?" costs almost nothing away from the rivers.
 const CELL = 256,
   REACH = 64, // the largest r inWater() answers correctly

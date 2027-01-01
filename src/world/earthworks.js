@@ -94,6 +94,7 @@ export function closestPiece(a, kind, r) {
 }
 export const nearPiece = (a, kind, radius) => !!closestPiece(a, kind, radius);
 // A banner links stations within three squares. Players may share a complete camp but choose homes individually.
+export const HEARTH_RANGE = TILE * 2.4;
 export const CAMP_RANGE = TILE * 3 + 0.01;
 export const sheltered = (c) => c?.prop === 'flag' && nearPiece(c, 'fire', CAMP_RANGE) && nearPiece(c, 'bench', CAMP_RANGE);
 export function validKey(k) {

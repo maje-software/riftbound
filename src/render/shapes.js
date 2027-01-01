@@ -108,7 +108,7 @@ const PAINT = {
 // anchored: the floor is painted flat and laid on the hills afterwards, so the shapes start at its height.
 export function drawShapes(inView, anchored = false, bosses = false) {
   for (const s of shapes) {
-    if (!!s.reckoning !== bosses || (bosses && s.age < 0)) continue;
+    if (!!s.reckoning !== bosses || s.age < 0) continue;
     const reach = s.kind === 'gate' || s.kind === 'blades' ? sweepExtent(s) : s.reach || s.r || s.len || s.until || 100;
     if (!inView(s.x, s.y, reach + 60)) continue;
     ctx.save();

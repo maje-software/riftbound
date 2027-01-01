@@ -1,4 +1,5 @@
 // Garment construction, class regalia and articulated layered shoulder pieces.
+import { fieldScarf } from './roadKit.js';
 import { houses, mantle, insignia } from './insignia.js';
 import { breastplate, pendant, charm, plume, pinion } from './goldwork.js';
 import { paintRelic } from './relicArt.js';
@@ -85,7 +86,8 @@ function chest(g, b, v, c) {
   draw(g, body, coat, ink, 1.5);
   // Shift the centre seam toward the far shoulder when turning.
   g.save();
-  g.translate(back ? 0 : v.turn * 1.65, 0);
+  g.translate(back ? 0 : v.turn * 1.65 + v.side * 3.9, 0);
+  g.scale(1 - v.side * 0.29, 1);
   if (!rank) {
     draw(g, 'M-9 -18L-1 -10L7 -18L4 -9L-1 -6L-7 -11Z', shade, null);
     p('#e5d3a7', [-4, -9, 3, -8, 2, -7, -4, -8], null);
@@ -143,6 +145,8 @@ function chest(g, b, v, c) {
     p(strap, [-14, -13, -11, -16, 11, -3, 8, 0], ink, 1);
     if (stalker) p(strap, [11, -15, 14, -12, -9, 0, -11, -3], ink, 0.94);
     p(brass, [-7, -11, -3, -9, -5, -6, -9, -8], ink, 0.74);
+  } else if (warrior && c === v.kit.chest && !rank) {
+    fieldScarf(g, b, v);
   } else if (warrior) {
     draw(g, 'M-15 -16L-10 -20L-2 -16L7 -18L12 -15L2 -11Q-5 -10 -15 -16Z', fold);
     oval(-8, -13, 2.7, 2.7, ink);
@@ -188,6 +192,7 @@ function belt(g, b, v, c) {
   const leather = ramp(-12, -4, 18, 4, '#261927', '#7e492d', '#472536');
   draw(g, fem ? 'M-12 -5L0 -2L12 -5L11 0L0 3L-11 0Z' : 'M-13 -3Q-3 -1 13 -3L13 2Q2 4 -13 2Z', leather);
   p(dye, [-11, -3, 0, -1, 11, -3, 10, -1, 0, 0.8, -10, -1], null);
+  g.translate(5 * v.side, 0);
   if (fem) jewel(0, 0, 2.8, edge);
   else {
     p(edge, [-3.5, -2.6, 3.5, -2.6, 3.5, 2.6, -3.5, 2.6], ink, 0.88);
@@ -231,7 +236,7 @@ export function pauldron(g, b, v, s, x) {
   const { rank } = a;
   const scale = (fem ? 0.86 : 1) * (stalker ? 0.9 : 1) * (0.8 + 0.05 * rank);
   g.save();
-  g.translate(x, -14.7 + rig.step * s * 0.65);
+  g.translate(x, -14.7 + rig.step * s * 0.65 - s * 2.1 * v.side);
   g.rotate(s * ((fem ? -0.23 : 0.015) + rig.focus * 0.13) + rig.trailing * 0.12);
   g.scale(s * scale, scale);
   if (a.design) {

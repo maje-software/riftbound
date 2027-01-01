@@ -2,12 +2,12 @@
 import { isBreached, restoreBreach } from '../world/breach.js';
 import { helix } from '../world/helix.js';
 import { setupVortex } from '../world/vortexSurvey.js';
-import { returnSceptre } from '../items/field.js';
+import { returnPrizes } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
 import { readSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
 import { restoreWorks, saveWorks } from '../world/earthworks.js';
-import { sceneryData, restoreScenery } from '../world/breakables.js';
+import { sceneryData, restoreScenery, shelterGrovePlots } from '../world/breakables.js';
 import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM, NET, NET_PARAMS, manualMode, terrainLab } from '../core/session.js';
 import { player, state } from '../core/state.js';
@@ -110,6 +110,7 @@ export function restoreSavedCampaign(now = false) {
     setupVortex(d.unmaking);
     // Restore felled trees before checking whether the hero can stand at a player-built camp.
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
+    shelterGrovePlots();
     restoreHero(migrateHero(d));
     arrival = restoreCheckpoint(d.checkpoint);
     if (d.geography === 2 && d.atlas) restoreAtlas(d.atlas);
@@ -121,7 +122,7 @@ export function restoreSavedCampaign(now = false) {
     if (player.classId)
       document.getElementById('originPicker')?.dispatchEvent(new CustomEvent('campaignRestored', { detail: player }));
     if (d.blood) blood.state = 'defeated';
-    returnSceptre();
+    returnPrizes(d.earnedDrops);
     if (d.horror) ritual.state = 'defeated';
     ritual.kills = d.ritualKills || 0;
     arena.best = d.arenaBest || 0;

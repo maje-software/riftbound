@@ -30,6 +30,27 @@ function battlement(s) {
     // Walkway seen end on. Two rows of solid parapet frame the worn flagstones.
     const h = Math.abs(dy);
     if (h < 1) return;
+    // The side walk meets the cap of the neighbouring wall, 113 above the footing.
+    // Close the lower return and expose a stone face wherever the bastion bends.
+    const endX = dy > 0 ? dx : 0,
+      endY = Math.max(0, dy);
+    const side = dx * dy > 0 ? -1 : 1;
+    const edge = 39 * side;
+    plane(g, shadow, edge, 0, dx + edge, dy, dx + edge, dy - 114, edge, -114);
+    for (let row = 0; row < 7; row++) {
+      const dy0 = 14 - 18 * row;
+      plane(g, stone[row % 4], edge, dy0, dx + edge, dy + dy0, dx + edge, dy + dy0 - 16, edge, dy0 - 16);
+    }
+    box(g, endX - 40, endY - 115, 80, 133, ink);
+    for (let row = 0; row < 7; row++) {
+      const yy = endY - 109 + 18 * row;
+      box(g, endX - 37, yy, 74, 16, stone[row % 4]);
+      box(g, endX - 37, yy, 74, 2, '#c99d74');
+      for (let j = 0; j < 2; j++) box(g, endX - 29 + j * 33 + (row % 2) * 12, yy, 2, 16, shadow);
+    }
+    box(g, endX - 41, endY - 115, 82, 7, '#e7bc86');
+    box(g, endX - 41, endY + 6, 82, 11, shadow);
+    g.translate(0, -113);
     g.transform(1, 0, dx / h, dy / h, 0, 0);
     box(g, -43, -1, 84, h + 3, ink);
     box(g, -37, -1, 72, h + 3, '#5f4250');
@@ -296,7 +317,7 @@ export function dawnWalls(add) {
   for (const w of wards) {
     if (!inView(w.x, w.y, w.width + 350, Math.max(w.north, w.south) + 500)) continue;
     for (const s of w.sections) if (inView(s.x, s.y, 350)) add(Math.max(s.y, s.y2), battlement, s);
-    for (const o of w.towers) if (inView(o.x, o.y, 430)) add(o.y + 8, turret, o, o.z);
+    for (const o of w.towers) if (inView(o.x, o.y, 430)) add(o.y + 123, turret, o, o.z);
     const { x, y, z } = w.gate;
     if (inView(x, y, 560)) add(y + 20, archway, w, z);
   }

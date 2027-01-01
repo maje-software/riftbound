@@ -1,4 +1,4 @@
-// The homelands where the other races begin: a camp with huts, a fire and an elder in each, low-level packs around it,
+// Southern homelands and legacy starting camps with huts, a fire, an elder and low-level packs,
 // the ferry between Gullrest Isle and the mainland, the isles' own trees and plants, and placing a new hero at home.
 // The districts and the isles' outlines: world/relief.js. Looks: render/homelands.js. Tasks: quests/book/homelands.js.
 import { channelX } from './sound.js';
@@ -162,7 +162,7 @@ export function setupHomelands() {
     if (!e.boss && !e.rare && !e.guardId && !e.cacheGuard && !e.side && onIsle(e.x, e.y, -80)) enemies.splice(i, 1);
   }
   for (const d of districts) if (d.home) buildCamp(d);
-  // A new hero wakes at these fires: no chest guards or cache guards next to them (their chest just opens).
+  // Returning heroes can wake at these fires. Keep the nearby chests unguarded.
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if ((e.guardId || e.cacheGuard) && camps.some((c) => Math.hypot(e.x - c.x, e.y - c.y) < 700)) enemies.splice(i, 1);
@@ -171,42 +171,37 @@ export function setupHomelands() {
   for (const o of isles) plant(o);
 }
 
-// A guest's chosen first camp follows this hero across saves. Ancestry still determines their native waystone.
+// New heroes have an explicit Emberwatch camp. Older campaigns can have a guest override,
+// a retired origin, or no recorded camp at all. Keep the original lead and gate on resume.
 export function campaignHome(slot = curSlot) {
   if (slot?.progress.homeDistrict === 'claw') return 'claw';
   const camp = slot?.progress.firstFlight?.camp;
   if (camp === 'ember' || (camp && camp !== 'claw' && camps.some((c) => c.home === camp))) return camp;
   return RACE_DEFS[slot?.avatar.raceId]?.home || 'ember';
 }
-export function hostCamp() {
-  const host = slots[0];
-  if (!host?.avatar.originLocked) return null;
-  const home = campaignHome(host);
-  return home === 'claw' ? null : home;
-}
-export function homeCamp(raceId) {
-  const home = raceId == null ? campaignHome() : RACE_DEFS[raceId]?.home;
+export function homeCamp() {
+  const home = campaignHome();
   return camps.find((c) => c.home === home) || null;
 }
-// Place visitors beside one another even when they arrive through different origins.
+// Seats at one fire stay slightly apart. Only the camp where the hero wakes is attuned here.
+const seats = [
+  [86, 0],
+  [-74, -26],
+  [14, 88],
+  [131, -69],
+];
 export function startAtHomeland() {
   const c = homeCamp();
-  if (!c && !curSlot.remote) return;
-  const offset = [0, -65, 65, -130][slots.indexOf(curSlot)] || 0;
-  const x = c ? c.x + 60 : respawnPoint.x;
-  const y = c ? c.y + 110 : respawnPoint.y;
-  Object.assign(player, freeSpot(x + offset, y, player.r || 14));
+  const seat = slots.indexOf(curSlot);
+  // Leave the crystal, the path to Hale and the straw knight visible at the first frame.
+  const [dx, dy] = seats[seat] || seats[0];
+  const x = c ? c.x + 60 + ([0, -65, 65, -130][seat] || 0) : respawnPoint.x + dx;
+  const y = c ? c.y + 110 : respawnPoint.y + dy;
+  Object.assign(player, freeSpot(x, y, player.r || 14));
   player.tp = (player.tp || 0) + 1;
   const known = progress().waypoints;
-  for (const id of [c?.home, RACE_DEFS[player.raceId]?.home])
-    if (id && !known.includes(id) && waypoints.some((w) => w.id === id)) known.push(id);
-}
-// What the screen says when a new hero wakes.
-export function wakeLine(raceId, camp) {
-  const c = camp ? camps.find((o) => o.home === camp) : homeCamp(raceId),
-    elder = c && personById(ELDERS[c.home]);
-  if (!c) return 'EMBERWATCH · MEET WARDEN HALE AT THE FIRE';
-  return c.name.toUpperCase() + (elder ? ` · FIND ${elder.name.toUpperCase()} BY THE FIRE` : '');
+  const id = c?.home || 'home';
+  if (!known.includes(id) && waypoints.some((w) => w.id === id)) known.push(id);
 }
 // The ferry within reach of the current player, if any.
 export const ferryNear = () => ferries.find((f) => closeEnough(player, f, 90));

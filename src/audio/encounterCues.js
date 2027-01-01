@@ -115,6 +115,22 @@ const scores = {
     air(0.006, 0.39, 1227, 216, 0.71);
     for (const f of [196, 207.65]) mode(0.018, 0.46, f * 2, f, 0.16, 0.024, 3.5);
   },
+  splitWhistle({ air, mode }) {
+    // A cracked edge on the breath. The answering calls move through three distances.
+    air(0, 0.34, 2200, 3820, 0.34);
+    mode(0.025, 0.39, 1300, 1710, 0.13, 0.038, 3);
+    mode(0.054, 0.36, 1338, 1732, 0.073, 0.031, 3.4);
+    for (const [t, pitch, gain] of [
+      [0.27, 486, 0.21],
+      [0.51, 403, 0.15],
+      [0.84, 330, 0.12],
+    ]) {
+      air(t, 0.88, pitch * 1.35, pitch * 0.8, gain * 1.1, 0.13);
+      mode(t, 0.59, pitch * 0.61, pitch, gain, 0.18, 1.7);
+      mode(t + 0.51, 0.55, pitch, pitch * 0.74, gain * 0.41, 0.073, 3);
+      mode(t, 0.79, pitch * 1.42, pitch * 2.02, gain * 0.31, 0.25, 2.9);
+    }
+  },
   questFind({ air, ring, mode }) {
     air(0, 0.16, 1400, 4310, 0.52);
     for (const [t, hz] of [

@@ -144,11 +144,29 @@ function barrier(g, m, b) {
     for (const y of [-9, -19]) box(g, -r, y, w, 5, wood, beam);
     for (let i = 0; i <= 5; i++) box(g, -r + (i * w) / 5 - 3, -24, 7, 26, woodLight, beam);
   } else if (type === 'rampart') {
-    box(g, -r, -d - 39, w, d + 40, m.shade, m.ink);
-    box(g, -r + 4, -d - 39, w - 9, d, m.joint);
-    for (let i = 0; i < d; i += 24) box(g, -r + 2, -d - 46 + i, w - 5, 13, m.light, m.ink);
+    facade(g, m, 0, 0, w + 5, 43);
+    ledge(g, m, 0, -42, w + 9);
+    gem(g, 0, -22, 6, m.metal, m.ink);
+    box(g, -r - 2, -d - 45, w + 4, d + 3, m.shade, m.ink);
+    for (let y = -d - 43; y < -45; y += 12) {
+      box(g, -r + 3, y, w - 6, 10, m.stone);
+      box(g, -r + 4, y, w - 9, 2, m.light);
+    }
+    for (const s of [-1, 1]) {
+      box(g, s * r - 3, -d - 46, 6, d + 6, m.metal, m.ink);
+      for (let y = -d - 50; y < -38; y += 20) {
+        box(g, s * r - 5, y, 10, 13, m.stone, m.ink);
+        box(g, s * r - 4, y, 8, 4, m.white);
+      }
+    }
   } else {
     facade(g, m, 0, 0, w, 43);
+    ledge(g, m, 0, -43, w + 3);
+    for (const s of [-1, 1]) {
+      box(g, s * (r - 7) - 7, -53, 14, 55, m.shade, m.ink);
+      box(g, s * (r - 7) - 8, -56, 16, 6, m.light, m.ink);
+      gem(g, s * (r - 7), -28, 5, m.metal, m.ink);
+    }
     const n = Math.round(w / 28),
       step = w / n;
     for (let i = 0; i < n; i++) {

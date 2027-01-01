@@ -1,4 +1,5 @@
 // The three bell caves. Host owns the schedule and quest rewards, peers resolve the animated marks against their own feet.
+import { simRng } from '../core/seed.js';
 import { clearance, triskel } from './triskel.js';
 import { slots, asPlayer, player } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
@@ -6,7 +7,7 @@ import { announce, bossSay, burst, fightSfx, quake, toast, uiChanged } from '../
 import { count } from '../core/math.js';
 import { advanceMark, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { hurtPlayer } from '../player/damage.js';
-import { bossFell, dropPattern } from '../items/gear.js';
+import { awardTreasure, bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { killXp, progress } from '../player/progress.js';
 import { enemies } from '../world/map.js';
@@ -19,6 +20,7 @@ import {
   SEAL_FALL,
   TIDE,
   aerie as w,
+  warming,
   dens,
   denAt,
   onBellFloor,
@@ -190,7 +192,10 @@ function reward(d, id, source = d) {
         rarity = major ? 'Legendary' : 'Rare';
       dropPattern(source, prize, rarity);
       toast(rarity.toUpperCase() + ' · ' + prize.name.toUpperCase());
-    } else toast('CAVE CLEARED · ' + gold + ' GOLD');
+    } else {
+      toast('CAVE CLEARED · ' + gold + ' GOLD');
+      awardTreasure(id, source);
+    }
     uiChanged('bag');
     uiChanged('frontRefresh');
   }
@@ -335,6 +340,7 @@ function awaken() {
   const { hp, takes } = strength(fighters());
   w.mode = w.below ? 'hydra' : 'hunt';
   w.total = 0;
+  w.shower = 3.15;
   w.count = 0;
   w.step = 2;
   w.phase = 1;
@@ -411,6 +417,25 @@ const cycle = [
   ['plunge', 'scissor', 'breath', 'sanctum', 'wave', 'ashfall'],
   ['wave', 'breath', 'plunge', 'wheel', 'sanctum', 'tail', 'ashfall', 'scissor'],
 ];
+const crown = (e) => (e.hp / e.max < 0.34 ? 3 : e.hp / e.max < 0.72 ? 2 : 1);
+// Independent ash showers sample area uniformly. Reserve the full warning and
+// impact window before a planned White Heat, including the phase change cast.
+function shower(e, dt) {
+  w.shower -= dt;
+  if (w.shower > 0 || w.marks.some((h) => h.type === 'sanctum')) return;
+  const pattern = cycle[w.phase - 1];
+  if (crown(e) > w.phase || (e.clock < 2.05 && pattern[w.count % pattern.length] === 'sanctum')) return;
+  w.shower = 2.95 - 0.36 * w.phase + simRng() * 0.66;
+  let count = 2 + w.phase;
+  for (let i = 0; i < 22 && count > 0; i++) {
+    const dir = simRng() * 2 * PI,
+      radius = Math.sqrt(simRng()) * (den.r - 48);
+    const p = { x: den.x + radius * cos(dir), y: den.y + radius * sin(dir) };
+    if (w.marks.some((h) => h.type === 'meteor' && distance(p, h) < h.r + 93)) continue;
+    mark('meteor', p, 1.09 + (count - 1) * 0.135, 62 + simRng() * 17, 77);
+    count--;
+  }
+}
 function plan(e, target, team, shift) {
   const hard = w.phase >= 2,
     last = w.phase === 3;
@@ -422,6 +447,9 @@ function plan(e, target, team, shift) {
     move = shift ? 'sanctum' : pattern[w.count++ % pattern.length];
   const recovery = last ? 0.59 : hard ? 0.86 : 1.03;
   if (move === 'sanctum') {
+    // A critical hit can force an unscheduled transition during a shower.
+    // Retire the live hazards too, so peers lose the warnings and hit tests together.
+    for (let i = w.marks.length - 1; i >= 0; i--) if (w.marks[i].type === 'meteor') w.marks.splice(i, 1);
     // All three shelters lie on the same orbit. One is always reachable from the fighter we targeted.
     const axis = angle(den, target) + 0.36 * sign;
     tell(e, move, 'White heat · Enter a mint ward', 2.43, 1.24);
@@ -515,6 +543,7 @@ function act(e, dt) {
   const target = team.reduce((p, s) => (distance(e, p) < distance(e, s.avatar) ? p : s.avatar), team[0].avatar);
   e.wind = max(0, e.wind - dt);
   e.clock -= dt;
+  shower(e, dt);
   e.recoil = max(0, e.recoil - dt);
   if (e.cast === 'plunge' && e.wind > 0) {
     const t = min(1, max(0, (1 - e.wind / e.pace - 0.18) / 0.75));
@@ -554,7 +583,7 @@ function act(e, dt) {
     }
     return;
   }
-  const next = e.hp / e.max < 0.34 ? 3 : e.hp / e.max < 0.72 ? 2 : 1;
+  const next = crown(e);
   const shift = next > w.phase;
   if (shift) {
     w.phase++;
@@ -657,7 +686,7 @@ export const wyrmFight = {
   bar() {
     if (current() !== den || !['hunt', 'hydra'].includes(w.mode)) return null;
     const e = active();
-    if (!e) return null;
+    if (!e || warming(e)) return null;
     return {
       title:
         (w.below ? hydraName : name).toUpperCase() +

@@ -21,6 +21,7 @@ try {
   await page.click('[data-race=human]');
   await startCampaign(page);
   await page.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = __riftboundDebug;
     const { player: a, state, skills, frostNovaFx } = await import('/src/core/state.js');
     const { setSupport } = await import('/src/world/elevation.js');

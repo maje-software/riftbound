@@ -12,6 +12,8 @@ import { ART_COST, weaponArt } from '../player/armory.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 import { itemArt } from './icons.js';
 import { keyHtml as key } from './bindings.js';
+import { learned, nextSkill, requirement } from '../player/training.js';
+import { safe } from './html.js';
 
 const aimed = (ammo, power) =>
   `Fire ${ammo} for ${Math.round(power * 100)}% of attack damage and direct your wolf. Shatter Rime from frost magic for 35% more damage.`;
@@ -90,36 +92,48 @@ export function spellbook() {
     { name, text: info } = ultimates[id],
     w = weaponArt();
   const haste = 1 + statTotals().haste / 100;
-  const entry = (pic, binding, title, meta, desc, extra = '') =>
-    '<article>' +
-    pic +
-    '<div><b><kbd>' +
-    key(binding) +
-    '</kbd> ' +
-    title +
-    '</b><small>' +
-    meta +
-    '</small><p>' +
-    desc +
-    '</p>' +
-    (extra ? '<em>' + extra + '</em>' : '') +
-    '</div></article>';
+  const next = nextSkill();
+  const touch = matchMedia('(max-width:700px)').matches;
+  const attack = key('mouse0');
+  const entry = (pic, binding, title, meta, desc, extra = '', slot = -1) => {
+    const ability = slot >= 0;
+    const locked = ability && !learned(slot);
+    const status = locked ? (slot === next ? 'next' : 'locked') : 'learned';
+    return (
+      (ability ? `<article data-ability="${slot}" data-skill-state="${status}" tabindex="-1">` : '<article>') +
+      pic +
+      '<div>' +
+      (locked
+        ? '<strong>' + (slot === next ? 'Up next' : 'Locked') + ' · ' + safe(requirement(slot)) + '</strong>'
+        : ability && next >= 0
+          ? '<strong>Learned</strong>'
+          : '') +
+      '<b><kbd>' +
+      key(binding) +
+      '</kbd> ' +
+      title +
+      '</b><small>' +
+      meta +
+      '</small><p>' +
+      desc +
+      '</p>' +
+      (extra ? '<em>' + extra + '</em>' : '') +
+      '</div></article>'
+    );
+  };
   return (
     '<div class="codex"><h3>' +
     cl.name +
     ' · Field manual</h3><p>' +
+    (touch ? 'Touch and hold your target' : 'Hold <kbd>' + (attack === 'LMB' ? 'Left mouse' : attack) + '</kbd>') +
+    ' to repeat ' +
+    skillCard(cl, 0).name +
+    ' for free. ' +
     (id === 'hemomancer'
-      ? 'Select an ally with ' +
-        key('tab') +
-        ' or click a portrait. In a room your teammates replace Rook and Linnet. Overhealing creates shields and healing builds Blood Energy.'
+      ? (touch ? 'Tap a portrait to select an ally.' : 'Select an ally with ' + key('tab') + ' or click a portrait.') +
+        ' In a room your teammates replace Rook and Linnet. Overhealing creates shields and healing builds Blood Energy.'
       : cl.desc) +
-    ' Hold ' +
-    key('mouse0') +
-    ' to repeat your first ability. Levels 2–60 each add 1% primary attack speed (now +' +
-    attackSpeedFromLevel() +
-    '%). Haste and talents stack with this bonus. Minimum interval ' +
-    attackFloor().toFixed(2) +
-    's. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p><aside class="rushRule"><b>Ember Rush</b> Chain 3 kills, keeping each gap under 6 seconds. Within the next 6 seconds, cast a secondary skill for free with half its normal cooldown.</aside><section>' +
+    '</p><section>' +
     skills
       .map((sk, i) => {
         const p = pathTalent(i),
@@ -131,18 +145,28 @@ export function spellbook() {
           card.name,
           releaseReady(i)
             ? 'Free release'
-            : num(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)) + ' Ember · ' + num(recoveryTime(i, haste)) + 's',
+            : (sk.cost ? num(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)) + ' Ember' : 'Free') +
+                ' · ' +
+                num(recoveryTime(i, haste)) +
+                's',
           card.note + (id === 'warrior' && i === 4 ? ' Range · ' + num(chargeRange(sk.talents)) : ''),
           p && p.name + ' · ' + p.text,
+          i,
         );
       })
       .join('') +
-    entry(crest(5), 'u', name, 'Ultimate · ' + num(ULTIMATE_CD / haste) + 's · Free', info) +
+    entry(crest(5), 'u', name, 'Ultimate · ' + num(ULTIMATE_CD / haste) + 's · Free', info, '', 5) +
     (w
       ? entry(itemArt(gear.mainhand, 'mainhand'), 'x', w.name, `Legendary · ${num(w.cd / haste)}s · ${ART_COST} Ember`, w.text)
       : '') +
-    '</section><h3>Specialisations</h3><p>Spend points with ' +
-    key('t') +
+    '</section><aside class="rushRule"><b>Ember Rush</b> Chain 3 kills, keeping each gap under 6 seconds. Within the next 6 seconds, cast a secondary skill for free with half its normal cooldown.</aside>' +
+    '<p>Levels 2–60 each add 1% primary attack speed (now +' +
+    attackSpeedFromLevel() +
+    '%). Haste and talents stack with this bonus. Minimum interval ' +
+    attackFloor().toFixed(2) +
+    's. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p>' +
+    '<h3>Specialisations</h3><p>Spend points with ' +
+    (touch ? 'Talents' : key('t')) +
     '. Your leading tree grants one active skill. Ties favour the leftmost tree.</p><section>' +
     myTrees()
       .map((t) => {

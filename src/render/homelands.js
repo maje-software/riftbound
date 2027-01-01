@@ -60,9 +60,9 @@ function stroke(g, path, width, color) {
 // the world's own ground, drawn once more inside the isle's outline: where the Claw leaves Thornglade's coast the two
 // grounds run into each other (render/terrain.js blends them) instead of meeting at the edge of a patch, and the roads on
 // the isles show. map: painting the atlas sheet instead, with land(g) painting its land inside the clip.
-export function drawIsleLand(g, map = null) {
+export function drawIsleLand(g, map = null, group = isles) {
   const t = state.time;
-  for (const o of isles) {
+  for (const o of group) {
     if (!map && (o.x1 + 400 < cam.x || o.x0 - 400 > cam.x + W || o.y1 + 400 < cam.y || o.y0 - 400 > cam.y + H)) continue;
     g.save();
     g.lineJoin = g.lineCap = 'round';
@@ -447,7 +447,7 @@ export function setupHomelandLooks() {
     for (const f of ferries) if (seen(f.x, f.y, 320)) add(f.y - 300, drawJetty, f, liftOf(f, f.y - 300));
     for (let i = 0; i < isleProps.length; i++) {
       const o = isleProps[i];
-      if (seen(o.x, o.y, 220) && !taken(100000 + i) && !worked(o.x, o.y)) add(o.y, drawProp, o, liftOf(o));
+      if (!o.hidden && seen(o.x, o.y, 220) && !taken(100000 + i) && !worked(o.x, o.y)) add(o.y, drawProp, o, liftOf(o));
     }
   });
 }

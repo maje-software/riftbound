@@ -1,4 +1,5 @@
 // The Unmaking. A broken basalt rim, two counter-shearing streams and a dark throat below the plane of the land.
+import { drawMarch } from './voidMarch.js';
 import { ctx, stillCanvas, inView } from './canvas.js';
 import { light, orb } from './gradients.js';
 import { state, player } from '../core/state.js';
@@ -249,7 +250,9 @@ export function paintVortex(g, t, opening = 1) {
 
 export function drawVortex() {
   const { x, y, rx, ry, ready } = vortex;
-  if (!ready || !isBreached() || !inView(x, y, 810)) return;
+  if (!ready || !isBreached()) return;
+  if (inView(x, y, 2500)) drawMarch();
+  if (!inView(x, y, 810)) return;
   ctx.save();
   ctx.translate(x, y - terrainZ(x, y));
   paintVortex(ctx, state.time);

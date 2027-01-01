@@ -1,11 +1,12 @@
 // The guide (H): what the currencies are for, the factions, the gods, mounts, shops, rare beasts, the raid, the keys.
+import { learned, requirement } from '../player/training.js';
 import { bossTactics, fieldTactics } from './counterplay.js';
 import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
 import { CLASS_DEFS } from '../player/classes.js';
 import { keyHtml as key } from './bindings.js';
 const keys = (ids) => ids.map(key).join(' · ');
 import { blessings } from '../encounters/boons.js';
-import { lootState, state } from '../core/state.js';
+import { lootState, state, player } from '../core/state.js';
 import { rareTypes, roams } from '../enemies/rares.js';
 import { ROSTER } from '../enemies/roster.js';
 import { VENDORS } from '../items/vendors.js';
@@ -19,10 +20,14 @@ import { regionAt, regions } from '../world/regions.js';
 import { MOUNTS, stable } from '../player/mounts.js';
 import { progress } from '../player/progress.js';
 import { rankOf, serviceOf } from '../player/service.js';
-import { BOOK, story } from '../quests/journey.js';
-import { people, secrets } from '../quests/people.js';
+import { BOOK, story, isActive, ready, stepOf } from '../quests/journey.js';
+import { people, secrets, personById } from '../quests/people.js';
 import { dispatchBoard } from './dispatches.js';
 import { FACTIONS } from '../world/front.js';
+import { campaignHome } from '../world/homelands.js';
+import { practiceKnight } from '../world/practice.js';
+import { skillCard } from './spellbook.js';
+import { basics, powers } from './combatHelp.js';
 // What the farrier asks for a mount, for those he sells.
 const stablePrice = (id) => {
   const ware = VENDORS.stable.wares.find((w) => w.art === id);
@@ -46,17 +51,72 @@ const sellers = (v) =>
     .map((p) => `${p.name}, ${placeOf(p)}`)
     .join(' · ') || 'someone hidden';
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
+// A returning hero may still be on a Southern Reaches route. Use that camp's quest and their actual bindings.
+function firstSteps() {
+  const home = campaignHome();
+  const quest = BOOK.find((q) => q.prologue && (q.homeland || 'ember') === home);
+  const giver = personById(quest.giver).name;
+  const id = player.classId || 'warrior';
+  const job = CLASS_DEFS[id];
+  const touch = matchMedia('(max-width:700px)').matches;
+  const walk = touch ? 'Use the arrows' : 'Use ' + keys(['w', 'a', 's', 'd']);
+  const interact = touch ? 'E' : key('e');
+  const attack = touch ? 'Touch and hold' : 'Hold ' + (key('mouse0') === 'LMB' ? 'the left mouse button' : key('mouse0'));
+  const dodge = touch ? 'Dash' : key('shift');
+  const second = skillCard(job, 1).name;
+  const objective = ready(quest)
+    ? `Return to ${giver} and press ${interact} to claim your reward.`
+    : isActive(quest)
+      ? `${stepOf(quest).text}. Open Quests to track your progress.`
+      : `Press ${interact} beside ${giver} at the fire and accept the quest. Each friend accepts separately.`;
+  const beyond = story().done[quest.id] || progress().firstFlight?.left;
+  const practice =
+    home === 'ember' && !progress().firstFlight?.left && practiceKnight()
+      ? ' Practise on the straw knight’s red shield by the fire. It won’t hit back or count as a kill.'
+      : '';
+  const jobStep = story().on.ember2?.step;
+  const wood =
+    jobStep === 0
+      ? `Open Build (${touch ? 'Build' : key('7')}) and choose Gather. Hold on a tree trunk until it falls. Each friend must fell a tree. The timber goes into shared stores. Keep the dry kindling for the patrol cart.`
+      : jobStep === 1
+        ? `Leave Build. Look for a red feather on a broken cart east of the fire. Press ${interact} beside it to repair the signal fire.`
+        : 'The north wall answered. Return to Warden Hale to claim your trinket.';
+  return (
+    (jobStep !== undefined ? article('Dry Wood · ' + ['Cut kindling', 'Repair the cart', 'Tell Hale'][jobStep], wood) : '') +
+    (beyond
+      ? article(
+          'Track a quest',
+          `Select a task in Quests (${key('q')}) and track it. Open the atlas (${key('m')}) to see the route.`,
+        )
+      : article('Your first quest · ' + quest.title, `${walk} to move. ${objective}`)) +
+    article('Free attack · ' + job.names[0], `${attack} to attack. ${basics[id]}${practice}`) +
+    article(
+      'Ember · ' + second,
+      (learned(1) ? '' : requirement(1) + ' to learn ' + second + '. ') +
+        `${touch ? 'Tap ' + second : 'Press ' + key('2')} when ready. ${powers[id]} Abilities spend Ember from the blue bar. It refills on its own. Wait for the countdown on the icon before using it again.`,
+    ) +
+    article(
+      'Dodge and recover',
+      `Move out of warning circles or press ${dodge} while moving to dash. Return to the fire to heal between fights.`,
+    )
+  );
+}
 const PAGES = {
   basics: [
     'Basics',
     () =>
+      firstSteps() +
       article(
         'First Flight',
-        `Follow Lark’s sparks or leave through the winged Dawn Gate whenever you like. Skip a step, mute her or skip the guide entirely. Resume inside the walls. Rest at the fire to heal between fights. Light three lanterns with ${key('e')} for a necklace, then use the last lantern again to face Corven. Crossing the gate ends the trials for this hero and opens the road to Hearthmere.`,
+        `Follow Lark’s sparks or leave through the winged Dawn Gate whenever you like. Skip a step, mute her or skip the guide entirely. Resume inside the walls. Light three lanterns with ${key('e')} for a necklace, then use the last lantern again to face Corven. Crossing the gate ends the trials for this hero and opens the road to Hearthmere.`,
       ) +
       article(
         'Gather and build',
-        `Press ${key('7')} to show your tools. Hold ${key('mouse0')} on trees and crates with Gather, or on rocks and earth with Mine. Drag across adjacent squares to lay floors and walls. Use Salvage for a full material refund. ${key('mouse2')} or ${key('7')} returns to combat. Everyone in the world draws from the same stores. The host saves your changes.`,
+        `Press ${key('7')} to show your tools. Hold ${key('mouse0')} on trees, crates or rocks with Gather. Mine also digs into the earth. Hover over ground to see buried ore. At six harvests you gain extra materials. Apprentice miners see ore deposits nearby. Drag across adjacent squares to lay floors and walls. Use Salvage for a full material refund. ${key('mouse2')} or ${key('7')} returns to combat. Everyone in the world draws from the same stores. The host saves your changes.`,
+      ) +
+      article(
+        'Light a Hearth',
+        'After Dry Wood, open Build in Emberwatch. Choose Terrain → Mine. Hold on the gold mark to dig one layer at a time. Stone starts on the second layer. Iron and crystal train Mining. Level fills the pit with Earth, one layer at a time. Ore stays mined. Choose Shelter → Hearth and spend 4 timber and 3 stone. Anyone nearby can heal between fights.',
       ) +
       article(
         'Build a home',
@@ -79,8 +139,8 @@ const PAGES = {
         `Dig the same square four times. Place a shaft with 6 Timber and 2 Iron, then use ${key('e')} to descend or return outside combat. Carve sideways through the dark rock of the Underroads. Try a lantern and bring some planks for pits. Backfill with Raise or restore the old height with Level. Mined seams stay depleted.`,
       ) +
       article(
-        'Your starting camp',
-        'Speak to the elder at your fire, or to Warden Hale in Emberwatch. A new guest can start at the host’s camp and still travel home. Open the atlas with ' +
+        'Find a destination',
+        'Open the atlas with ' +
           key('m') +
           '. Click the minimap to scout, press ' +
           key(' ') +
@@ -98,7 +158,7 @@ const PAGES = {
       ) +
       article(
         'The western road',
-        `At Emberwatch, speak to Warden Hale by the fire with ${key('e')}. Spend your first talent point with ${key('t')}. Follow the trail to Hearthmere and meet Sorrel to unlock travel to both capitals. Nels Reed has work on the coast and in Briarfall, including the Lantern Warren and Cinderclock Works. Press ${key('q')} to track a quest, then ${key('m')} to see its targets.`,
+        `Follow the trail to Hearthmere and meet Sorrel to unlock travel to both capitals. Nels Reed has work on the coast and in Briarfall, including the Lantern Warren and Cinderclock Works. Press ${key('q')} to track a quest, then ${key('m')} to see its targets.`,
       ) +
       article(
         'Talents · ' + key('t'),
@@ -369,7 +429,7 @@ const PAGES = {
             );
           })
           .join('') +
-        '<h3>Standing with the peoples of the world</h3><p>Seven factions remember what you do for them, including the five starting camps, the Foxholt Lodge and Hearthmere. Their tasks raise your standing (kills in a homeland do too, a little, up to Honored), and each has a quartermaster whose better wares open at Friendly, Honored, Revered and Exalted.</p>' +
+        '<h3>Standing with the peoples of the world</h3><p>Seven factions remember what you do for them, including the Emberwatch Wardens, the camps of the Southern Reaches and Hearthmere. Their tasks raise your standing (kills in a homeland do too, a little, up to Honored), and each has a quartermaster whose better wares open at Friendly, Honored, Revered and Exalted.</p>' +
         `<table class="guideTable"><tr><th>People</th><th>Home</th><th>Standing</th><th>Quartermaster</th></tr>${Object.entries(
           STANDING,
         )
@@ -436,7 +496,7 @@ const PAGES = {
       ) +
       article(
         'Climb seven decks',
-        `Each deck has two trials and a guardian. Each trial has four cycles. Complete the lit objective and destroy all machines, including reinforcements. The next cycle starts immediately. Press ${key('e')} at the lift to ascend or at the west evacuation beacon to leave.`,
+        `Each deck has two trials and a guardian. Follow the gold signal. Complete the room’s objective to cut power to its guards. When a hostile count remains, clear that squad too. Split bridges rejoin before the guardian. Press ${key('e')} at the lift to ascend or at the west evacuation beacon to leave.`,
       ) +
       article(
         'Beyond the guardian',
@@ -576,7 +636,7 @@ const PAGES = {
         'Place an orb near the party. Overhealing fills it. Cast again to release the stored healing around the orb, or let it burst after 20 seconds.',
       ) +
       article(
-        key('u') + ' Blood Eclipse · 60s cooldown',
+        key('u') + ' Blood Eclipse · 60s base cooldown',
         'Crimson Rain heals the group for nine seconds. Blood Blessing reduces damage by 30%. Vital Surge improves incoming healing by 45%. The Final Pulse heals the party when the eclipse ends.',
       ) +
       article(
@@ -597,9 +657,10 @@ const PAGES = {
     () =>
       article(
         'Ultimate · ' + key('u'),
-        'Ready at level one. Each ultimate recovers in ' +
+        (learned(5) ? 'Learned. ' : requirement(5) + ' to learn your ultimate. ') +
+          'The base recovery time is ' +
           ULTIMATE_CD +
-          ' seconds. Your separate specialisation power on ' +
+          ' seconds. Haste reduces it. Your separate specialisation power on ' +
           key('v') +
           ' comes from your leading talent tree.',
       ) +
@@ -613,7 +674,8 @@ const PAGES = {
       `<table class="guideTable">${[
         [keys(['mouse2', 'w', 'a', 's', 'd']), 'Walk'],
         [keys(['mouse0', 'j']), 'Basic attack'],
-        [keys(['1', '2', '3', '4', '5']), 'Abilities'],
+        [keys(['1', '2', '3', '4', '5']), 'Abilities · select tools while building'],
+        [key('7'), 'Build · return to combat'],
         [keys(['v', 'u', 'tab']), 'Specialisation · Ultimate · Cycle healing target'],
         [key('x'), 'Use a Legendary weapon attack'],
         [
@@ -664,12 +726,18 @@ const PAGES = {
 };
 let page = 'basics';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
-export const guideHtml = () =>
-  `<input id="guideSearch" type="search" placeholder="Search every guide chapter…" aria-label="Search every guide chapter"><div id="foundPages" hidden></div><nav class="guideTabs">${Object.entries(
-    PAGES,
-  )
+export function guideHtml() {
+  const chapters = Object.entries(PAGES)
     .map(([id, [title]]) => `<button data-guide="${id}" class="${id === page ? 'on' : ''}">${title}</button>`)
-    .join('')}</nav><div class="guidePage">${PAGES[page][1]()}</div>`;
+    .join('');
+  const nav = `<nav class="guideTabs" aria-label="Chapters">${chapters}</nav>`;
+  // Keep the first instruction above the fold when the chapter list alone would fill the screen.
+  const menu = matchMedia('(max-width:700px), (max-height:540px)').matches
+    ? `<details class="guideChapters"><summary>Chapters · ${PAGES[page][0]}</summary>${nav}</details>`
+    : nav;
+  return `<input id="guideSearch" type="search" placeholder="Search every guide chapter…" aria-label="Search every guide chapter">
+    <div id="foundPages" hidden></div>${menu}<div class="guidePage">${PAGES[page][1]()}</div>`;
+}
 // Search only content the character can already see. Keep actions on their own page.
 const indexes = new WeakMap();
 const guideRows = 'article, tr, li, p';

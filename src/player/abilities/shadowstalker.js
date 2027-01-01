@@ -1,12 +1,24 @@
 // Nightblades build Edges by landing hits. Death Mark cashes them in and prepares the next ambush.
+import { patrolFan } from '../patrolCombat.js';
 import { weaponSignature } from '../../items/loadout.js';
 import { elementHit } from '../../combat/elements.js';
 import { heightOf } from '../../combat/altitude.js';
-import { gear, player as a, state } from '../../core/state.js';
+import { curSlot, gear, player as a, state } from '../../core/state.js';
 import { RATES } from '../buffs.js';
 import { cue } from '../cues.js';
 import { protect } from '../damage.js';
-import { foeAtCursor, shoot, strike, stun, foesNear, flashFx, poison } from '../strike.js';
+import {
+  classShot,
+  learnTechnique,
+  foeAtCursor,
+  shoot,
+  strike,
+  stun,
+  foesNear,
+  practiceFoes,
+  flashFx,
+  poison,
+} from '../strike.js';
 import { addZone } from '../zones.js';
 
 export function edges() {
@@ -35,7 +47,7 @@ export function markTarget(tal) {
 }
 export const shadowstalker = [
   function nightblades({ tal, scenery }) {
-    const victim = foesNear(a.x, a.y, 99, false, a, 'melee').find(
+    const victim = practiceFoes(a.x, a.y, 99, false, a, 'melee').find(
       (t) => Math.cos(Math.atan2(t.y - a.y, t.x - a.x) - a.face) > 0.05,
     );
     const second = gear.offhand?.weapon === 'knives' || gear.offhand?.weapon === 'sword';
@@ -52,8 +64,8 @@ export const shadowstalker = [
       flashFx('ambush', victim.x, victim.y, 58, 0.31, { face, empowered, single: !second, z: heightOf(victim) });
       const poisoned = victim.poison?.left > 0;
       const follow = poisoned ? 0.365 : 0.3;
-      strike(victim, d * ((ambush ? 0.5 : 0.46) + (heavy ? follow : 0)), 0);
-      if (second && victim.hp > 0) strike(victim, d * follow, 0);
+      strike(victim, d * ((ambush ? 0.5 : 0.46) + (heavy ? follow : 0)), 0, 'cast');
+      if (second && victim.hp > 0) strike(victim, d * follow, 0, 'cast');
       build(empowered ? 3 : 2);
       return;
     }
@@ -64,6 +76,7 @@ export const shadowstalker = [
         r: 8,
         damage: d * (heavy ? 0.95 : off === 0 ? 0.51 : 0.22),
         skill: 0,
+        [classShot]: true,
         knife: true,
         ...(off < 0 ? { finish: weaponSignature(gear.offhand, a.classId) } : {}),
         ...(scenery && off === 0 ? { site: scenery.id } : {}),
@@ -76,11 +89,14 @@ export const shadowstalker = [
     protect(0.65);
     a.smokeRush = state.time + 1.75;
     vanish(3);
+    learnTechnique('power');
   },
   function fanOfKnives({ tal, power }) {
     const bonus = open() ? 1.6 : 1;
     // Damage at the hub stops enemies slipping through the gaps between the thrown blades.
-    const near = foesNear(a.x, a.y, 110, false, a, 'melee');
+    const radius = 110;
+    if (curSlot.patrol) patrolFan(radius);
+    const near = foesNear(a.x, a.y, radius, false, a, 'melee');
     for (const t of near) {
       strike(t, (10 + tal[1] * 4) * power * bonus, 2);
       if (t.hp > 0) poison(t, (5 + tal[1] * 2) * power, 4 + tal[0]);

@@ -14,6 +14,7 @@ try {
     await page.click(button);
     await startCampaign(page);
     await page.evaluate(async (id) => {
+      (await import('/tests/veteran.mjs')).veteranKit();
       const D = window.__riftboundDebug;
       const { player: a, state, input, skills, projectiles, stormZones, frostNovaFx } = await import('/src/core/state.js');
       const { enemies, cows } = await import('/src/world/map.js');
@@ -144,6 +145,7 @@ try {
   await page.click('[data-class=ranger]');
   await startCampaign(page);
   await page.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = window.__riftboundDebug;
     const { minions, skills, state, player } = await import('/src/core/state.js');
     const { enemies } = await import('/src/world/map.js');

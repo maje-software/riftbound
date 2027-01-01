@@ -10,7 +10,7 @@ import { alivePlayers, around, forEachParticipant } from '../core/party.js';
 import { player, slots, state } from '../core/state.js';
 import { makeElite, updateElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
-import { dropPattern } from '../items/gear.js';
+import { awardTreasure, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { openShop } from '../items/shop.js';
 import { killXp, progress } from '../player/progress.js';
@@ -22,7 +22,7 @@ import { chests } from '../world/chests.js';
 import { people } from '../quests/people.js';
 import { waypoints } from '../world/waypoints.js';
 import { encounterActive, fightBusyToast } from './rules.js';
-import { inStartingZone } from '../world/dawnGate.js';
+import { beyondCamp, inStartingZone } from '../world/dawnGate.js';
 
 export const road = {
   turn: 0,
@@ -89,7 +89,7 @@ function spot(root, angle, radius, r) {
 }
 function visit() {
   road.next = state.time + 8;
-  const party = alivePlayers().filter((s) => s.avatar.originLocked && exposed(s.avatar) && !s.avatar.flying);
+  const party = alivePlayers().filter((s) => beyondCamp(s) && surface(s.avatar) && !s.avatar.flying);
   if (!party.length || encounterActive()) return;
   const a = party[road.turn % party.length].avatar;
   const settlement = waypoints
@@ -168,6 +168,7 @@ function nextWave() {
 function reward(e) {
   const p = progress();
   const first = !p.roadWins;
+  if (!first) awardTreasure('nightWatch', e);
   p.roadWins = (p.roadWins || 0) + 1;
   const gold = (road.mode === 'hunt' ? 18 : 12) + (road.moon ? 5 : 0);
   grantCurrency('coin', gold);

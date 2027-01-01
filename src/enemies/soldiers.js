@@ -10,7 +10,7 @@ import { fightOf } from '../encounters/fights.js';
 import { orderFor, soldierFell, soldiers } from '../encounters/war.js';
 import { setSupport } from '../world/elevation.js';
 import { approach, steerMob } from './mobs.js';
-import { awake, outOfSight } from './rest.js';
+import { awake, outOfSight, trackOpponent } from './rest.js';
 import { defeatEnemy } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
@@ -123,7 +123,7 @@ function attack(e, m, foe) {
   if (foe.hp > 0) return;
   foe.hp = 0;
   if (foe.kind === 'soldier') soldierFell(foe);
-  else asPlayer(slotById(e.escort) || localSlot, () => defeatEnemy(foe));
+  else asPlayer(slotById(e.escort) || localSlot, () => defeatEnemy(foe, true));
 }
 // Moves e towards a point; returns how far away it is.
 function walk(e, x, y, speed, dt) {
@@ -179,6 +179,7 @@ export function updateSoldier(e, dt) {
     m.think = 0.35;
     const had = m.target || m.slot;
     findFoe(e, m);
+    trackOpponent(e, m.slot);
     if (had && !m.target && !m.slot) m.at = nearestStep(e);
   }
   const leader = e.escort !== undefined && slotById(e.escort),

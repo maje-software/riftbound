@@ -40,19 +40,24 @@ try {
   await write();
   const one = await saved();
   assert.ok(one.atlas.ground.length > 10 && one.atlas.ground.length < 100);
-  assert.equal(one.checkpoint, 'glade');
+  assert.equal(one.checkpoint, 'home');
+  assert.equal(one.progress.firstFlight.camp, 'ember');
+  assert.deepEqual(one.progress.waypoints, ['home']);
   await p.evaluate((key) => {
     const d = JSON.parse(localStorage.getItem(key));
     for (const k of Object.keys(localStorage)) if (k.startsWith('rift.survey.')) localStorage.removeItem(k);
     // A build before checkpoints. The hero must still return to the Thorn Circle.
     delete d.checkpoint;
+    delete d.progress.firstFlight.camp;
+    d.progress.waypoints.push('glade');
     localStorage.setItem(key, JSON.stringify(d));
   }, key);
   await p.goto(base + '?manual&resume=1');
   await startCampaign(p, { resume: true });
   const restored = await p.evaluate(async () => {
     const a = __riftboundDebug.peek().player,
-      c = (await import('/src/world/homelands.js')).homeCamp(a.raceId);
+      c = (await import('/src/world/homelands.js')).homeCamp();
+    if ((await import('/src/save/hero.js')).heroData().checkpoint !== 'glade') throw Error('Lost Thorn Circle checkpoint');
     return [a.raceId, Math.round(Math.hypot(a.x - c.x, a.y - c.y)), (await import('/src/render/survey.js')).atlasData().ground];
   });
   assert.equal(restored[0], 'sylvan');

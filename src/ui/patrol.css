@@ -1,0 +1,90 @@
+/* A single moving objective replaces the camp tutorial for the duration of a class story. */
+#hud.patrolActive #quest {
+  border-color: #78b8ae;
+  background: linear-gradient(145deg, #192e35f7, #121626ef);
+}
+#hud.patrolActive #quest #qdesc {
+  display: block;
+}
+#hud.patrolActive #quest .kicker {
+  color: #9ce6ce;
+}
+#watchMove:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 8px;
+  align-items: center;
+  border-top: 1px solid #77cab452;
+  padding-top: 8px;
+  margin-top: 8px;
+  font: 13px/1.2 system-ui;
+}
+#watchMove i {
+  display: grid;
+  place-items: center;
+  grid-row: 1 / span 2;
+  background-size: cover;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #af9658;
+  border-radius: 5px;
+  color: #f5ce78;
+  text-align: center;
+  font: 21px/34px Georgia;
+}
+#watchMove b {
+  color: #ffe2a0;
+}
+#watchMove small {
+  color: #9ce6ce;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#watchMove small:empty {
+  display: none;
+}
+@media (max-width: 700px) {
+  #hud.patrolActive #objectives {
+    max-height: 45vh;
+    width: min(49vw, 226px);
+  }
+  #hud.patrolActive #quest #qdesc {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  #hud.patrolActive #watchMove {
+    font-size: 12px;
+    margin-top: 4px;
+    padding-top: 4px;
+    gap: 1px 5px;
+  }
+  #hud.patrolActive #watchMove i {
+    width: 25px;
+    height: 25px;
+    font: 17px/25px Georgia;
+  }
+  #hud.patrolActive #tracker {
+    display: none;
+  }
+}
+
+#hud.patrolActive :is(#damageMeter, #bottom .tips) {
+  display: none;
+}
+@media (min-width: 548px) and (max-width: 700px) and (max-height: 540px) {
+  #hud.patrolActive #classGauge:not([hidden]) {
+    left: 78%;
+    bottom: calc(100% + 5px);
+  }
+  #hud.patrolActive #toast {
+    top: 80px;
+    left: 94px;
+    max-width: 168px;
+  }
+  #hud.patrolActive #hint {
+    top: 135px;
+  }
+  #hud.patrolActive #skillbar {
+    bottom: 65px;
+  }
+}

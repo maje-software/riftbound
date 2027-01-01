@@ -1,9 +1,10 @@
 // Mage: area magic from a distance. Arcane Bolt (splash), Deep Freeze, Meteor, Arcane Ward (shield), Blink.
+import { patrolFreeze } from '../patrolCombat.js';
 import { heightOf } from '../../combat/altitude.js';
 import { elementHit } from '../../combat/elements.js';
 import { quenchArea } from '../../world/breakables.js';
-import { player, state } from '../../core/state.js';
-import { flashFx, foesNear, shoot, slow, stun } from '../strike.js';
+import { curSlot, player, state } from '../../core/state.js';
+import { classShot, flashFx, foesNear, practiceFoes, shoot, slow, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const deepFreezeRadius = (tal) => (115 + tal[0] * 25) * 1.3;
@@ -16,15 +17,17 @@ export const mage = [
       splash: 62,
       damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.24,
       skill: 0,
+      [classShot]: true,
       ...(scenery ? { site: scenery.id, homing: 0 } : {}),
       bloodBlade: player.bloodWeapon,
     });
   },
   function deepFreeze({ tal, power }) {
     const radius = deepFreezeRadius(tal);
+    if (curSlot.patrol) patrolFreeze(radius);
     quenchArea(player, radius);
-    for (const t of foesNear(player.x, player.y, radius)) {
-      elementHit(t, (18 + tal[1] * 8) * power, 1, 'frost');
+    for (const t of practiceFoes(player.x, player.y, radius)) {
+      elementHit(t, (18 + tal[1] * 8) * power, 1, 'frost', 'cast');
       stun(t, 1.2 + tal[2] * 0.25);
       slow(t, 3 + tal[2] * 0.5);
     }

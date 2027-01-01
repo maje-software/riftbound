@@ -7,11 +7,16 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Documentation | Verify links and commands. Run `npm run test:structure` for guide changes. |
 | Startup and imports | `npm run test:structure` and `npm test -- smoke` |
 | Rendering | Inspect affected views, zoom and orientation. Check owner and observer for replicated actions. |
+| [Hero motion](docs/hero-motion.md) | `npm test -- "Grounded hero stride"`, `npm test -- "Hero and helm turning"`, `npm test -- "Living World hero motion"` and `npm test -- "Town signs"`. For equipment also check [cloaks and old saves](tests/wardrobe.mjs). |
 | Simulation | Find the feature in [tests/run-all.mjs](tests/run-all.mjs). For broad changes, use `npm test -- replay`. |
 | Helix Engine | `npm test -- ORISON` checks [the raid](tests/helix.mjs), [audio samples and lifecycle](tests/orison.mjs), [two listeners](tests/orison-online.mjs), [cast geometry and UI](tests/combat-visibility.mjs) and [simultaneous volleys through the relay](tests/combat-online.mjs). |
 | Projectile changes | `npm test -- "Projectile ordering"` compares [grouped and individual sweeps](tests/projectile-sim.mjs), per-shot ownership, expiry order, height and guest removal IDs. |
 | Multiplayer rewards | `npm test -- "reward ownership"` covers guest disconnects, pickup expiry, reconnects, instance boundaries and the Ancient One retry. |
 | Towns and storage | `npm test -- Towns` covers room repairs, residents, market prices, travel, stack splitting, save failures and two players sharing a chest through the local relay. |
+| First weapon | `npm test -- "Emberwatch introduction"` walks to Hale, declines and accepts, stages six kills, checks reward layout at three sizes and equips via keyboard. `npm test -- "First Flight combat lessons"` checks fresh targets during the route cache interval. See the [Ranger hour](docs/world-playtest.md#ranger-opening-hour) for the separate guest and full-bag probes. |
+| First Hearth | `npm test -- "First Hearth"` holds Mine on a marked seam at 1366 × 768 and 568 × 320, checks the stop depth, restores a pit on desktop, lights a shared fire and closes the lesson in healing range. The tests stage Dry Wood and its supplies. |
+| Home and settlement | `npm test -- "Towns housing"` covers blueprints, quotes, travel and storage. `npm test -- "Towns residents"` adds party races, tab changes, teleports and reconnect. See [the field checks](docs/world-playtest.md#from-a-fire-to-a-town). |
+| First map | `npm test -- "Frontier charts by realm"` checks charts, markers and surveyed terrain. [Cold map measurements](docs/engineering.md#first-surface-map) include pixel comparisons and timing limits. |
 | Building and mining | `npm test -- Earthworks` covers the palette, resource yields, support, mining, river crossings, home camp travel, campaign restore and two clients sharing a world through the local relay. |
 | Title, journal and tutorial | `npm test -- "local characters and hosting"` exercises Continue, Restyle, damaged saves and hosting. `npm test -- Wayfinder` checks recovery, map pins and quest selection. |
 | Persistence | `npm test -- "dungeon, saving"` or `npm test -- "returning guest"`. Include older records for migrations. |
@@ -93,10 +98,22 @@ For an intentional simulation change, review the differences before recording th
 
 ## Release quality checks
 
+Tests for a fully equipped low-level character can opt into the [veteran fixture](tests/veteran.mjs) after origin choice on the authority. This preserves the scenario’s original level, stats and cooldowns. Leave fresh starts, progression, saves and tutorial flows on their normal path.
+
 The regular runner now includes `first-flight` and `field-interface`. See the [audit notes](docs/quality-audit.md) for why the recorded worlds changed. The suite is still manually invoked. Use an isolated profile and matching copies of the game when testing online. The four-player reconnect test starts its own relay and fault proxies. Avoid simultaneous heavy profiling during timing-sensitive online checks.
 
 | Risk | Focused check |
 | --- | --- |
+| Opening offer, class practice, existing property and legacy gates | `tests/emberwatch.mjs`, `tests/combat-lessons.mjs`, `tests/homeland-gates.mjs` |
+| New-hero skill gates, a hidden guide, co-op credit, healing, older saves and delayed Blink correction | `tests/training.mjs`, `tests/training-online.mjs` |
+| [Equipment drops](docs/treasure.md#equipment-drops), probability, legality, journal, recovery and elites | `tests/treasure-tables.mjs`, `tests/treasure-book.mjs`, `tests/elite-treasures.mjs` |
+| Dungeon and arena eligibility, world caches, ocean and repeat raid equipment | `tests/dungeon-treasures.mjs`, `tests/world-treasures.mjs`, `tests/raid-treasures.mjs`, `tests/hemon.mjs` |
+| [Rare finds](docs/treasure.md#rare-finds), independent rolls, cart, spirit pack, assistance and saved guest | `tests/spoils-rates.mjs`, `tests/spoils.mjs`, `tests/spoils-online.mjs` |
+| Permanent trophy recovery, temporary pickups, full bags and returning visitor ownership | `tests/field-loot.mjs`, `tests/visitors.mjs`, [Kiln reproduction](docs/treasure.md#reproduction-and-evidence) |
+| The six patrol stories, class rings, both alarm routes and both letter choices | `tests/patrol.mjs`, `tests/patrol-pursuit.mjs`, `tests/patrol-touch.mjs` |
+| Different lanterns in the same party, delayed casts, interrupted attempts, visitor records and duplicate claims | `tests/patrol-online.mjs` |
+| Dry Wood gathering, repair, equipping the lantern, legacy pickups, contested trees and reconnects | `tests/dry-wood.mjs` with and without `--touch`, `tests/dry-wood-online.mjs` |
+| Mixed parties, late arrivals, different world seeds and returning heroes | `tests/lobby-test.mjs`, `tests/party-camp.mjs`, `tests/visitors.mjs` |
 | Starter walls, land access, resting wolves and camps | `tests/land.mjs`, `tests/outposts.mjs`, `tests/first-flight.mjs`, `tests/first-light.mjs` |
 | Inventory focus, scrolling, filters and original indices on later pages | `tests/field-interface.mjs`, `tests/kit-layout.mjs`, `tests/vestments.mjs` |
 | Full bags, compatibility, transfers and profile revisions | `tests/field-loot.mjs`, `tests/wayfinder.mjs`, `tests/visitors.mjs`, `tests/towns-online.mjs` |

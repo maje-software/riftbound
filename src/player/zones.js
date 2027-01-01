@@ -1,4 +1,5 @@
 // Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Rain of Arrows, Meteor, Smoke Bomb.
+import { patrolField, trial } from './patrolCombat.js';
 import { elementHit } from '../combat/elements.js';
 import { supportAlly } from './assists.js';
 import { quenchArea, smashArea } from '../world/breakables.js';
@@ -7,12 +8,14 @@ import { alivePlayers, ownerOf } from '../core/party.js';
 import { closeEnough, canReach, groundPoint } from '../combat/altitude.js';
 import { asPlayer, curSlot, player, state, stormZones } from '../core/state.js';
 import { eidOf } from '../core/ids.js';
-import { foesNear, push, slow, strike, stun } from './strike.js';
+import { foesNear, practiceFoes, push, slow, strike, stun } from './strike.js';
 
 export function addZone(style, x, y, radius, duration, extra) {
   // A banner or meteor stays on the chosen surface after its caster walks away.
   const point = groundPoint(x, y, player);
-  stormZones.push({ pid: curSlot.id, style, ...point, radius, duration, age: 0, tickIn: 0, ...extra });
+  const z = { pid: curSlot.id, style, ...point, radius, duration, age: 0, tickIn: 0, ...extra };
+  if (curSlot.patrol && (style === 'banner' || style === 'meteor')) z[trial] = curSlot.patrol;
+  stormZones.push(z);
 }
 const ZONES = {
   // Eruptions running away from the warrior, one every 64 units as far as it reaches.
@@ -31,10 +34,10 @@ const ZONES = {
       }
       z.done++;
       smashArea(next, z.radius, 2);
-      for (const t of foesNear(x, y, z.radius, true, next)) {
+      for (const t of practiceFoes(x, y, z.radius, true, next)) {
         if (z.hit.includes(eidOf(t))) continue;
         z.hit.push(eidOf(t));
-        elementHit(t, z.damage, 1, 'impact', 1, cast);
+        elementHit(t, z.damage, 1, 'impact', 'cast', cast);
         stun(t, z.stun);
       }
       burst(x, y, '#d8a868', 7);
@@ -49,13 +52,14 @@ const ZONES = {
       s.avatar.bannerUntil = state.time + 0.25;
     }
     if (!due(z, 1)) return;
+    if (z[trial]) patrolField(z);
     for (const t of foesNear(z.x, z.y, z.radius, true, z)) strike(t, z.damage, 2);
   },
   // Skeletal hands hold everything that isn't a boss.
   graves(z) {
     if (!due(z, 0.5)) return;
-    for (const t of foesNear(z.x, z.y, z.radius, true, z)) {
-      strike(t, z.damage, 1);
+    for (const t of practiceFoes(z.x, z.y, z.radius, true, z)) {
+      strike(t, z.damage, 1, 'cast');
       stun(t, 0.6);
     }
   },
@@ -67,12 +71,13 @@ const ZONES = {
       smashArea(z, z.radius, 2);
       z.battered = true;
     }
-    for (const t of foesNear(z.x, z.y, z.radius, true, z)) elementHit(t, z.damage * 0.4, 1, 'water');
+    for (const t of practiceFoes(z.x, z.y, z.radius, true, z)) elementHit(t, z.damage * 0.4, 1, 'water', 'cast');
   },
   meteor(z) {
     if (z.age < z.delay) return;
     if (!z.landed) {
       z.landed = true;
+      if (z[trial]) patrolField(z);
       smashArea(z, z.radius, 2, true);
       z.tickIn = 1;
       for (const t of foesNear(z.x, z.y, z.radius, true, z)) {

@@ -122,6 +122,9 @@ try {
   await guest.waitForFunction((t) => !F.scenery[t.id].hp && W.stores.wood === t.wood + 7, { timeout: 5000 }, tree);
   await recover(0.37);
   assert.equal(await host.evaluate(() => W.stores.wood), tree.wood + 7);
+  const credits = await host.evaluate(() => S.slots.map((s) => s.progress.woodcutting || 0));
+  assert.equal(credits[0] + credits[1], 1, 'only the hero who finishes the harvest earns skill');
+  await guest.waitForFunction((n) => (S.localSlot.progress.woodcutting || 0) === n, { timeout: 5000 }, credits[1]);
   await host.evaluate(async () => {
     const { teleportTo } = await import('/src/player/teleport.js');
     teleportTo(5850, 7350);

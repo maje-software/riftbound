@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { updatePatrol } from '../quests/journey.js';
 import { tickFirstFlight } from '../player/firstFlight.js';
 import { answerBreach } from '../encounters/muster.js';
 import { tickStench } from '../enemies/stench.js';
@@ -28,7 +29,7 @@ import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
 import { updateGarrisons } from '../enemies/garrisons.js';
 import { comeBack, putHome, updateMob } from '../enemies/mobs.js';
-import { awake, forgetAwake, lookAround, outOfSight, visitCreatures } from '../enemies/rest.js';
+import { awake, trackOpponent, forgetAwake, lookAround, outOfSight, visitCreatures } from '../enemies/rest.js';
 import { attractLoot } from '../items/loot.js';
 import { guestUpdate } from '../net/guest.js';
 import { updateBladeContact } from '../player/combat.js';
@@ -98,6 +99,7 @@ function tick(dt) {
       releaseArrow();
       tickCrimson(dt);
       tickUltimate();
+      if (s.patrol) updatePatrol();
     });
   tickPlayers(dt);
   if (everyoneDown()) return;
@@ -227,7 +229,9 @@ function tickCreature(en, dt, someoneOutside) {
   } else if (en.hp > 0 && en.ai?.state === 'return' && outOfSight(en)) {
     putHome(en); // nobody sees how it gets there; some never would, with a river in between
   } else {
-    asPlayer(quarry(en), () => updateMob(en, dt));
+    const target = quarry(en);
+    asPlayer(target, () => updateMob(en, dt));
+    if (en.ai?.state === 'combat') trackOpponent(en, target);
     keepPeace(en, x, y, answerBreach);
   }
 }

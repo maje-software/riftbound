@@ -1,10 +1,10 @@
 // Personal combat drops. Keep the rolled item on the owning hero until an actual interact action.
-// This list survives encounter cleanup and is sent only to that hero by the host. It is not saved: whoever comes back to the
-// game finds nothing of it (save/hero.js).
+// This list survives encounter cleanup and is sent only to that hero by the host. Save only the rolled,
+// permanent equipment. Rebuild manual pickups at the new checkpoint on return (save/hero.js).
 import { relicName } from './identities.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
-import { bag, player, state } from '../core/state.js';
+import { bag, gear, player, state } from '../core/state.js';
 import { BAG_LIMIT } from '../core/validation.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
@@ -34,6 +34,15 @@ export const colourFor = (d) =>
 // wall, or beyond a ring that shrinks on death. Use the near bank in those cases.
 function landing(from, others) {
   const origin = sameRoom(from, player) ? from : player;
+  // Frame recovered prizes beside the hero, clear of their feet and the waystone plaque.
+  // Actual collection reach includes the path to the item, even through thin rails.
+  if (origin === player) {
+    for (const side of [-1, 1]) {
+      const p = groundPoint(player.x + side * 49, player.y + 43, player);
+      if (!sameRoom(player, p) || collides(p.x, p.y, 15, p.surfaceId) || !inReach(p)) continue;
+      if (!others.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 35)) return p;
+    }
+  }
   const angle = Math.atan2(player.y - origin.y, player.x - origin.x);
   let fallback;
   for (let i = 0; i < 20; i++) {
@@ -41,7 +50,7 @@ function landing(from, others) {
       r = 16 + 3 * i;
     const p = groundPoint(origin.x + Math.cos(a) * r, origin.y + Math.sin(a) * r, origin);
     if (!sameRoom(origin, p) || collides(p.x, p.y, 15, p.surfaceId)) continue;
-    if (!closeEnough(p, origin, 85) && !closeEnough(p, player, 72)) continue;
+    if (origin === player ? !inReach(p) : !closeEnough(p, origin, 85) && !closeEnough(p, player, 72)) continue;
     fallback ??= p;
     if (!others.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 35)) return p;
   }
@@ -86,6 +95,19 @@ export function leaveDraught(from) {
 // The Blood God falls only once. A hero who has not taken his sceptre finds it at their feet when they come back.
 export function returnSceptre() {
   if (progress().bosses.includes('blood')) leaveSceptre(player);
+}
+// Place earned equipment in reach, even when the bag is full or the old room no longer exists.
+// Repeated calls during a restore may find a previously rebuilt pickup.
+export function returnPrizes(items) {
+  returnSceptre();
+  if (!items?.length) return;
+  const seen = new Set(fieldLoot().map((d) => d.item?.id));
+  for (const group of [bag, Object.values(gear), progress().pendingItems || []]) for (const it of group) if (it) seen.add(it.id);
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    leaveEquipment(player, item);
+  }
 }
 export function tendDrops() {
   const pending = progress().pendingItems;

@@ -92,6 +92,7 @@ try {
     check(s.bag.filter((i) => i.name === 'Waystone Compass').length === 1, 'Waypoint bonus');
     D.teleport(start.x, start.y);
     enemies.length = 0;
+    (await import('/tests/veteran.mjs')).veteranKit();
     const hp = a.hp;
     cast(3);
     hurtPlayer(40, 0, 0, 'Test blow');

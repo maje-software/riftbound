@@ -4,11 +4,12 @@ import { player } from '../core/state.js';
 import { moonPool } from './reach.js';
 import { toast } from '../core/events.js';
 import { simRng } from '../core/seed.js';
-import { addRelic, equipmentBases } from './gear.js';
+import { addRelic, awardTreasure, equipmentBases } from './gear.js';
+import { eliteSource } from './eliteTreasures.js';
 import { grantCurrency } from './loot.js';
 import { pleases } from '../player/faith.js';
 import { progress } from '../player/progress.js';
-import { didDeed, killCounts } from '../quests/journey.js';
+import { activeQuests, didDeed, killCounts, stepOf } from '../quests/journey.js';
 
 function randomRelic(e, rarity) {
   const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], rarity, e);
@@ -16,9 +17,22 @@ function randomRelic(e, rarity) {
 }
 // Runs for everybody who took part.
 export function eliteDrops(e, data) {
+  // Check the active step before killCounts advances it. Two factions can be hunting the same Cantor.
+  const id = eliteSource(e);
+  const eligible =
+    id &&
+    (!e.quest ||
+      activeQuests().some((q) => {
+        const step = stepOf(q);
+        return step?.type === 'slay' && step.foe === e.type;
+      }));
   killCounts(e);
   findEvidence(e);
   pleases('elite');
+  standardDrops(e, data);
+  if (eligible) awardTreasure(id, e);
+}
+function standardDrops(e, data) {
   if (['lenskeeper', 'shardling', 'glassmoth'].includes(e.type)) {
     const boss = e.type === 'lenskeeper';
     if (boss || simRng() < 0.32) {

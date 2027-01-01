@@ -1,4 +1,5 @@
 // Warrior: fights up close. Cleave (with a close finisher every third swing), Earthshatter, War Banner, Second Wind, Charge.
+import { patrolCounter } from '../patrolCombat.js';
 import { smashArea } from '../../world/breakables.js';
 import { RATES } from '../buffs.js';
 import { cue, wielded } from '../cues.js';
@@ -6,7 +7,7 @@ import { startCharge } from '../onslaught.js';
 import { burst } from '../../core/events.js';
 import { heavyFinisherBonus, twoHanded } from '../../items/loadout.js';
 import { curSlot, gear, player, state, stormZones } from '../../core/state.js';
-import { flashFx, foesNear, strike, stun } from '../strike.js';
+import { flashFx, foesNear, practiceFoes, strike, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const warrior = [
@@ -21,13 +22,14 @@ export const warrior = [
     cue(0, { finisher });
     smashArea(player, radius, finisher ? 3 : wielded() === 'axe' ? 2 : 1, false, finisher ? null : player.face);
     let hit = false;
-    for (const t of foesNear(player.x, player.y, radius, true, player, 'melee')) {
+    for (const t of practiceFoes(player.x, player.y, radius, true, player, 'melee')) {
       const offset = Math.atan2(t.y - player.y, t.x - player.x) - player.face;
       if (!finisher && Math.cos(offset) < 0.14) continue;
-      strike(t, riposte ? damage * RATES.riposte : damage * (hit ? 0.66 : 1), 0, riposte ? 'counter' : 0);
+      strike(t, riposte ? damage * RATES.riposte : damage * (hit ? 0.66 : 1), 0, riposte ? 'counter' : 'cast');
       hit = true;
       if (finisher && t.hp > 0) stun(t, 0.38);
     }
+    if (riposte && curSlot.patrol && patrolCounter(radius)) hit = true;
     flashFx('cleave', player.x, player.y, radius, finisher ? 0.4 : 0.24, {
       finisher,
       riposte: riposte && hit,
@@ -56,6 +58,7 @@ export const warrior = [
   function warBanner({ tal, power }) {
     for (let i = stormZones.length - 1; i >= 0; i--)
       if (stormZones[i].pid === curSlot.id && stormZones[i].style === 'banner') stormZones.splice(i, 1);
+    if (curSlot.patrol) curSlot.patrol.bannerUntil = 0; // The old banner was pulled up, even if the new one is elsewhere.
     addZone('banner', player.x, player.y, 190 + tal[2] * 18, 8 + tal[0], { damage: (6 + tal[1] * 4) * power });
     burst(player.x, player.y, '#ffb36b', 18);
   },

@@ -1,4 +1,5 @@
 // Translate the small, shared equipment snapshot into material, cut and hardware per slot.
+import { sourceDyes, equipmentLabel } from './treasureDyes.js';
 import { weaponSignature } from '../items/loadout.js';
 import { houseOf, houses } from './insignia.js';
 import { relicDesign } from './relicArt.js';
@@ -131,7 +132,7 @@ function finish(classId, item, slot) {
   )
     return old.art;
   const rank = grades[rarity] ?? 1;
-  const label = (name || id || '').replace(/^(Common|Uncommon|Rare|Epic|Legendary) /, '');
+  const label = equipmentLabel(name || id || '');
   const shape = hashString(label);
   const family = !rank
     ? slot === 'chest'
@@ -145,11 +146,13 @@ function finish(classId, item, slot) {
   const house = houseOf(item);
   const finish = finishes[family] || finishes.warrior;
   const [kind] = finish;
-  const [base, shade, light, binding, colour] = houses[house]?.colors || finish.slice(1);
+  const dye = !house && sourceDyes.get(label);
+  const [base, shade, light, binding, colour] = houses[house]?.colors || dye?.colors || finish.slice(1);
   const rim = rank === 5 ? '#ffdb7b' : rank === 1 ? '#bf9572' : binding;
   const art = {
     design: relicDesign(item, slot === 'offhand' && classId === 'warrior' && weapon ? 'mainhand' : slot, classId),
     house,
+    emblem: dye?.mark,
     signature: slot === 'mainhand' || (slot === 'offhand' && item.weapon) ? weaponSignature(item, classId) : undefined,
     rank,
     label,

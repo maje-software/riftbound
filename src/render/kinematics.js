@@ -1,4 +1,5 @@
 // Display-only inertia, anatomical posture and leg chains, sampled independently for each on-screen actor.
+import { descending, settling } from '../world/descent.js';
 import { supportHeight } from '../core/projection.js';
 import { LANDING, SEAL_FALL, aerie, dens, onBellFloor } from '../world/bellCaves.js';
 import { JUMP_TIME, LAND_TIME, flipTime } from '../world/air.js';
@@ -141,10 +142,10 @@ export function balance(a, t, r, m, dead, portrait) {
   r.freeX -= r.dash * 7 * r.dx;
   r.freeY -= flight * 3 + recoil * 4 + r.stagger * 6;
   // Load the legs asymmetrically, pull both knees in for a tuck, then reach for the next foothold.
-  const q = portrait || dead ? 0 : sat((a.jumpT || 0) / JUMP_TIME);
+  const q = portrait || dead ? 0 : descending(a) ? 1 - 0.35 * sat(descending(a) / 55) : sat((a.jumpT || 0) / JUMP_TIME);
   r.spring = q ? Math.sin(Math.PI * q) : 0;
   r.tuck = a.flipAt && q ? Math.sin(Math.PI * sat((a.jumpT - a.flipAt) / (flipTime(a) - a.flipAt))) : 0;
-  const impact = dead || portrait ? 0 : Math.sin(Math.PI * sat((a.landT || 0) / LAND_TIME));
+  const impact = dead || portrait ? 0 : Math.sin(Math.PI * sat(Math.max(a.landT || 0, settling(a)) / LAND_TIME));
   if (r.spring || impact) {
     const open = r.spring * (1 - r.tuck);
     r.run *= 1 - smooth(q / 0.18);
@@ -241,14 +242,40 @@ export function legChain(v, s) {
   }
   const run = r.run,
     phase = r.phase;
-  const swing = Math.max(0, -s * Math.sin(phase)) * run;
-  const u = (phase % Math.PI) / Math.PI;
-  const planted = s === (Math.floor(phase / Math.PI) % 2 ? -1 : 1);
-  // The planted boot sweeps back at the world's exact speed. Toe-off shortens the
-  // stride at the extremes, where a straight contact stroke would hyperextend a knee.
-  const sweep = contact * (1 - 2 * u);
-  const heel = Math.sign(sweep) * Math.min(Math.abs(sweep), 11 + 4 * Math.tanh((Math.abs(sweep) - 11) / 4));
-  const stride = run * (planted ? heel : -15 * Math.cos(Math.PI * u));
+  let stride = 0,
+    depth = 0,
+    swing = 0,
+    pitch = 0;
+  const grounded = run && !r.flight && !r.fall && !r.spring && !a.mount && !a.jumpT && !a.dash && !a.dive && !a.flying;
+  if (grounded) {
+    // Start contact on the footstep beat. At a steady run the planted sole
+    // travels back one world unit per unit walked, even in a strafe. Shorten
+    // the contact in depth so the knee can bend before the return stroke.
+    const age = (phase / Math.PI + (s < 0 ? 1 : 0)) % 2;
+    const support = 0.56 - (0.2 * Math.abs(r.dy)) / v.height;
+    const q = Math.max(0, (age - support) / (2 - support));
+    // Return over the remaining arc. The cubic has zero slope at both ends,
+    // matching the ground speed on lift and landing without a change of cadence.
+    stride = contact * (support - 2 * age + 4 * smooth(q)) * smooth(run / 0.8);
+    depth = (stride * r.dy) / v.height;
+    // Only the airborne part of the stroke reaches this limit. Ease out
+    // before the knee straightens and keep the trailing boot below the cape.
+    const excess = Math.max(0, Math.abs(depth) - 8.5);
+    depth -= (Math.sign(depth) * excess * excess) / (excess + 1.5);
+    const lift = 4 * q * (1 - q);
+    swing = lift * lift * run * (1 - 0.54 * Math.abs(r.dy));
+    pitch = swing * (1.05 - 1.65 * q) * r.dx;
+  } else if (run) {
+    // Keep the previous leg swing through dashes, takeoff and airborne poses.
+    const u = (phase % Math.PI) / Math.PI;
+    const planted = s === (Math.floor(phase / Math.PI) % 2 ? -1 : 1);
+    const sweep = contact * (1 - 2 * u);
+    const heel = Math.sign(sweep) * Math.min(Math.abs(sweep), 11 + 4 * Math.tanh((Math.abs(sweep) - 11) / 4));
+    stride = run * (planted ? heel : -15 * Math.cos(Math.PI * u));
+    depth = stride * r.dy * 0.57;
+    swing = Math.max(0, -s * Math.sin(phase)) * run;
+    pitch = swing * (0.51 - 0.3 * s * r.step) * r.dx;
+  }
   const stance = (fem ? 6.55 : 9.1) + r.stance - turn * 1.4 + r.spread - run * 4 * Math.abs(r.dx);
   const tuck =
     r.spring * (6.2 + 3.4 * s) +
@@ -264,10 +291,10 @@ export function legChain(v, s) {
     r.tuck * 8 +
     s * r.fall * (7 + 2 * Math.sin(11 * v.t)) +
     r.stagger * 3;
-  const forward = stride * r.dy * 0.57 + s * 2.3 * run * Math.abs(r.dx) + (fem && !a.mount ? s * 1.4 * r.rest : 0);
+  const forward = depth + s * 2.3 * run * Math.abs(r.dx) + (fem && !a.mount ? s * 1.4 * r.rest : 0);
   let grade = 0;
   if (!a.alt && !a.mount && !r.fall && !r.spring && Number.isFinite(a.x + a.y + a.z)) {
-    const z = supportHeight({ x: a.x + dx * r.dir, y: a.y + forward, surfaceId: a.surfaceId });
+    const z = supportHeight({ x: a.x + dx * r.dir, y: a.y + forward * (grounded ? v.height : 1), surfaceId: a.surfaceId });
     // Boots must never snap down onto the floor below a bridge or into a chasm at a ledge.
     if (Math.abs(a.z - z) < 11) grade = clip((a.z - z) / v.height, 5.5);
   }
@@ -279,7 +306,7 @@ export function legChain(v, s) {
   const bend = Math.sqrt(Math.max(0, 11.2 ** 2 - (thigh * thigh + (dx - hip) ** 2) * 0.25));
   const kneeX = (hip + dx) * 0.5 + bend * (0.18 + 0.31 * turn + 0.47 * swing) + 1.8 * swing * r.dx;
   const kneeY = r.y + 0.49 * thigh - 1.9 * swing + bend * (hip - dx) * 0.025;
-  const roll = swing * (0.51 - 0.3 * s * r.step) * r.dx + 0.35 * r.flight + 0.48 * r.fall * s + clip(grade * 0.032 * s, 0.15);
+  const roll = pitch + 0.35 * r.flight + 0.48 * r.fall * s + clip(grade * 0.032 * s, 0.15);
   return { hip, kneeX, kneeY, dx, dy, ground, swing, roll };
 }
 // Project a two-segment chain into screen space. Flexion is foreshortened toward the camera.

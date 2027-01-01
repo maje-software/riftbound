@@ -5,6 +5,7 @@ import { openPair } from './browser.mjs';
 const { host, guest, errors, close } = await openPair({ classes: ['mage', 'ranger'], driven: 40 });
 try {
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.originLocked));
+  await guest.waitForFunction(() => __riftboundDebug.peek().player.originLocked);
   const setup = await host.evaluate(async () => {
     window.pauseStep = true;
     const { netFrame } = await import('/src/net/replication.js');
@@ -144,7 +145,12 @@ try {
   await guest.waitForFunction(
     () => __riftboundDebug.peek().enemies.filter((e) => e.kind === 'stalker' && e.ai.state === 'combat').length >= 2,
   );
-  await guest.evaluate(() => __riftboundDebug.render());
+  // Let the snapshot place the rider before measuring the climb. The driven guest
+  // clock must not consume part of Ragebait while the modules are loading.
+  await guest.evaluate(() => {
+    window.pauseStep = true;
+    __riftboundDebug.render();
+  });
   await host.evaluate(() => {
     const { a, crew, move, step, send } = hunt;
     const boss = crew.find((e) => e.sami);
@@ -161,9 +167,15 @@ try {
     const start = player.y;
     for (let i = 0; i < 65; i++) updateLocalPlayer(1 / 60);
     __riftboundDebug.render();
-    return [boss.rageUntil === player.rageUntil, start - player.y > 100, Math.abs(boss.z - player.z) < 2];
+    window.pauseStep = false;
+    return [
+      Math.abs(start - boss.y - 190) < 1,
+      boss.rageUntil === player.rageUntil,
+      start - player.y > 100,
+      Math.abs(boss.z - player.z) < 2,
+    ];
   });
-  assert.deepEqual(climb, [true, true, true], 'guest Ragebait climbs the stairs');
+  assert.deepEqual(climb, [true, true, true, true], 'guest Ragebait climbs the stairs');
   const exposure = await host.evaluate(async () => {
     const { a, local, crew, move, respawnPoint } = hunt;
     const { tickStench } = await import('/src/enemies/stench.js');

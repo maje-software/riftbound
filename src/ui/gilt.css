@@ -521,3 +521,19 @@
     }
   }
 }
+
+/* Keep a clear line above every mix of skill names, training previews and Ember Rush.
+   Leave the short tutorial's left-hand prompt, building strip and helm to their own layouts. */
+@media (min-width: 1011px) {
+  #hud:not(.atSea, .builder) #hint {
+    bottom: 158px;
+  }
+}
+@supports (bottom: anchor(--rift-bar top)) {
+  #skillbar {
+    anchor-name: --rift-bar;
+  }
+  #hud:not(.atSea, .builder) #hint {
+    bottom: calc(anchor(--rift-bar top) + 9px);
+  }
+}

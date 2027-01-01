@@ -37,7 +37,7 @@ import { setSupport, terrainZ, MAX_STEP, blockedAt, inTrialBounds, isTrial, reco
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
 import { citySolids } from './city.js';
-import { layerOf, groundY } from './layers.js';
+import { layerOf } from './layers.js';
 import { buildingSolids, caveSolid, mountainSolids, obstacles, trees } from './map.js';
 import { inWater } from './rivers.js';
 import { strongholdSolids } from './strongholds.js';
@@ -55,6 +55,11 @@ function indexSolid(o, minX, minY, maxX, maxY) {
       bucket.push(o);
     }
 }
+// The same trunk footprint applies to the initial forest and trees planted in the final pass.
+export function indexTree(t) {
+  const r = t.r * 0.55;
+  indexSolid({ x: t.x, y: t.y, r, tree: t }, t.x - r, t.y - r, t.x + r, t.y + r);
+}
 // Trees taken off the map after collision was built (world/passes.js clears gates placed late): their trunks stop blocking.
 export function forgetTrees(gone) {
   if (!gone.size) return;
@@ -67,6 +72,13 @@ export function addWall(o) {
 }
 // Rocks are soft terrain, never solid blockers. Index by center for inexpensive player probes.
 const rockGrid = new Map();
+export function nearbyRocks(x, y, r, visit) {
+  for (let j = Math.floor((y - r) / collisionCell); j <= Math.floor((y + r) / collisionCell); j++)
+    for (let i = Math.floor((x - r) / collisionCell); i <= Math.floor((x + r) / collisionCell); i++) {
+      const block = rockGrid.get(gridKey(i, j));
+      if (block) for (const o of block) if (!o.hidden && !taken(o.rockId)) visit(o);
+    }
+}
 export function rockNear(x, y, r = player.r) {
   let best, distance = Infinity;
   const cx = Math.floor(x / collisionCell),
@@ -79,7 +91,7 @@ export function rockNear(x, y, r = player.r) {
         const dx = x - o.x,
           dy = y - o.y,
           rr = o.r + r * 0.55;
-        if (dx * dx + dy * dy < rr * rr && dx * dx + dy * dy < distance && !taken(o.rockId)) {
+        if (!o.hidden && dx * dx + dy * dy < rr * rr && dx * dx + dy * dy < distance && !taken(o.rockId)) {
           distance = dx * dx + dy * dy;
           best = o;
         }
@@ -143,7 +155,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
   }
   const layer = layerOf(y);
   if (layer !== 'ground')
-    return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
+    return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (x > FAR_ROOMS) return overGap && crownBounds(x, y) ? false : tideWall(x, y, r) || villageWall(x, y, r);
@@ -307,20 +319,23 @@ export function moveEntity(e, dx, dy, slide = false) {
   if (avatar) recordStep(e, z, e.x !== x || e.y !== y, moved ? '' : blocked, surfaceId);
 }
 
-// Runs once at startup, called by main.js.
-export function setupCollision() {
+// Reindex after the final masonry pass moves ore clear of a foundation.
+export function indexBoulders() {
+  rockGrid.clear();
   let index = 0;
   for (const o of obstacles) {
-    Object.defineProperty(o, 'rockId', { value: index++ });
+    if (o.rockId === undefined) Object.defineProperty(o, 'rockId', { value: index });
+    index++;
     const key = gridKey(Math.floor(o.x / collisionCell), Math.floor(o.y / collisionCell));
     let bucket = rockGrid.get(key);
     if (!bucket) rockGrid.set(key, (bucket = []));
     bucket.push(o);
   }
-  for (const t of trees) {
-    const r = t.r * 0.55;
-    indexSolid({ x: t.x, y: t.y, r, tree: t }, t.x - r, t.y - r, t.x + r, t.y + r);
-  }
+}
+// Runs once at startup, called by main.js.
+export function setupCollision() {
+  indexBoulders();
+  for (const t of trees) indexTree(t);
   for (const o of [...citySolids, ...strongholdSolids]) {
     const r = o.r || 0;
     indexSolid(

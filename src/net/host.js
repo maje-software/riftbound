@@ -1,6 +1,6 @@
 // Host: receiving guests, building and sending snapshots.
+import { hasPatrolCompanion } from '../player/patrolCombat.js';
 import { wet } from '../world/soundings.js';
-import { hostCamp } from '../world/homelands.js';
 import { swimFromBank } from '../encounters/tide.js';
 import { aboard, flightWindow, helixWall, inAudience } from '../world/helix.js';
 import { confirmPulse } from '../enemies/auras.js';
@@ -37,6 +37,7 @@ import { DeltaEncoder, ListEncoder, compact, recordGuestMotion } from './sync.js
 import { settleBlow, takeBlow } from '../player/damage.js';
 import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
+import { rejectLocked } from '../player/training.js';
 import { freeColor } from '../ui/lobby.js';
 import { chestOpened, chests } from '../world/chests.js';
 import { freeSpot, tryMove } from '../world/collision.js';
@@ -66,17 +67,13 @@ function resync(slot) {
     ackedAt: now,
   });
 }
-function campOffer(slot) {
-  if (slot.avatar.originLocked) return null;
-  return slots[0].avatar.originLocked ? hostCamp() : 'pending';
-}
 function seat(slot, from, key) {
   Object.assign(slot, { remote: true, peer: from, key, seq: 0, acked: 0, tpWrongAt: 0 });
   Object.assign(slot.live, { holdAttack: false, aimWorld: null });
   resync(slot);
   NET.peers.set(from, slot);
   const heroes = slot.avatar.originLocked ? [] : guestRoster(slot);
-  NET.conn.send({ k: 'welcome', id: slot.id, heroes, camp: campOffer(slot) }, from);
+  NET.conn.send({ k: 'welcome', id: slot.id, heroes }, from);
 }
 // Somebody whom we know, with a new connection.
 function welcomeBack(slot, from, key) {
@@ -103,7 +100,6 @@ function validSupport(a, d, mayFly) {
     if (d.al || d.fl) return mayFly && d.al <= 0.3 && (flightWindow() || (!d.fl && d.al <= a.alt));
     return true;
   }
-  if (layerOf(d.y) === 'sky' && isTrial(d.x, groundY(d.y), a.r)) return false;
   if ((d.al || d.fl) && (!mayFly || pocketAt(d.x, d.y))) return false;
   if (!(d.al || d.fl || d.ft) && blockAt(d.x, d.y, a.r)) return false;
   // A continuous hillside has a single floor. Skybreak alone allows stacked surfaces.
@@ -245,8 +241,11 @@ function guestActs(s, d) {
   if (choosingHero(s) && d.a.type !== 'character') return;
   const a = { ...d.a };
   if (a.type === 'character' && s.visitor) return enterVisitor(s, a);
-  if (pointOf(a.aim)) s.live.aimWorld = pointOf(a.aim);
   a.moved = pointOf(a.moved);
+  // Reject before changing the guest's aim or accepting the next movement
+  // sample. Ship commands use their own slots, remapped by queueAction.
+  if (!s.avatar.voyage && (a.type === 'cast' || a.type === 'ultimate') && asPlayer(s, () => rejectLocked(a))) return;
+  if (pointOf(a.aim)) s.live.aimWorld = pointOf(a.aim);
   queueAction(a, s);
 }
 // The guest decided it was hit by a bullet or a telegraph; the host owns the HP number, and knows who is protected.
@@ -305,7 +304,7 @@ function greet(d, from) {
   slot.avatar.tp = 0;
   if (typeof d.visitor === 'string' && /^[0-9a-f]{24}$/.test(d.visitor)) slot.visitor = d.visitor;
   seat(slot, from, key);
-  emit({ type: 'toast', text: `${slot.name.toUpperCase()} JOINED THE HOLLOW`, pid: 0 });
+  emit({ type: 'toast', text: `${slot.name.toUpperCase()} JOINED THE PARTY`, pid: 0 });
 }
 export function netHostReceive(d, from) {
   if (!d || typeof d !== 'object') return;
@@ -401,7 +400,11 @@ function packPlayer(g, s) {
   }
   // A remote viewer needs only three cosmetic flags, never the owner's quest log.
   if (!own) av.wingSigil = wingSigil(s.progress);
-  if (s.avatar.classId === 'hemomancer') p.magic = enc.diff('blood' + s.id, compact(writeMagic(s))) || undefined;
+  if (s.avatar.classId === 'hemomancer') {
+    const magic = writeMagic(s);
+    if (!own && magic.stream?.scout) magic.stream = null;
+    p.magic = enc.diff('blood' + s.id, compact(magic)) || undefined;
+  }
   p.a = enc.diff('a' + s.id, av, true) || undefined;
   // A winged Charge confirms its endpoint with tp. Only that correction needs the
   // host's altitude. During normal flight the owner continues to predict it.
@@ -419,6 +422,31 @@ function packPlayer(g, s) {
   p.m = enc.diff('m' + s.id, { name: s.name, color: s.color }) || undefined;
   return p;
 }
+// The lantern scene is private. Keep the actor's live combat references off the wire.
+function patrolView(p, pid) {
+  if (!p) return null;
+  const { job, step, help, started, assist, goal, lamps, until, parried, bannerUntil, marked, alarm, channel, caught } = p;
+  const { x, y, z, surfaceId, r, hp, max, shell, shellEnd } = p.actor;
+  return compact({
+    job,
+    step,
+    help,
+    started,
+    assist,
+    until,
+    parried,
+    bannerUntil,
+    // Public minions omit owner-only lifetime and summoning source.
+    companion: step === 2 && (job === 'ranger' || job === 'necromancer') && hasPatrolCompanion(job, pid),
+    marked,
+    alarm,
+    channel,
+    caught,
+    actor: { x, y, z, surfaceId, r, hp, max, shell, shellEnd, patrol: true },
+    goal: { x: goal.x, y: goal.y, z: goal.z, surfaceId: goal.surfaceId },
+    lamps: lamps?.map(({ x, y, z, angle }) => ({ x, y, z, angle })),
+  });
+}
 // The guest's own private data: inventory and skills only when they changed (ui events), the rest by diff.
 function packOwn(g) {
   const { enc, sim } = g,
@@ -426,9 +454,8 @@ function packOwn(g) {
       nextLoot: state.nextLootItemId || 1,
       nextGear: state.expansionItemId || 0,
       testing: !!NET.testing,
-      // A guest can reach character creation before the host has chosen their origin.
-      camp: campOffer(g),
       visitorState: g.visitorState || null,
+      patrol: patrolView(g.patrol, g.id),
       recap: g.recap || null,
       sim: compact({
         selectedSkill: sim.selectedSkill,

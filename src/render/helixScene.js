@@ -1,4 +1,5 @@
 // The aerial dock, deep machinery shafts and seven enclosed rotor halls of the Helix Engine.
+import { inlay, drive } from './helixInlay.js';
 import { NET } from '../core/session.js';
 import { prettyKey } from '../ui/bindings.js';
 import { frontSettings } from '../save/settings.js';
@@ -22,11 +23,14 @@ import {
   node,
   taskText,
   quotas,
+  priority,
+  needsSweep,
   address,
   addressEnd,
   throneHeight,
   knocking,
 } from '../world/helix.js';
+import { rail } from '../world/helixPlans.js';
 import { ctx as g, W, H, cam, inView, zoom } from './canvas.js';
 import { at, tau, circle, line, plate, box, shine, fade, poly, floor } from './battlePaint.js';
 import { openView } from './effects.js';
@@ -371,10 +375,44 @@ function windows(r, k) {
     PI / 12,
   );
 }
+function rim(c) {
+  g.beginPath();
+  for (const [x, y] of c.edge) g.lineTo(x, y);
+  g.closePath();
+}
+function platform(c) {
+  const k = c.color;
+  g.save();
+  g.translate(0, 44);
+  poly(c.edge, '#0d1126', '#05071b', 17);
+  g.restore();
+  g.save();
+  rim(c);
+  g.clip();
+  furniture(c);
+  g.restore();
+  rim(c);
+  for (const [width, color] of [
+    [24, ink],
+    [16, '#687897'],
+    [9, '#20304b'],
+    [4, k],
+  ]) {
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.stroke();
+  }
+  for (let i = 0; i < c.edge.length; i += 3) {
+    const [x, y] = c.edge[i];
+    circle(x, y, 9, 9, ink, 0, k, 2);
+    circle(x, y, 4, 4, k);
+  }
+}
 function furniture(c) {
   const { r, color: k, deck: i } = c;
   chassis(r, k, i, c.index);
   windows(r, k);
+  inlay(c);
   const hue = k + 'bd';
   // Each factory has a different signature engraved on the floor.
   radial([6, 8, 3, 12, 7, 12, 3][i], (j) => {
@@ -432,14 +470,14 @@ function hall(c) {
   at(c.x, c.y, 1, 0, () => {
     const { r, color: k } = c,
       t = state.time;
-    floor('helix-hall' + c.index, 2 * r + 240, 2 * r + 720, () => furniture(c));
+    floor('helix-hall' + c.index, 2 * r + 240, 2 * r + 720, () => platform(c));
     for (const s of [-1, 1]) {
       const x = s * r * 0.75,
         y = -r * 0.69;
       if (inView(c.x + x, c.y + y, 104)) at(x, y, 1, 0, () => turbine(75, k, s * 0.5));
     }
-    radial(6, () => arc(169, 0.09, 0.56, k, 4), t * 0.39);
-    if (c.index > h.step) circle(0, 0, r, r, '#090c2296');
+    drive(c, t);
+    if (c.index > h.step) poly(c.edge, '#090c2296');
     if (c.index === h.step && h.purge > 0) {
       const f = 1 - h.purge / 5.4;
       circle(0, 0, r * f, r * f, '#ff4b472e', 0, red, 7);
@@ -450,9 +488,10 @@ function hall(c) {
   });
 }
 function link(c, to, locked) {
-  const len = gap(c, to) - c.r - to.r + 70,
-    a = Math.atan2(to.y - c.y, to.x - c.x),
-    start = orbit(c, a, c.r - 35);
+  const a = Math.atan2(to.y - c.y, to.x - c.x),
+    from = rail(c, a),
+    len = gap(c, to) - from - rail(to, a + PI) + 70,
+    start = orbit(c, a, from - 35);
   if (!inView(start.x, start.y, len + 150)) return;
   at(start.x, start.y, 1, a, () => {
     const k = locked ? red : c.color;
@@ -554,6 +593,11 @@ function stations(c) {
   if (h.mode === 'ready') return beacon(c, c.color, c.name.toUpperCase(), 142);
   if (h.mode !== 'trial') return;
   if (h.hits >= quotas[c.task]) return;
+  if (priority(c.task)) {
+    for (let i = 0; i < 4; i++)
+      if (!(h.locks & (1 << i))) beacon(node(c, i), gold, ['MIRROR', 'CRYO', 'FIREWALL'][[2, 4, 6].indexOf(c.deck)], 70);
+    return;
+  }
   const escort = c.task === 'escort';
   if (!escort)
     for (let i = 0; i < 4; i++) {
@@ -561,13 +605,18 @@ function stations(c) {
       circle(p.x, p.y, 111, 111, ink + '48', 0, '#b4b7ed64', 2);
       if (c.task === 'code') plate(['I', 'II', 'III', 'IV'][i], p.x, p.y + 71, c.color);
     }
-  if (c.task === 'key' && h.held) {
+  if ((c.task === 'key' || c.task === 'plant') && h.held) {
     const runner = slots.find((s) => s.id === h.held)?.avatar;
     if (runner) at(runner.x, runner.y - 91 + sin(state.time * 4) * 6, 1, state.time * 2, () => lens(16, gold));
   }
   const labels = {
     escort: 'CARRIER',
-    hold: 'CAPTURE',
+    vent: 'E · VENT',
+    silence: 'E · MUTE',
+    plant: h.held ? 'PLANT' : 'SEED',
+    rewind: h.hits >= 4 ? 'REWIND' : 'RECORD',
+    echo: 'ECHO ' + ((h.hits % 3) + 1),
+    root: h.hits === 4 ? 'E · ROOT' : 'E · UNLOCK',
     circuit: h.hits % 2 ? 'GROUND' : 'LINK',
     code: 'E  ·  TRANSMIT',
     key: h.held ? 'DEPOSIT' : 'CORE',
@@ -665,9 +714,9 @@ function consoleBar(c) {
   if (w < 215) return;
   const title = h.mode === 'district' ? zone().name : c.title;
   const trial = h.mode === 'trial';
-  const stamp = trial ? 'CYCLE ' + (h.wave + 1) + ' / 4' : 'ROOM ' + (h.step + 1) + ' / 21';
+  const stamp = trial ? c.name.toUpperCase() : 'ROOM ' + (h.step + 1) + ' / 21';
   const k = h.purge > 0 ? red : c.color;
-  const line2 = trial ? h.remaining + ' HOSTILES    ·    ' + taskText() : taskText();
+  const line2 = trial && needsSweep(c.task) ? h.remaining + ' left  ·  ' + taskText() : taskText();
   const y = trial ? 88 / zoom : H - (innerHeight < 700 ? 218 : 248) / zoom;
   at(cam.x + W / 2, cam.y + y, 1 / zoom, 0, () => {
     const half = w * 0.5;
@@ -792,10 +841,23 @@ export function drawHelix() {
   const trio = decks[c.deck];
   for (const o of trio) hall(o);
   for (const o of trio.slice(0, 2)) {
-    link(o, roomAt(o.index + 1), h.step <= o.index);
-    if (h.step === o.index) {
-      const p = gate(o);
-      plate('SEALED', p.x, p.y - 62, red);
+    for (const path of o.spans) {
+      for (let i = 1; i < path.length; i++)
+        link(
+          i === 1 ? o : { ...path[i - 1], color: o.color },
+          i === path.length - 1 ? roomAt(o.index + 1) : path[i],
+          h.step <= o.index && i === 1,
+        );
+      if (path.length > 2) {
+        const { x, y } = path[1];
+        circle(x, y, 153, 153, '#202943', 0, o.color, 5);
+        circle(x, y, 112, 112, '#353e5a', 0, ink, 13);
+        at(x, y, 1, 0, () => turbine(88, o.color, 0.55));
+      }
+      if (h.step === o.index) {
+        const p = gate(o, path[1]);
+        plate('SEALED', p.x, p.y - 62, red);
+      }
     }
   }
   if (h.mode === 'district') {

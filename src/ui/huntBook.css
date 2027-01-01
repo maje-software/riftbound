@@ -1,0 +1,144 @@
+/* Personal hunt records in the quest log. */
+#frontPanel .findButton {
+  margin-left: auto;
+  margin-right: 10px;
+}
+#frontPanel .findButton:empty {
+  display: none;
+}
+#frontPanel .huntShelf {
+  color: #cddcec;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  text-align: left;
+}
+#frontPanel .huntShelf p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+#frontPanel .huntIntro {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+#frontPanel .huntShelf button {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+#frontPanel .huntCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#frontPanel .huntCard {
+  --tint: #8ee9f5;
+  --ink: #163c52;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #496177;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 4% 8%, var(--ink), transparent 60%), #0c1321;
+}
+#frontPanel .huntCard.payroll {
+  --tint: #ffd47e;
+  --ink: #482934;
+}
+#frontPanel .huntCard[data-earned='true'] {
+  border-color: var(--tint);
+}
+#frontPanel .huntName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#frontPanel .huntName canvas {
+  width: 76px;
+  height: 76px;
+  max-width: none;
+  flex-shrink: 0;
+}
+#frontPanel .huntCard h3 {
+  margin: 4px 0 0;
+  font:
+    bold 22px/1.1 Georgia,
+    serif;
+  color: #fff2d6;
+}
+#frontPanel .huntCard small {
+  font:
+    bold 12px/1.25 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tint);
+}
+#frontPanel .huntTrail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff29;
+}
+#frontPanel .huntCard strong {
+  color: var(--tint);
+}
+#frontPanel .huntCard blockquote {
+  margin: 0;
+  color: #ffebc7;
+  font:
+    italic 17px/1.38 Georgia,
+    serif;
+  border-left: 2px solid var(--ink);
+  padding-left: 12px;
+}
+#frontPanel .huntUse {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff29;
+}
+#frontPanel .huntCard .recovered {
+  color: #a8eead;
+  font-weight: bold;
+}
+#frontPanel .huntShelf .huntRules {
+  margin-top: 14px;
+  font-size: 14px;
+}
+@media (max-width: 730px) {
+  #frontPanel .huntCards {
+    grid-template-columns: 1fr;
+  }
+  #frontPanel .huntIntro {
+    display: block;
+  }
+  #frontPanel .huntIntro p {
+    margin-top: 10px;
+  }
+  #frontPanel .huntName canvas {
+    width: 58px;
+    height: 58px;
+  }
+  #frontPanel .huntCard {
+    padding: 13px;
+  }
+  #frontPanel[data-view='quests'] > section > header {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #frontPanel .findButton {
+    margin-right: 0;
+  }
+  #frontPanel .findButton button {
+    padding: 6px;
+    font-size: 12px;
+  }
+}

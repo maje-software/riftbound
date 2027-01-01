@@ -10,7 +10,7 @@ import { enemies } from '../world/map.js';
 import { belfryGate } from '../world/relief.js';
 import { bells, stairs, belfry } from '../world/belfry.js';
 import { moveEntity } from '../world/collision.js';
-import { bossFell, dropRelic } from '../items/gear.js';
+import { awardTreasure, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { weapons, weaponBase } from '../player/armory.js';
 import { hurtPlayer } from '../player/damage.js';
@@ -166,8 +166,8 @@ function kill(e) {
   forEachInside('belfry', () => {
     killXp(e, last ? 24 : 6);
     const gold = grantCurrency('coin', last ? 14 : 4);
-    if (!last) return;
-    bossFell('belfry');
+    if (!last) return awardTreasure(e.role === 0 ? 'ferrySteps' : 'splitChime', e);
+    const first = bossFell('belfry');
     const p = progress();
     p.bellRuns = (p.bellRuns || 0) + 1;
     if (!p.bellWon && (p.bellRuns >= 20 || simRng() < 0.03)) {
@@ -178,6 +178,7 @@ function kill(e) {
       item.lore = 'For nine years it rang under the tide.';
       toast('LEGENDARY · BELL OF THE DROWNED · ' + gold + ' GOLD');
     } else toast(gold + grantCurrency('frostCrystal', 3) + ' GOLD' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
+    if (!first) awardTreasure('belfry', e);
     uiChanged('bag');
     uiChanged('frontRefresh');
   });

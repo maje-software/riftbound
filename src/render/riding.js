@@ -1,4 +1,5 @@
 // The mount travels under the rider independently of their aim. Bit, seat and stirrup share one stride.
+import { descending } from '../world/descent.js';
 import { jumpHeight, LAND_TIME } from '../world/air.js';
 import { player, state } from '../core/state.js';
 import { MOUNTS, CAST } from '../player/mounts.js';
@@ -61,7 +62,7 @@ export function drawMount() {
   };
   ctx.save();
   ctx.translate(player.x, player.y);
-  if (!player.jumpT && !flight) {
+  if (!descending(player) && !player.jumpT && !flight) {
     oval(0, 24, vertical ? 29 : 42, vertical ? 10 : 8, '#08031665');
     oval(0, 25, vertical ? 21 : 30, 5, '#0b08133d');
   }

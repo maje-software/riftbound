@@ -11,6 +11,7 @@ import {
   paired,
   fitDrop,
 } from '../items/loadout.js';
+import { treasures, flourishText } from '../items/treasures.js';
 import { gear, player } from '../core/state.js';
 import { rarityColors } from '../items/gear.js';
 import { STATS, statLine, statUnit, affinity } from '../items/attributes.js';
@@ -247,6 +248,8 @@ export function itemCard({ item: it, mode, slot: pick, cost, lock }, other = fal
     const detail = gearDetail(it, slot, worn);
     reason = detail.reason;
     info = detail.body;
+    const source = treasures[it.treasureId];
+    if (source) info += line('From ' + source.name + ' · ' + source.area, 'inspectType') + line(flourishText(it), 'equipPower');
     notes = detail.notes;
     compare = detail.compare;
     if (canSalvage(it)) price = pair('Salvage value', salvageGold(it) + ' gold', 'inspectPrice');

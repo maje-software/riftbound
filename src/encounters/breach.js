@@ -8,7 +8,7 @@ import { burst, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, forEachHittable } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
 import { asPlayer, curSlot, player, state } from '../core/state.js';
-import { dropPattern } from '../items/gear.js';
+import { awardTreasure, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { killXp, progress } from '../player/progress.js';
@@ -25,7 +25,7 @@ import { onGround } from '../world/layers.js';
 import { enemies, respawnPoint } from '../world/map.js';
 import { refugeAt } from '../world/refuges.js';
 import { endTitan, startTitan, titan } from './titan.js';
-import { inStartingZone } from '../world/dawnGate.js';
+import { beyondCamp, inStartingZone } from '../world/dawnGate.js';
 
 export const crises = {
   rift: { name: 'The Broken Seal', colour: '#d5a0ff', icon: '✧', seconds: 60 },
@@ -133,7 +133,7 @@ function phase(mode, seconds) {
   Object.assign(b, { mode, elapsed: 0, remaining: seconds });
 }
 function prepare() {
-  const eligible = alivePlayers().filter((s) => onFront(s.avatar) && !s.avatar.fallT);
+  const eligible = alivePlayers().filter((s) => beyondCamp(s) && onFront(s.avatar) && !s.avatar.fallT);
   b.next = state.time + 3;
   if (!eligible.length || titan.mode === 'hunt' || titan.mode === 'roam') return;
   const type = cycle[b.serial % cycle.length];
@@ -172,6 +172,7 @@ function prize() {
     fire = b.type === 'fire',
     id = 'shattering-' + b.type;
   const first = !p.claimed.includes(id);
+  if (!first) awardTreasure(fire ? 'fireWake' : 'sealedRift');
   const gold = 7 + Math.ceil(b.level * 0.65);
   grantCurrency('coin', gold);
   killXp(player, 8 + Math.floor(b.level / 3));

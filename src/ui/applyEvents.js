@@ -15,6 +15,7 @@ import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
 import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
 import { refreshDebug } from './debugMenu.js';
+import { stationReply } from './townHall.js';
 import { closeFrontPanel, frontTab, openTown, renderFrontPanel } from './frontierPanel.js';
 import { fillBar, setHudNextAt, showToast, updateSkillHud } from './hud.js';
 import { showCard } from './pauseMenu.js';
@@ -68,7 +69,8 @@ function applyEvent(e) {
       castOff();
       break;
     case 'toast':
-      showToast(e.text);
+      if (frontTab === 'town' && e.station != null) stationReply(e);
+      else showToast(e.text);
       break;
     case 'sfx':
       if (e.name === 'bloodScreech') playBloodScreech();
@@ -164,7 +166,8 @@ function applyUiChange(what) {
     playSfx('clasp');
     hideTooltip();
     document.getElementById('talents').style.display = 'none';
-  } else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
+  } else if (what === 'rareFind' && (frontTab === 'hunts' || frontTab === 'quests')) renderFrontPanel();
+  else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
   else if (what === 'frontClose') closeFrontPanel(false);
 }
 function onDeath() {

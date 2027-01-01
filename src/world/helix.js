@@ -1,4 +1,5 @@
 // Shared floor plan, flight windows and objective positions for the Helix Engine.
+import { floorPlan, hallFloor, onSpan, rail } from './helixPlans.js';
 import { OVERWORLD_WIDTH, SKY, SOUTHLANDS, far, pocketAt } from '../core/constants.js';
 
 export const uplink = { x: far(10550) + 2350, y: SKY + SOUTHLANDS / 2, r: 446, kind: 'helix', seed: 2 };
@@ -8,17 +9,18 @@ export const pylons = [0, 1, 2].map((i) => orbit(uplink, (i * Math.PI * 2) / 3 -
 export const aboard = (p) => pocketAt(p.x, p.y) === 'helix';
 export const towers = [
   ['Launch Control', 'Signal Chase', 'Black Box', 'Kestrel', '#58efff', 'escort', 'key'],
-  ['Foundry Nine', 'Smelter', 'Pressure Locks', 'Molt', '#ff984b', 'hold', 'circuit'],
-  ['Mirror Lab', 'Refraction', 'Glass Circuit', 'The Twins', '#e58aff', 'switch', 'escort'],
-  ['The Choir', 'Echo Vault', 'Organ Pipes', 'Cantor', '#ffe280', 'code', 'hold'],
-  ['Seed Archive', 'Gene Splice', 'Cold Storage', 'The Gardener', '#87ffaf', 'circuit', 'key'],
-  ['Time Division', 'Rewind', 'Causal Loop', 'Janus', '#8db3ff', 'escort', 'code'],
-  ['God Machine', 'Last Firewall', 'Root Access', 'ORISON', '#ff5578', 'switch', 'circuit'],
+  ['Foundry Nine', 'Smelter', 'Pressure Locks', 'Molt', '#ff984b', 'vent', 'circuit'],
+  ['Mirror Lab', 'Refraction', 'Glass Circuit', 'The Twins', '#e58aff', 'mirror', 'switch'],
+  ['The Choir', 'Echo Vault', 'Organ Pipes', 'Cantor', '#ffe280', 'code', 'silence'],
+  ['Seed Archive', 'Gene Splice', 'Cold Storage', 'The Gardener', '#87ffaf', 'plant', 'thaw'],
+  ['Time Division', 'Rewind', 'Causal Loop', 'Janus', '#8db3ff', 'rewind', 'echo'],
+  ['God Machine', 'Last Firewall', 'Root Access', 'ORISON', '#ff5578', 'firewall', 'root'],
 ];
 export const frames = ['ASSAULT', 'SIEGE', 'SERAPH', 'ANNIHILATION'];
 export const helix = {
   mode: 'idle',
   unsealed: false,
+  voidSites: [],
   shields: 7,
   step: 0,
   timer: 0,
@@ -48,11 +50,8 @@ export const helix = {
 };
 export const deckOf = (y) => Math.max(0, Math.min(6, Math.round((y - 27800) / 3000)));
 export const decks = towers.map(([title, west, mid, boss, color, a, b], i) => {
-  const y = 27800 + i * 3000;
   return [west, mid, boss].map((name, j) => ({
-    x: OVERWORLD_WIDTH + 12200 + j * 2800,
-    y: y + (j === 1 ? (i % 2 ? 365 : -365) : 0),
-    r: j === 2 ? (i === 6 ? 1060 : 886) : 672,
+    ...floorPlan(i, j, j === 2 ? (i === 6 ? 1060 : 886) : 720, OVERWORLD_WIDTH),
     name,
     title,
     color,
@@ -62,9 +61,17 @@ export const decks = towers.map(([title, west, mid, boss, color, a, b], i) => {
   }));
 });
 export const roomAt = (step = helix.step) => decks[Math.floor(step / 3)][step % 3];
-export const checkpoint = () => orbit(roomAt(), Math.PI, roomAt().r - 112);
-export const elevator = () => orbit(roomAt(), 0, roomAt().r - 120);
-export const gate = (c) => orbit(c, Math.atan2(roomAt(c.index + 1).y - c.y, 2800), c.r - 10);
+// Keep the evacuation prompt off the west terminal and the moving objective's path.
+export function checkpoint() {
+  const c = roomAt(),
+    a = c.task === 'boss' ? Math.PI : Math.PI * 0.75;
+  return orbit(c, a, rail(c, a) - (c.task === 'boss' ? 88 : 58));
+}
+export const elevator = () => orbit(roomAt(), 0, rail(roomAt(), 0) - 120);
+export function gate(c, to = c.spans[0][1]) {
+  const a = Math.atan2(to.y - c.y, to.x - c.x);
+  return orbit(c, a, rail(c, a) - 10);
+}
 export const flightWindow = () => helix.purge > 0 || helix.lift > 0;
 export const node = (c, i) => orbit(c, (i * Math.PI) / 2 - Math.PI / 2, 368);
 export function objective(c = roomAt()) {
@@ -73,8 +80,15 @@ export function objective(c = roomAt()) {
   if (h.mode === 'cleared' || h.mode === 'lift') return elevator();
   if (h.mode === 'ready' || c.task === 'boss') return c;
   if (c.task === 'escort') {
-    const turn = c.deck === 5 ? -1 : 1;
-    return orbit(c, ((h.wave + h.hits * turn) * Math.PI) / 2 + 0.53, h.hits % 2 ? 433 : 260);
+    return orbit(c, (h.hits * Math.PI) / 2 + 0.53 + Math.sin(h.timer * 0.85) * 0.5, h.hits % 2 ? 404 : 260);
+  }
+  if (c.task === 'rewind') return node(c, [3, 0, 1, 2, 1, 0, 3][h.hits] ?? 3);
+  if (c.task === 'echo') return node(c, [2, 1, 0, 2, 1, 0][h.hits] ?? 0);
+  if (c.task === 'root' && h.hits === 4) return c;
+  if (c.task === 'plant' && !h.held) return c;
+  if (c.task === 'mirror' || c.task === 'firewall' || c.task === 'thaw') {
+    for (let i = 0; i < 4; i++) if (!(h.locks & (1 << i))) return node(c, i);
+    return c;
   }
   if (c.task === 'circuit' && h.hits % 2) return c;
   if (c.task === 'key' && h.held) return c;
@@ -86,10 +100,8 @@ export function helixWall(x, y, r = 0) {
     p = { x, y };
   for (const c of rooms) {
     if (c.index > helix.step) break;
-    if (gap(c, p) <= c.r - r) return false;
-    if (c.index === helix.step || c.task === 'boss' || x < c.x || x > c.x + 2800) continue;
-    const dy = roomAt(c.index + 1).y - c.y;
-    if (Math.abs(y - c.y - (dy * (x - c.x)) / 2800) < 135 - r) return false;
+    if (hallFloor(c, p, r)) return false;
+    if (c.index < helix.step && onSpan(c, p, r)) return false;
   }
   return true;
 }
@@ -175,7 +187,31 @@ function districtFloor(x, y, r) {
   return !d.blocks.some(([a, b, w, h]) => u > a - r && v > b - r && u < a + w + r && v < b + h + r);
 }
 
-export const quotas = { key: 2, switch: 6, code: 4, circuit: 6, escort: 4, hold: 1 };
+export const quotas = {
+  escort: 4,
+  key: 2,
+  vent: 3,
+  circuit: 6,
+  mirror: 4,
+  switch: 6,
+  code: 4,
+  silence: 4,
+  plant: 3,
+  thaw: 4,
+  rewind: 7,
+  echo: 6,
+  firewall: 4,
+  root: 5,
+};
+export const priority = (task) => ['mirror', 'thaw', 'firewall'].includes(task);
+export const manual = (task) => ['vent', 'code', 'silence', 'root'].includes(task);
+export const needsSweep = (task) => ['escort', 'key', 'vent', 'code', 'echo', 'root'].includes(task);
+export const commands = {
+  vent: 'Open furnace vent',
+  code: 'Transmit note',
+  silence: 'Mute organ pipe',
+  root: 'Override lock',
+};
 export function taskText() {
   const c = roomAt(),
     h = helix;
@@ -198,7 +234,15 @@ export function taskText() {
       const quota = quotas[c.task];
       if (h.hits >= quota) return 'Destroy remaining machines';
       const task = {
-        hold: 'Capture the pad',
+        vent: 'E · Vent heat into the pack',
+        mirror: 'Break the four mirror sentries',
+        silence: 'E · Silence the pipes',
+        plant: h.held ? 'Deliver seed to the pod' : 'Pick up a seed at centre',
+        thaw: 'Shatter four cryo cores',
+        rewind: h.hits >= 4 ? 'Retrace your steps' : 'Leave a trail in time',
+        echo: 'Run the three notes twice',
+        firewall: 'Kill the firewall nodes',
+        root: h.hits === 4 ? 'E · Take root access' : 'E · Unlock the terminals',
         key: h.held ? 'Deliver core to centre' : 'Collect the core',
         circuit: h.hits % 2 ? 'Ground at centre' : 'Link the lit pad',
         code: 'Transmit on lit pad · E',

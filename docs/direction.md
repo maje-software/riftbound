@@ -18,6 +18,15 @@ Use Warcraft III as a reference for sharp, original cartoon-fantasy silhouettes,
 
 **Repeated criticism.** Small recolours, a border change or the same asset at several scales can leave a whole update feeling unchanged. Avoid generic mobile menus and interchangeable, generated-looking scenery. Give each family a distinct silhouette and construction. A broken cart on a supply road, an abandoned watchpost facing the pass and cut steps in a coastal cliff convey purpose. Compose related props in groups, leave paths and interaction points clear, and check the wider zoom where repetition is most obvious.
 
+## Teaching by doing
+
+We read two games’ published implementations to choose what belongs on the first screen. This is a code review. Neither game was playtested here.
+
+- In [The Battle for Wesnoth’s first lesson](https://github.com/wesnoth/wesnoth/blob/1.18/data/campaigns/tutorial/scenarios/01_Tutorial_part_1.cfg#L212-L345), undo guidance accounts for alternate valid targets. The [combat lesson](https://github.com/wesnoth/wesnoth/blob/1.18/data/campaigns/tutorial/scenarios/01_Tutorial_part_1.cfg#L490-L527) removes targeting instructions when an attack resolves against a training dummy. The dummy even hits back. In Emberwatch the straw knight is harmless. An actual enemy hit teaches the same technique. If an ally has already cleared the hunt, the player still has somewhere to practise.
+- [Shattered Pixel Dungeon](https://github.com/00-Evan/shattered-pixel-dungeon/blob/master/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/levels/RegularLevel.java#L564-L591) places missing guide pages on successive floors. The [guide](https://github.com/00-Evan/shattered-pixel-dungeon/blob/master/core/src/main/assets/messages/journal/journal.properties#L37-L85) separates individual skills into short topics. In Riftbound every chapter stays accessible. Open on the current action, keep deep reference material one choice away and allow new heroes to skip guidance.
+
+Check the first camera view with the sound muted. The intended recipient, action, control and next destination should agree in the quest marker, Lark’s instructions and the map. Observe missed attacks, a second player doing the task first, skipped steps and returning from a save. Record where the game itself offered a recovery.
+
 ## Main and the visual studies
 
 | Scope | Feedback and consequence |
@@ -53,9 +62,9 @@ The four new enemy windups use [cached effects](../src/audio/foley.js). The [new
 
 ### First Flight narration
 
-[Lark’s 26 short lines](../src/ui/larkLines.js) also supply her captions. Keep changing controls in the separate instruction card. The one exception is the first-weapon line, which names B and the right mouse button. Clips load on demand from `assets/voice/lark-*.mp3` through the Voices channel. A player can replay or mute them separately. Rapid actions change the instruction immediately while Lark finishes her sentence, except for urgent warnings.
+[Lark’s 38 lines](../src/ui/larkLines.js) supply her captions. Each class has its own technique cue. A Hemomancer with a full shield hears how to recover. The starter quest changes after the hunt, and the old pickup instructions remain available for returning heroes outside Emberwatch. The card displays the player’s current bindings. Recordings name actions so they still work after rebinding.
 
-The English performance is synthetic. Original lines were rendered offline with [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) using [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), blending 85% `bf_isabella` with 15% `bf_emma`. The game ships the recordings only. No speech service runs during play.
+The English voice is synthetic. The [recording notes](../public/assets/voice/Lark-credits.txt) list the Kokoro-82M v1.0 voices and processing. The game loads finished MP3 clips through the Voices channel. Replaying while muted repeats the caption. The saved lesson ID and the current recording are separate so a changing cue respects the player’s skip settings. Urgent warnings and new combat and gathering actions interrupt stale speech.
 
 ### Kiln of Kings and NPC greetings
 

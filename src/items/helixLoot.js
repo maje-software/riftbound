@@ -2,7 +2,8 @@
 import { gameSfx, toast } from '../core/events.js';
 import { unlockEclipse } from '../player/mounts.js';
 import { progress } from '../player/progress.js';
-import { bossFell, grantPattern } from './gear.js';
+import { awardTreasure, bossFell, grantPattern } from './gear.js';
+import { guardianFind } from './raidTreasures.js';
 import { grantCurrency } from './loot.js';
 
 function pattern(equipSlot, name, icon, stats, lore, rarity = 'Epic') {
@@ -41,6 +42,22 @@ export const engineRelics = [
   ),
 ];
 
+export const voidRelic = pattern(
+  'ring',
+  'The Sound of Nothing',
+  '◉',
+  { damage: 12, crit: 10, leech: 4, vitality: 36 },
+  'In the moment between two heartbeats, something answers.',
+  'Legendary',
+);
+export function bindShard(i, count) {
+  const p = progress();
+  if (p.voidSeals & (1 << i)) return;
+  p.voidSeals = (p.voidSeals || 0) | (1 << i);
+  const reward = p.voidSeals === (1 << count) - 1 ? give(voidRelic).toUpperCase() : 'VOID SHARD BOUND';
+  toast(reward + ' · +' + grantCurrency('coin', 375) + ' GOLD');
+  gameSfx('loot');
+}
 export const cacheRelics = [
   pattern(
     'legs',
@@ -75,11 +92,16 @@ export function helixLoot(deck) {
   const final = deck === 6;
   const gold = grantCurrency('coin', final ? 2000 : 280 + 80 * deck);
   const reward = give(engineRelics[deck]);
-  if (!final) return toast(reward.toUpperCase() + ' · +' + gold + ' GOLD');
-  bossFell('orison');
+  if (!final) {
+    toast(reward.toUpperCase() + ' · +' + gold + ' GOLD');
+    awardTreasure(guardianFind[deck]);
+    return;
+  }
+  const first = bossFell('orison');
   const heart = give(engineRelics[7]);
   const mount = unlockEclipse();
   toast(reward.toUpperCase() + ' · ' + heart.toUpperCase() + ' · +' + gold + ' GOLD' + (mount ? ' · ECLIPSE STRIDER' : ''));
+  if (!first) awardTreasure(guardianFind[deck]);
 }
 
 export function salvage(i) {

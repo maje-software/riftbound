@@ -1,4 +1,5 @@
 // Boarding a disabled pirate ship. Its crew are ordinary elites on a deck of their own, fought with the hero's usual kit.
+import { awardTreasure } from '../items/gear.js';
 import { gameSfx, toast } from '../core/events.js';
 import { inRoom, roomOf } from '../core/party.js';
 import { asPlayer, curSlot, player, slots, state } from '../core/state.js';
@@ -70,7 +71,9 @@ function boardShip(e) {
   Object.assign(v, { volley: null, helm: false, fire: false, launch: false, vx: 0, vy: 0, boost: 0, cool: 0 });
   curSlot.helmKeys = 0;
   teleportTo(b.x + LANDING.x, b.y + LANDING.y + (place % 2 ? -1 : 1) * Math.ceil(place / 2) * 55);
+  player.voyage = null;
   player.boarding = { ship: e.id, at, voyage: v };
+  toast('ON DECK · CLASS ABILITIES RESTORED · DEFEAT THE CREW');
   gameSfx('sea-grapple');
 }
 // Back at the helm, where the ship was left.
@@ -93,6 +96,7 @@ function plunder(e) {
     asPlayer(s, () => {
       const gold = grantCurrency('coin', 260 + (e.index % 3) * 80);
       gainXp(48);
+      awardTreasure('privateer');
       gameSfx('sea-treasure');
       toast(e.name.toUpperCase() + ' · PLUNDERED · +' + gold + ' GOLD · 48 XP');
     });

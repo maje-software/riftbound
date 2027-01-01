@@ -18,6 +18,8 @@ try {
     const { heroData, readHero } = await import('/src/save/hero.js');
     const { noteAt, keepsake } = await import('/src/player/firstFlight.js');
     const { BOOK, story, questById, talked, gatherSpots } = await import('/src/quests/journey.js');
+    const { signalCart } = await import('/src/world/emberwatch.js');
+    const { watchTimber } = await import('/src/world/breakables.js');
     const { nightKiteFight } = await import('/src/encounters/nightKite.js');
     const { strike } = await import('/src/player/strike.js');
     const { shapes } = await import('/src/combat/shapes.js');
@@ -50,8 +52,12 @@ try {
     for (const district of wards) {
       const { home, gate, lanterns } = district;
       expect(!collides(gate.x, gate.y, 18) && collides(gate.x + 155, gate.y, 14), home + ' arch');
-      const gather = BOOK.find((q) => q.prologue && (q.homeland || 'ember') === home && q.steps[0].type === 'gather');
-      const spots = gatherSpots(gather, 0);
+      const gather = BOOK.find(
+        (q) => q.prologue && (q.homeland || 'ember') === home && ['gather', 'timber'].includes(q.steps[0].type),
+      );
+      const spots = home === 'ember' ? [signalCart(), ...watchTimber()] : gatherSpots(gather, 0);
+      if (home === 'ember')
+        expect(gather.id === 'ember2' && spots.length > 5 && !collides(spots[0].x, spots[0].y, 16), 'Signal route');
       expect(
         [...lanterns, ...spots].every((o) => insideWard(district, o)),
         home + ' route',

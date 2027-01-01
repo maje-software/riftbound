@@ -34,7 +34,8 @@ async function classes() {
     const p = await open(browser, '?seed=12345&manual');
     await pick(p, cls, race);
     await startCampaign(p);
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(async () => {
+      (await import('/tests/veteran.mjs')).veteranKit();
       const D = window.__riftboundDebug,
         P = D.peek(),
         me = P.player,
@@ -88,7 +89,8 @@ async function uniqueAbilities() {
     const p = await open(browser, '?seed=12345&manual');
     await pick(p, cls, 'human');
     await startCampaign(p);
-    out[cls] = await p.evaluate(() => {
+    out[cls] = await p.evaluate(async () => {
+      (await import('/tests/veteran.mjs')).veteranKit();
       const D = window.__riftboundDebug,
         P = D.peek(),
         me = P.player,

@@ -12,6 +12,7 @@ try {
   await page.click('[data-class=mage]');
   await startCampaign(page);
   await page.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = window.__riftboundDebug;
     const { cam, canvas, setZoom } = await import('/src/render/canvas.js');
     const { setSupport, terrainZ } = await import('/src/world/elevation.js');

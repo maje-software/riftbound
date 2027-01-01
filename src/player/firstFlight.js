@@ -37,6 +37,9 @@ const lessons = [
   'gate',
   'fight',
   'pack',
+  'timber',
+  'repair',
+  'hearth',
 ];
 export const missed = (f, key) => !!(f.skipped & (1 << lessons.indexOf(key)));
 export const invitations = ['wind', 'spark', 'song'];
@@ -167,6 +170,4 @@ export function tickFirstFlight(dt) {
   if (player.hp < player.max && separation(player, w.fire) < 185 && !engaged()) receiveHealing(player.max * dt * 0.08);
   if (f.hidden || !insideWard(w, player)) return;
   if (!f.moved && Math.hypot(player.x - f.x, player.y - f.y) >= 34) f.moved = true;
-  if (!f.primary && state.skillCooldowns[0] > 0) f.primary = true;
-  if (!f.power && state.skillCooldowns.some((cd, i) => i > 0 && cd > 0)) f.power = true;
 }

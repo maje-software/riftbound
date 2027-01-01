@@ -2,6 +2,7 @@
 import { afflictions } from '../enemies/auras.js';
 import { localSlot, slots, state } from '../core/state.js';
 import { inFight } from '../encounters/rules.js';
+import { HEARTH_RANGE, nearPiece } from '../world/earthworks.js';
 import { inCity } from '../world/city.js';
 import { ancient, CHAIN } from '../encounters/ancient.js';
 import { dungeon, dungeonInside, dungeonShrines } from '../encounters/dungeon.js';
@@ -54,7 +55,15 @@ function collect() {
       );
     else effect('Chilled', '−' + loss + '% movement speed.', 'mage/1', a.slowFor, '#8564ea', true);
   }
-  if (a.hp > 0 && a.hp < a.max && inCity(a.x, a.y) && !inFight(localSlot))
+  if (a.hp > 0 && nearPiece(a, 'fire', HEARTH_RANGE) && !inFight(localSlot))
+    effect(
+      'Hearth warmth',
+      `Rest here to recover ${percent(RATES.sanctuary)} of maximum health each second. Friends can share the fire.`,
+      'heal',
+      Infinity,
+      '#ffc178',
+    );
+  else if (a.hp > 0 && a.hp < a.max && inCity(a.x, a.y) && !inFight(localSlot))
     effect(
       'Hearthmere sanctuary',
       `Recover ${percent(RATES.sanctuary)} of maximum health each second within the walls.`,

@@ -12,6 +12,7 @@ try {
   await page.click('[data-class=hemomancer]');
   await startCampaign(page);
   await page.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const C = await import('/src/core/state.js');
     const H = await import('/src/player/abilities/hemomancer.js');
     const { eclipseActive, receiveHealing } = await import('/src/player/healing.js');

@@ -1,4 +1,7 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { insignia } from './insignia.js';
+import { treasures } from '../items/treasures.js';
+import { learned, requirement } from '../player/training.js';
 import { equipmentModel, consumable } from '../render/catalogue.js';
 import { relicIcon } from '../render/relicArt.js';
 import { family } from '../items/loadout.js';
@@ -48,25 +51,32 @@ export function itemArt(it, slot = it.equipSlot) {
   slot = family(slot);
   if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut], 'merchandise');
   if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art], 'merchandise');
+  const source = treasures[it.treasureId];
   const design = consumable(it) || equipmentModel(it, slot, player.classId);
   if (design)
     return (
       '<i class="treeSpell relicIcon" aria-hidden="true" style="background:url(' +
       relicIcon(design) +
-      ') center/cover!important"></i>'
+      ') center/cover!important;position:relative">' +
+      (source ? insignia(source) : '') +
+      '</i>'
     );
   if (slot) return crest(slot, '#89827a');
   return crest(it.type === 'Currency' ? 'coffer' : 'satchel', '#be813d', 'merchandise');
 }
 // ---- The talent window (T): three spec trees side by side, seven tiers each ------------------------------------------------
 // Ability upgrades use the spell that they change. Shared passives use the same stat glyph in each class.
-function nodeIcon(x) {
-  const ability =
+function improves(x) {
+  return (
     x.gives.tal?.[0] ??
     x.gives.path?.[0] ??
     Object.keys(x.gives)
       .find((k) => /^(cd|cost)\d$/.test(k))
-      ?.slice(-1);
+      ?.slice(-1)
+  );
+}
+function nodeIcon(x) {
+  const ability = improves(x);
   if (player.classId === 'hemomancer') {
     const key = Object.keys(x.gives)[0],
       cut =
@@ -120,9 +130,13 @@ export function talentWindow() {
                   const r = rankOf(x.id),
                     why = blockedBy(x),
                     full = r >= x.ranks,
+                    slot = Number(improves(x)),
                     tip =
                       `${x.name}\nRank ${r} / ${x.ranks}${x.gives.path ? ' · final branch' : ''}\n\n${rankText(x, r)}` +
                       (x.ranks > 1 ? `\n(${r ? 'Total for ' + r + ' ranks' : 'First rank'})` : '') +
+                      (slot > 0 && slot < 5 && !learned(slot)
+                        ? '\n\nApplies when you learn ' + classOf().names[slot] + '. ' + requirement(slot) + '.'
+                        : '') +
                       (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.') +
                       (r ? `\n\n${refundBlock(x) || 'Right-click to refund one rank outside combat'}.` : '');
                   return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${safe(x.id)}" data-tooltip="${safe(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x)}<em>${r}/${x.ranks}</em><span>${safe(x.name)}</span></button>`;

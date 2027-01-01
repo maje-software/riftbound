@@ -98,6 +98,7 @@ const r = await p.evaluate(async () => {
   // shield that shows how hard it is. Each share of her health belongs to one phase.
   const phases = new Set(),
     moves = new Set();
+  let halos = 0;
   let breaths = 0,
     survived = 0,
     broken = 0;
@@ -106,6 +107,14 @@ const r = await p.evaluate(async () => {
     for (let i = 0; i < 1800 && m.mode === 'fight'; i++) {
       phases.add(m.phase);
       for (const s of P.shapes) moves.add(s.kind);
+      const halo = P.shapes.filter((s) => s.maw && s.label === 'Seraphel · halo');
+      if (halo.length >= 2 && halo[0].age >= 0 && halo[0].age < dt * 2) {
+        halos++;
+        for (const [index, s] of halo.entries()) {
+          if (index && s.age >= 0) throw Error('Halo telegraphed too early');
+          if (Math.abs(s.delay - s.age + halo[0].age - 1.35 - 1.15 * index) > 1e-6) throw Error('Halo timing drift');
+        }
+      }
       const last = m.swallow > 0 && m.swallow <= dt, // it burns with this tick
         open = last && !breaths,
         behind = m.swallow > 0 && m.swallow < 0.6 && breaths && hide();
@@ -127,6 +136,7 @@ const r = await p.evaluate(async () => {
       }
     }
   }
+  if (!halos) throw Error('Missing sequential halos');
   out.phases = [...phases];
   out.moves = [...moves];
   out.behind = [breaths - 1, survived, broken];

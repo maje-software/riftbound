@@ -1,4 +1,5 @@
 // Host-owned twilight wildlife. Burrows use the neutral list. Night hunters use regular creatures and shared ground warnings.
+import { awardTreasure } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { clearShapes, shape } from '../combat/shapes.js';
 import { pocketAt } from '../core/constants.js';
@@ -16,7 +17,7 @@ import { setSupport } from '../world/elevation.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { keepPeace, refugeAt } from '../world/refuges.js';
-import { inStartingZone } from '../world/dawnGate.js';
+import { beyondCamp, inStartingZone } from '../world/dawnGate.js';
 import { regionAt } from '../world/regions.js';
 import { encounterActive } from './rules.js';
 
@@ -130,7 +131,7 @@ function update(dt) {
   }
   if (state.time < scanAt) return;
   scanAt = state.time + 0.6;
-  const visitors = alivePlayers().filter((s) => outside(s.avatar));
+  const visitors = alivePlayers().filter((s) => beyondCamp(s) && outside(s.avatar));
   for (const e of hunt) if (e.hp <= 0 || !visitors.some((s) => distance(s.avatar, e) < 1700)) retire(e);
   if (encounterActive()) return;
   for (const s of visitors) {
@@ -217,6 +218,7 @@ function updateMob(e, dt) {
 function kill(e) {
   clearShapes((s) => s.nightId === e.nightId);
   killXp(e, 5);
+  awardTreasure(e.species, e);
   grantCurrency('coin', 4);
   burst(e.x, e.y, traits[e.species].colour, 15);
   gameSfx('kill');

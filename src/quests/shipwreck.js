@@ -9,7 +9,7 @@ import { clearShapes } from '../combat/shapes.js';
 import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from '../encounters/rules.js';
 import { makeElite } from '../enemies/elites.js';
-import { addRelic } from '../items/gear.js';
+import { awardTreasure, addRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { progress } from '../player/progress.js';
 import { bells, harbourTune, secrets } from '../world/coast.js';
@@ -179,7 +179,10 @@ function updateWreck() {
     asPlayer(s, () => {
       if (note('mercy')) {
         addRelic(roanCompass, 'Rare');
-      } else grantCurrency('coin', 24);
+      } else {
+        grantCurrency('coin', 24);
+        awardTreasure('mercy');
+      }
       toast('THE MERCY IS FREE · EXIT AT THE QUARTERDECK');
     });
 }

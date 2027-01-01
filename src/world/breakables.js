@@ -1,5 +1,5 @@
 // Seeded breakable scenery. Only the host advances burns, removes collision and decides when a site may regrow.
-import { deposit, worked } from './earthworks.js';
+import { blockAt, deposit, worked } from './earthworks.js';
 import { NET } from '../core/session.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { pocketAt } from '../core/constants.js';
@@ -12,7 +12,7 @@ import { createRng, deriveSeed } from '../rng.js';
 import { emit, toast } from '../core/events.js';
 import { state, player, slots, minions, mouseWorld, curSlot, slotById, asPlayer } from '../core/state.js';
 import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
-import { trees, enemies, wildGround, respawnPoint } from './map.js';
+import { trees, treeScale, enemies, wildGround, respawnPoint } from './map.js';
 import { nearChasm } from './chasms.js';
 import { landClear } from './city.js';
 import { onPeak, atSea } from './relief.js';
@@ -22,12 +22,12 @@ import { surveyCampsites, campsites } from './copses.js';
 import { people } from '../quests/people.js';
 import { discoveries, wildDecor } from './discoveries.js';
 import { waypoints } from './waypoints.js';
-import { collides, felled } from './collision.js';
+import { collides, felled, indexTree } from './collision.js';
 import { halls } from './caves.js';
 import { islands } from './sky.js';
 import { chests } from './chests.js';
 import { camps, isleProps } from './homelands.js';
-import { EMBERWATCH } from './emberwatch.js';
+import { cottages, EMBERWATCH } from './emberwatch.js';
 import { isLedgeChest } from './ledges.js';
 import { halls as burrows } from './warren.js';
 import { floors } from './works.js';
@@ -151,6 +151,99 @@ export function setupBreakables() {
       cache(p, 116, p.kind === 'bivouac' ? 3 : 1, p.flip < 0 ? 2.86 : 0.28);
     }
   for (let i = 5; i < trees.length; i += 47) cache(trees[i], 125, 1);
+}
+// Append after the original scenery IDs and masonry pass. Leave a clear line from the
+// waystone to the fire and keep the two wolf runs open on either side of the clearing.
+const watchGrove = [];
+export function setupWatchGrove() {
+  const { x: cx, y: cy } = respawnPoint;
+  const plots = [
+    // Northern shade behind the training yard, with a break for the trail.
+    [-523, -246, 20],
+    [-405, -399, 24],
+    [-274, -490, 14],
+    [-131, -354, 18],
+    [-27, -299, 28],
+    [74, -405, 18],
+    [162, -262, 16],
+    [307, -455, 24],
+    [367, -306, 19],
+    [485, -325, 25],
+    [530, -173, 17],
+    // Woodland fingers beside the storehouses, well back from the first lesson.
+    [-784, -67, 26],
+    [-682, -189, 21],
+    [-667, 9, 16],
+    [-560, -74, 20],
+    [-335, -62, 16],
+    [316, -122, 21],
+    [582, -87, 20],
+    [744, -133, 26],
+    // Two small copses frame the way south. Players can harvest every trunk.
+    [-753, 320, 17],
+    [-402, 285, 14],
+    [-282, 372, 21],
+    [-178, 294, 23],
+    [-153, 437, 17],
+    [-40, 518, 20],
+    [142, 351, 19],
+    [251, 311, 22],
+    [371, 354, 15],
+    [465, 496, 22],
+    [557, 330, 20],
+    [765, 270, 20],
+  ];
+  for (const [dx, dy, r] of plots) {
+    const x = cx + dx,
+      y = cy + dy;
+    if (collides(x, y, 57) || !landClear(x, y, 34, true) || nearChasm(x, y, 140)) continue;
+    if (cottages.some((c) => Math.abs(c.x - x) < c.w / 2 + 49 && y > c.y - c.h - 25 && y < c.y + 102)) continue;
+    const overlaps = (o) => Math.abs(x - o.x) < 78 && Math.abs(y - o.y) < 92;
+    if (enemies.some(overlaps) || people.some(overlaps) || chests.some(overlaps) || supplies.some(overlaps)) continue;
+    if (watchGrove.some((o) => Math.hypot(x - o.x, y - o.y) < 100)) continue;
+    const tree = { x, y, r, scale: treeScale({ r }) };
+    trees.push(tree);
+    indexTree(tree);
+    const site = add('tree', x, y, Math.max(19, r * 0.55), tree);
+    site.grove = true;
+    watchGrove.push(site);
+  }
+}
+// Guiding a hero to a living tree uses the same sites as Gather. Prefer the yard
+// but keep a route available when the party has already cleared the entire grove.
+export function watchTimber() {
+  const logs = [];
+  const eligible = (o) => o.tree && o.hp > 0 && !o.burn && !o.retired;
+  for (const o of watchGrove) if (eligible(o)) logs.push(o);
+  if (!logs.length) around(respawnPoint.x, respawnPoint.y, 1450, (o) => {
+    if (eligible(o)) logs.push(o);
+  });
+  return logs;
+}
+// A single destination keeps the quest marker, Lark and the atlas on the same trunk.
+export function watchTree() {
+  let tree, best = Infinity;
+  for (const o of watchTimber()) {
+    const d = (o.x - player.x) ** 2 + (o.y - player.y) ** 2;
+    if (d < best) {
+      best = d;
+      tree = o;
+    }
+  }
+  return tree;
+}
+const onPlot = (o) => worked(o.x, o.y) || (o.grove && blockAt(o.x, o.y, o.r));
+// Buildings and restored mines take priority over grove trees. Use normal regrowth
+// and replication without a felling sound, materials or credit.
+export function shelterGrovePlots() {
+  for (const o of watchGrove) {
+    if (o.down || !onPlot(o)) continue;
+    o.hp = o.burn = 0;
+    o.down = state.time - 5 || -0.001;
+    o.until = state.time + 90;
+    felled.add(o.tree);
+    dirty(o);
+  }
 }
 const audible = (o, name) => emit({ type: 'sfx', name, kind: o.kind, x: o.x, y: o.y, z: heightOf(o) });
 // Keep stable IDs from existing saves even when a new pass removes a tree or prop.
@@ -378,7 +471,7 @@ export function tickScenery() {
   const t = state.time;
   for (const o of active) {
     if (o.down) {
-      if (worked(o.x, o.y) && t >= o.until - SPROUT) {
+      if (t >= o.until - SPROUT && onPlot(o)) {
         o.until = t + 90;
         o.sprouts = false;
         sceneryRevision++;

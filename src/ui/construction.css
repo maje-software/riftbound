@@ -41,6 +41,7 @@
 #hud #construction[hidden] {
   display: none !important;
 }
+#hud.builder.larkWood #hint,
 #hud.builder #flyHint {
   display: none;
 }
@@ -236,8 +237,9 @@
 
 /* A working camp replaces the quest card only while building on the surface. */
 #hud.builder:has(#campPlan:not([hidden])) #quest,
-#hud.builder #firstFlight,
-#hud.builder #larkVoice,
+#hud.builder.larkWood #campPlan,
+#hud.builder:not(.larkWood) #firstFlight,
+#hud.builder:not(.larkWood) #larkVoice,
 #hud.builder #callLark {
   display: none;
 }
@@ -390,8 +392,47 @@
     top: 10px;
   }
 }
-@media (max-width: 700px), (max-height: 475px) {
-  #hud #campPlan {
+
+/* Leave room for the movement pad while working. Combat brings the other buttons back. */
+@media (max-width: 700px) {
+  #hud.builder #construction {
+    bottom: 115px;
+  }
+
+  #hud.builder #construction kbd {
     display: none;
+  }
+  #hud.builder #construction .sections button {
+    min-height: 32px;
+  }
+}
+@media (min-width: 510px) and (max-width: 700px) and (max-height: 570px) {
+  #hud.builder ~ #mobile .actionpad {
+    display: none;
+  }
+  #hud.builder #construction {
+    left: 154px;
+    transform: none;
+    width: calc(100vw - 162px);
+    bottom: 5px;
+    padding: 7px 8px;
+  }
+  #construction .stock :is(strong, em) {
+    display: none;
+  }
+  #construction .stock {
+    margin-bottom: 3px;
+  }
+  #construction .planNote {
+    min-height: 16px;
+    margin: 3px 0;
+  }
+  #construction .sections {
+    gap: 2px;
+  }
+  #construction .sections button {
+    font-size: 11px;
+    letter-spacing: 0;
+    padding: 0;
   }
 }

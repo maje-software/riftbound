@@ -1,4 +1,5 @@
 // Joint-local metalwork, pendants, matched rings and belt relics, shared with the inventory studies.
+import { inlay } from './treasureDyes.js';
 import { path, disk, star, ivory, ink, white } from './enamel.js';
 import { linear } from './gradients.js';
 import { janusSeal, machineHeart } from './helixRelics.js';
@@ -27,6 +28,7 @@ function stone(g, a, cut) {
   path(g, 'M-4 1L0 -6L0 0Z', white);
   path(g, 'M-4 1L0 0L5 -1L0 6Z', '#27133d66');
   g.restore();
+  if (a.emblem && !a.socket && a.label && a.rank >= 3) inlay(g, a.emblem, ivory, 0.37);
   star(g, -2.7, -3.7, 2.5, white);
 }
 const shoulders = ['M3 -2L15 -1L18 10L10 7Z', 'M2 3L17 -6L14 4L19 2L16 14L9 8Z', 'M3 -3L11 -6L10 -2L17 -3L19 5L16 11L10 8Z'];
@@ -109,7 +111,29 @@ export function locket(g, a, t) {
 export function charm(g, a, t) {
   if (a.label === 'ORISON’s Heart') return machineHeart(g, t);
   const trim = metal(a);
-  if (a.label === 'The Hollow Pearl') {
+  if (a.label === 'Cinderscale Reliquary') {
+    // Black glass between three bands of beaten copper. The lowest scale encloses a hot coal.
+    disk(g, 0, -14, 6, ink);
+    disk(g, 0, -14, 4.7, trim);
+    disk(g, 0, -14, 2.7, ink);
+    path(g, 'M-12 -10L0 -14L12 -10L11 6L0 19L-11 6Z', linear(0, -11, 0, 17, '#8d3832', '#1b142b', '#c4441e'), 3);
+    for (const side of sides) {
+      mirror(g, side, 0, 0);
+      path(g, 'M4 -7L18 -15L15 -3L10 3L17 0L13 8L4 13L2 7Z', trim, 2.4);
+      path(g, 'M6 -5L16 -12L12 -4L8 -1Z', '#bb4221');
+      path(g, 'M7 -5L15 -11L9 -4ZM8 7L14 3L11 7Z', ivory);
+      g.restore();
+    }
+    for (let y = -10; y <= 2; y += 6) {
+      g.save();
+      g.translate(0, y);
+      path(g, 'M-9 0L0 -4L9 0L6 7L0 12L-6 7Z', trim, 1.8);
+      path(g, 'M-7 1L0 -2L7 1L4 6L0 10L-4 6Z', linear(0, 0, 0, 10, '#36152b', '#e94816', '#ffbc39'), 1.3);
+      g.restore();
+    }
+    path(g, 'M-2 6L0 2L3 7L0 11Z', '#fffea9');
+    star(g, 0, 7, 3 + 0.7 * Math.sin(t * 4), white);
+  } else if (a.label === 'The Hollow Pearl') {
     path(g, 'M0 17Q-23 4 -16 -12L-8 -10Q0 -24 8 -10L16 -12Q23 4 0 17Z', enamel(a), 3);
     disk(g, 0, -2, 11, ink);
     disk(g, 0, -2, 9.5, linear(-4, -11, 4, 8, white, '#9dfae5', '#805ea8', '#ffc4fa'));

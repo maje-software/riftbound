@@ -204,6 +204,14 @@ try {
     D.step(1 / 60, 380);
     act('refundTalent', edge);
     check(rankOf(edge) === 1 && summary().includes('Leave combat'), 'Frozen enemy let a refund through');
+    act('closeTalents');
+    const { trackOpponent } = await import('/src/enemies/rest.js');
+    trackOpponent(mob, null);
+    act('openTalents');
+    D.step(1 / 60, 380);
+    act('resetTalents');
+    check(!rankOf(edge), 'Nearby NPC fight prevented a safe reset');
+    act('talent', edge);
     D.peek().enemies.pop();
     act('closeTalents');
     const { guestMay } = await import('/src/core/actions.js');

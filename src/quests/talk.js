@@ -1,5 +1,7 @@
 // Conversations: who stands next to you, what they say, what you can answer. Shown by ui/dialogue.js; the choices come back
 // here as the action { type: 'talk', npc, op, id } and are checked again, because online they come from another machine.
+import { patrolId } from './book/patrol.js';
+import { CLASS_DEFS } from '../player/classes.js';
 import { civicAnswer } from '../player/civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { shoreHint, shoreAction, updateShore } from './shipwreck.js';
@@ -11,6 +13,7 @@ import { openShop } from '../items/shop.js';
 import { VENDORS } from '../items/vendors.js';
 import { faithOp, faithTalk, pleases } from '../player/faith.js';
 import { airborne } from '../player/flight.js';
+import { missed } from '../player/firstFlight.js';
 import { gainXp, progress } from '../player/progress.js';
 import { envoyOp, joinText, ordersTalk, pledge, storesTalk, takeOrder } from '../player/service.js';
 import { HOME_FACTIONS as clans } from '../player/standing.js';
@@ -81,15 +84,33 @@ export function markOf(p, anyone = false) {
     else if (isActive(q) && !mark) mark = '…';
   }
   for (const q of hears) if (isActive(q) && stepOf(q)?.who === p.id) return '?';
+  // Announce one invitation in the clearing. Side conversations still work on approach,
+  // and a turn-in or explicitly skipped lesson always takes precedence.
+  if (mark === '!' && p.id !== 'hale') {
+    const f = progress().firstFlight;
+    if (
+      f?.camp === 'ember' &&
+      !f.hidden &&
+      !f.left &&
+      !missed(f, 'meet') &&
+      !story().on.ember1 &&
+      !story().done.ember1 &&
+      Math.hypot(player.x - f.x, player.y - f.y) < 420 &&
+      Math.hypot(p.x - f.x, p.y - f.y) < 520 &&
+      !closeEnough(player, p, REACH)
+    )
+      return '';
+  }
   return mark;
 }
 
 // ---- Building a conversation ------------------------------------------------------------------------------------------
 // pages: what is said, one after the other. options: [{ op, id, label, tone }] after the last page.
-const show = (p, pages, options = [], opening = false) =>
+const show = (p, pages, options = [], opening = false, weapon) =>
   emit({
     type: 'dialogue',
     opening,
+    weapon,
     who: { id: p.id, name: p.name, title: p.title, look: p.look, color: p.color, guard: p.guard, ghost: p.ghost, voice: p.voice },
     pages,
     options: [...options, { op: 'bye', label: 'Goodbye' }],
@@ -97,9 +118,19 @@ const show = (p, pages, options = [], opening = false) =>
 function menu(p) {
   const options = [];
   for (const q of partOf(p.id).gives) {
-    if (ready(q)) options.push({ op: 'finish', id: q.id, label: `${q.title}: done!`, tone: 'quest' });
-    else if (available(q))
-      options.push({ op: 'hear', id: q.id, label: `${q.chapter ? `Chapter ${q.chapter}: ` : ''}${q.title}`, tone: 'quest' });
+    if (ready(q)) {
+      if (q.job === 'necromancer') {
+        options.push({ op: 'finish', id: q.id, label: 'Take their letter to their father', tone: 'quest' });
+        options.push({ op: 'roll', id: q.id, label: 'Read their names at the watch fire', tone: 'quest' });
+      } else
+        options.push({ op: 'finish', id: q.id, label: q.job ? 'Report back · ' + q.title : `${q.title}: done!`, tone: 'quest' });
+    } else if (available(q))
+      options.push({
+        op: 'hear',
+        id: q.id,
+        label: q.job ? CLASS_DEFS[q.job].name + ' · ' + q.title : `${q.chapter ? `Chapter ${q.chapter}: ` : ''}${q.title}`,
+        tone: 'quest',
+      });
     else if (isActive(q)) options.push({ op: 'remind', id: q.id, label: `About “${q.title}”…`, tone: 'dim' });
   }
   if (p.job === 'commander') {
@@ -115,7 +146,10 @@ function menu(p) {
   if (p.job === 'envoy' && progress().war?.side) options.push({ op: 'leaveAsk', label: 'I want to leave the war' });
   if (p.job === 'tavern') options.push({ op: 'news', label: 'Heard anything? (3 gold)' });
   if (p.faith) options.push({ op: 'faith', label: 'Tell me about the gods' });
-  if (p.vendor) options.push({ op: 'shop', label: VENDORS[p.vendor].ask || 'Show me what you sell' });
+  if (p.vendor) {
+    const firstVisit = p.id === 'hale' && progress().firstFlight?.camp === 'ember';
+    options.push({ op: 'shop', label: firstVisit ? 'Browse wares' : VENDORS[p.vendor].ask || 'Show me what you sell' });
+  }
   return options;
 }
 function greet(p) {
@@ -129,6 +163,19 @@ function greet(p) {
     grantCurrency('coin', 25);
     toast(`SECRET FOUND · ${p.name.toUpperCase()} · ${found}/${secrets.length}`);
     gameSfx('victory');
+  }
+  if (p.id === 'hale') {
+    const job = questById(patrolId(player.classId));
+    if (job && story().done[job.id]) {
+      if (job.job === 'necromancer' && story().letter === 'roll')
+        return ['Our youngest knows the first two lines by heart now. Bess and Orra, daughters of the mill.'];
+      return [job.callback];
+    }
+    if (job && available(job))
+      return [
+        'Thanks to you, the road is lit again. You can head on to Hearthmere, or stay a moment. The cart lantern remembers the retreat.',
+      ];
+    if (job && isActive(job)) return [stepOf(job)?.journal || job.discovery];
   }
   // Who has lived through a part of the story speaks of that.
   const lines =
@@ -163,7 +210,51 @@ function speakTo(p) {
     );
   }
   if (q) return open(stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
-  open(greet(p), menu(p));
+  const pages = greet(p);
+  const options = menu(p);
+  if (p.id === 'hale') {
+    const job = questById(patrolId(player.classId));
+    if (job && ready(job)) {
+      const report =
+        job.job === 'necromancer'
+          ? 'Their father lives upriver. Shall I send him the letter, or read it to the watch tonight?'
+          : 'What did you find in the lantern light?';
+      return open(
+        [job.discovery, report],
+        options.filter((o) => o.id === job.id),
+      );
+    }
+  }
+  // Show Hale's first terms immediately. Accepting and claiming still go through
+  // the normal, independently checked dialogue actions. Keep her shop available.
+  if (p.id === 'hale' && progress().firstFlight?.camp === 'ember') {
+    const job = options.find((o) => o.id === 'ember1' || o.id === 'ember2');
+    if (job?.op === 'hear') {
+      job.op = 'accept';
+      return open(questById(job.id).intro, options);
+    }
+    if (job?.id === 'ember2') {
+      if (job.op === 'finish') return open(['A light on the north wall. I saw it too.'], options);
+      const work = story().on.ember2;
+      return open(
+        [
+          work.step === 0
+            ? 'Use Gather in the Build menu. Hold on a tree trunk until it falls. One tree will do.'
+            : 'The cart is east of this fire. Look for the red feather on the wheel.',
+        ],
+        options,
+      );
+    }
+    if (job?.op === 'finish') return open(['I heard Lark singing all the way back. You’ve given us a quiet night.'], options);
+    if (job?.op === 'remind') {
+      const count = story().on.ember1.have || 0;
+      return open(
+        [`That’s ${count} of six. Look for wolves past the cottages on either side of the fire. Come back here if you get hurt.`],
+        options,
+      );
+    }
+  }
+  open(pages, options);
 }
 // What the player chose. Returns nothing; every answer opens the next page.
 const OPS = {
@@ -177,15 +268,33 @@ const OPS = {
     if (step)
       show(
         p,
-        [q.intro.at(-1), `(${step.text}.)`],
+        q.job ? [step.journal] : [q.intro.at(-1), `(${step.text}.)`],
         menu(p).filter((o) => o.id !== q.id),
       );
   },
   finish(p, q) {
-    if (!q || q.giver !== p.id || !ready(q)) return;
+    const receipt = {};
+    if (!q || q.giver !== p.id || !finish(q, receipt)) return;
     const pages = [...q.outro];
-    finish(q);
-    show(p, pages, menu(p));
+    if (q.id === 'ember2' && available(questById(patrolId(player.classId))))
+      pages.push('There’s a memory caught in the light. Will you look, before you leave for Hearthmere?');
+    if (q.job === 'necromancer') {
+      story().letter = 'father';
+      pages.push('I’ll take the letter upriver myself. He ought to hear it from someone who knew them both.');
+    }
+    const options = menu(p);
+    const next = options.find((o) => o.op === 'hear' && o.id === 'ember2');
+    if (receipt.weapon && next) next.label = 'Next quest · ' + next.label;
+    show(p, pages, options, false, receipt.weapon);
+  },
+  roll(p, q) {
+    if (q?.job !== 'necromancer' || q.giver !== p.id || !finish(q)) return;
+    story().letter = 'roll';
+    show(
+      p,
+      [...q.outro, 'We’ll read their letter by the fire at change of watch. Their father can stand here beside me.'],
+      menu(p),
+    );
   },
   alternate(p, q) {
     if (!q || talkStep(p.id) !== q || !stepOf(q)?.routes?.[1]) return;

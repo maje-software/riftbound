@@ -22,7 +22,8 @@ import { forEachHittable } from '../core/party.js';
 import { announce, burst, fightSfx, gameSfx, quake, toast, uiChanged } from '../core/events.js';
 import { killXp, progress } from '../player/progress.js';
 import { grantCurrency } from '../items/loot.js';
-import { bossFell, dropPattern } from '../items/gear.js';
+import { awardTreasure, bossFell, dropPattern } from '../items/gear.js';
+import { courtFind } from '../items/raidTreasures.js';
 import { leaps } from '../world/air.js';
 import { airborne } from '../player/flight.js';
 import { moveEntity } from '../world/collision.js';
@@ -190,7 +191,10 @@ const USES = [
   { find: () => onStone() && d(bridgeEnd) < 138, hint: () => LEAVE, use: goOut },
   {
     find: () => onStone() && hasCrown() && !ascentRoom() && d(mirror) < 83,
-    hint: () => 'E · CHALLENGE HEMON’S ECHO · NO REPEAT LOOT',
+    hint: () =>
+      progress().treasure?.hemon?.won
+        ? 'E · CHALLENGE HEMON’S ECHO · WRIT ALREADY WON'
+        : 'E · CHALLENGE HEMON’S ECHO · CHANCE AT WRIT OF RETURN',
     use: summon,
   },
   {
@@ -259,7 +263,7 @@ function raise() {
   quake(4);
 }
 function kill(e) {
-  if (sentinel(e)) return guardDeath(e);
+  if (sentinel(e)) return guardDeath(e, (floor) => awardTreasure(courtFind[floor], e));
   if (!audience()) return;
   burst(e.x, e.y, '#ff4f65', 28);
   if (!king(e)) {
@@ -289,7 +293,10 @@ function kill(e) {
   c.clock = CORONATION;
   c.text = 'The court kneels';
   each(() => {
-    if (!bossFell('hemon')) return;
+    if (!bossFell('hemon')) {
+      awardTreasure('hemon', court);
+      return;
+    }
     (progress().titles ??= []).push('Sovereign of Blackwake');
     grantCurrency('coin', 300);
     killXp(e, 1250, 0.8);

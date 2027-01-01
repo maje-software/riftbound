@@ -230,3 +230,10 @@
     font-size: 11px;
   }
 }
+
+#frontPanel .townHall .registerTop small.reply {
+  color: #ffdb88;
+  font: 700 15px/1.25 var(--label);
+  text-transform: none;
+  letter-spacing: normal;
+}

@@ -1,4 +1,5 @@
 // Permanent hero fields and safe entrances shared by campaign exports and hosted guest records.
+import { newHunts } from '../items/heirlooms.js';
 import { worldSeed } from '../core/seed.js';
 import { bag, gear, curSlot, lootState, player, skills, state } from '../core/state.js';
 import { newProgress } from '../core/progress.js';
@@ -76,7 +77,19 @@ export function restoreCheckpoint(key) {
   clearFooting(player);
   return w?.name || (!w && homeCamp()?.name) || 'Emberwatch';
 }
+// Carry just the earned items across a restart. Position, elapsed time and temporary field drops
+// belong to the old world. Keep the original rolls and leave the live interaction untouched.
+function earnedDrops() {
+  const items = [];
+  for (const d of progress().unclaimed || []) {
+    if (d.expires !== undefined || d.quest || d.sceptre || !d.item?.equipSlot || d.item.type !== 'Equipment') continue;
+    items.push(d.item);
+  }
+  return items.length ? items : undefined;
+}
 export function heroData() {
+  // A reload before the first hunt must not give this hero a different first draw.
+  curSlot.progress.hunts ??= newHunts();
   return {
     version: 1,
     seed: worldSeed,
@@ -96,7 +109,8 @@ export function heroData() {
     skills,
     lootState,
     clock: +state.time.toFixed(2), // what the times in `progress` count on: see carryTimers()
-    progress: { ...progress(), unclaimed: undefined }, // what lies on the ground is not kept (items/field.js)
+    progress: { ...progress(), unclaimed: undefined },
+    earnedDrops: earnedDrops(),
     chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
   };
 }
@@ -107,6 +121,8 @@ export function readHero(raw) {
 }
 // Everything that heroData() says about the hero goes back onto the current player. Their abilities follow from class and talents.
 export function restoreHero(d) {
+  curSlot.patrol = null;
+  delete player.packUntil;
   for (const k of AVATAR) if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
   player.styleCode = validStyle(player.styleCode);
   Object.assign(gear, d.gear);
@@ -141,6 +157,15 @@ function carryTimers(d) {
 // Upgrade decoded hero data before either restore path applies talents. Safe to repeat.
 export function migrateHero(d) {
   const player = d.avatar;
+  // The first Dry Wood was a single five-bundle pickup. Preserve earned turn-ins
+  // and partial kindling. The new quest's step 1 means the cart still needs mending.
+  const wood = d.progress.story?.on?.ember2;
+  if (wood && !wood.beacon) {
+    const found = Array.isArray(wood.got) ? wood.got.length : 0;
+    wood.have = Math.min(5, Math.max(0, Number.isInteger(wood.have) ? wood.have : 0, found));
+    wood.step = wood.step > 0 || wood.have === 5 ? 2 : 0;
+    wood.beacon = true;
+  }
   // Previously Warriors had +5 class attack baked into shotDamage. Keep all weapon, race and level bonuses.
   if (player.classId === 'warrior' && d.warriorBase == null) {
     player.shotDamage = Math.max(1, player.shotDamage - 5);

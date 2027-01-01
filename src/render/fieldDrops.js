@@ -151,7 +151,8 @@ export function drawDrops(visible) {
       // Offset only the cards, never an icon or its shadow.
       let y = 27;
       const hero = player.y - heightOf(player) - foot;
-      if (Math.abs(player.x - d.x) < w * 0.5 + 22 && hero > 4 && hero < 110) y = hero + 24;
+      // Reserve the feet, party ring and shadow, including a drop directly under the hero.
+      if (Math.abs(player.x - d.x) < w * 0.5 + 34 && hero > -16 && hero < 110) y = hero + 43;
       // Five below each other at most. The first place always counts, however far down the hero pushed it.
       const lowest = Math.max(115, y + 1);
       while (labels.some((l) => Math.abs(d.x - l.x) < (l.w + w) * 0.5 && Math.abs(foot + y - l.y) < 20)) y += 20;

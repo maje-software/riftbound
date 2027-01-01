@@ -1,8 +1,11 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { drawPack } from './heirlooms.js';
+import { drawCinderscales } from './cinderscale.js';
 import { openLip } from '../world/brinks.js';
 import { auraPulses } from '../enemies/auras.js';
 import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
+import { practiceKnight } from '../world/practice.js';
 import { drawTarget } from './practice.js';
 import { ship, voyager } from './passage.js';
 import { solidSection } from '../world/shafts.js';
@@ -45,10 +48,11 @@ import { cows, traders } from '../world/map.js';
 import { drawTactics } from './tactics.js';
 import { still } from './battlePaint.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, cam, ctx, inView as onScreen } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
 import { encounterArt } from './encounterArt.js';
 import { drawInFlight } from './flight.js';
+import { descending } from '../world/descent.js';
 import { drawOrigin, drawPlayerOverlay, drawPlayerRing } from './players.js';
 import { traderAtCart } from './wayfarers.js';
 import { drawMount, drawMounting } from './riding.js';
@@ -110,6 +114,15 @@ export function drawCombat(inView, { stains = true, grazersDrawn = false } = {})
       drawCow(cow);
       ctx.restore();
     }
+  const knight = practiceKnight();
+  if (knight && inView(knight.x, knight.y - knight.z, 90)) {
+    let hit = 0;
+    for (const n of damageNumbers) if (n.drill) hit = Math.max(hit, 0.16 - (n.max - n.life));
+    ctx.save();
+    ctx.translate(0, -knight.z);
+    drawTarget({ ...knight, hit });
+    ctx.restore();
+  }
   // enemies
   // First the widest possible test (including airborne bosses), then the exact one for its fight.
   for (const en of frameEnemies())
@@ -232,6 +245,7 @@ export function drawCombat(inView, { stains = true, grazersDrawn = false } = {})
   }
   // floating damage numbers
   for (const n of damageNumbers) {
+    if (n.drill && n.drill !== localSlot.id) continue; // Everyone sees the knight buckle. Only the striker sees “Hit!”.
     if (!inView(n.x, n.y, 55)) continue;
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0, (2.7 * n.life) / n.max));
@@ -259,14 +273,14 @@ function drawRider() {
   ctx.restore();
 }
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
-function paintMember(s) {
+function paintMember(s, nameOffset) {
   asPlayer(s, () => {
     drawInFlight(drawRider);
     if (s === localSlot) drawMounting();
-    if (s !== localSlot || state.downed) drawPlayerOverlay(s);
+    if (s !== localSlot || state.downed) drawPlayerOverlay(s, nameOffset);
   });
 }
-export function drawMember(s) {
+export function drawMember(s, surface = false, nameOffset) {
   const a = s.avatar;
   if (a.voyage) return voyager(a);
   const m = a.moored;
@@ -276,13 +290,43 @@ export function drawMember(s) {
     ship(state.time, m.heading, 0, 0, m.style);
     ctx.restore();
   }
+  // Only the ordinary world uses this camera. Leave the moored ship visible
+  // even if its captain has walked away. Keep airborne and falling silhouettes.
+  if (
+    surface === true &&
+    s !== localSlot &&
+    !a.alt &&
+    !a.jumpT &&
+    !a.fallT &&
+    !a.dive &&
+    !a.shaftUntil &&
+    !a.unravelAt &&
+    !descending(a) &&
+    !onScreen(a.x, a.y - (a.z || 0), 480)
+  )
+    return;
   // A teammate deep in a shaft is hidden by the rock from either floor.
   if (a.dive && a.dive.name !== localSlot.avatar.dive?.name && solidSection(a.dive)) return;
   ctx.save();
   const foot = project(a.x, a.y, a.z);
+  if (!s.sim.dead && !a.alt && !a.fallT && !a.dive && !a.unravelAt && !a.shaftUntil) drawCinderscales(a, foot, state.time);
   ctx.translate(0, foot.y - a.y);
   if (slots.length > 1 && (!s.sim.dead || s.sim.downed)) drawPlayerRing(s);
-  paintMember(s);
+  const drop = descending(a);
+  if (drop) {
+    ctx.fillStyle = '#130e244a';
+    ctx.beginPath();
+    ctx.ellipse(a.x, a.y + 8, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(0, -drop);
+  }
+  if (a.packUntil > state.time && !s.sim.dead && !a.alt && !a.dive) {
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    drawPack(ctx, state.time, 6 - (a.packUntil - state.time));
+    ctx.restore();
+  }
+  paintMember(s, nameOffset);
   ctx.restore();
 }
 const deck = surfaces.find((s) => isDeck(s.id));
@@ -413,24 +457,25 @@ function wornFlashes(a) {
 }
 // Everybody, with all that belongs to them. A scene that sorts its heroes among other things draws them one by one instead:
 // drawSworn() first, drawMember() for each in its turn, drawBloodMagic() last.
-export function drawParty(crossingDrawn = false) {
+export function drawParty(crossingDrawn = false, labels) {
   rimWarning();
   for (const { avatar } of slots) wornFlashes(avatar);
   drawSworn();
   const drawn = (s) => crossingDrawn && isTrial(s.avatar.x, s.avatar.y);
-  for (const s of slots) if (s !== localSlot && !drawn(s)) drawMember(s);
+  for (const s of slots) if (s !== localSlot && !drawn(s)) drawMember(s, crossingDrawn, labels?.party.get(s));
   const warning = shapes.length ? incomingShape() : null;
   threatEdges(warning);
   if (!drawn(localSlot)) drawMember(localSlot);
   drawBloodMagic();
   drawDanger(warning);
 }
-export function drawTradersAndChests(inView) {
+export function drawTradersAndChests(inView, labels) {
   for (const trader of traders) {
     if (!inView(trader.x, trader.y, 350)) continue;
     ctx.save();
-    ctx.translate(trader.x, trader.y - heightOf(trader));
-    const ready = wagon(trader);
+    const y = trader.y - heightOf(trader);
+    ctx.translate(trader.x, y);
+    const ready = wagon(trader, labels, y);
     ctx.save();
     if (ready) ctx.translate(27, 6);
     traderAtCart(trader.x, trader.y, trader.name);

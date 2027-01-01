@@ -7,6 +7,7 @@ import { alivePlayers } from '../core/party.js';
 import { clearShapes } from '../combat/shapes.js';
 import { makeElite, updateElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
+import { treasureItem } from '../items/treasures.js';
 import { grantPattern } from '../items/gear.js';
 import { killXp } from '../player/progress.js';
 import { dawnWard, insideWard, separation } from '../world/dawnGate.js';
@@ -71,16 +72,8 @@ function kill(e) {
       const f = progress().firstFlight;
       if (!f || f.victory || f.left || campaignHome() !== kite.home) return;
       f.victory = true;
-      grantPattern(
-        {
-          name: 'Mantle of the Night Kite',
-          equipSlot: 'cloak',
-          icon: '◈',
-          stats: { vitality: 7, crit: 2 },
-          lore: 'Every midnight feather has a thin seam of gold.',
-        },
-        'Rare',
-      );
+      const prize = treasureItem('nightKite');
+      grantPattern(prize, prize.rarity);
       killXp(e, 34);
       toast('THE NIGHT KITE FALLS · RARE MANTLE IN YOUR BAG');
     });

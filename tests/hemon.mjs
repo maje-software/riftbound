@@ -35,7 +35,8 @@ try {
     const { returnStone, respawnPlayer } = await import('/src/player/death.js');
     const { heroData } = await import('/src/save/hero.js');
     const { openLip } = await import('/src/world/brinks.js');
-    const { state } = await import('/src/core/state.js');
+    const { state, lootState } = await import('/src/core/state.js');
+    const { newHunts } = await import('/src/items/heirlooms.js');
     const a = P.player,
       pr = P.progress;
     const check = (yes, msg) => {
@@ -79,6 +80,8 @@ try {
       tick(4);
     };
     for (const q of [archiveHall, court]) check(!startTitan(q.x, q.y), 'Orun spawned');
+    // Fixed personal stream. The first two eligible Hemon rolls are a miss and a hit.
+    (pr.hunts ??= newHunts()).seed = 3;
     pr.brands = 7;
     go(citadel);
     check(pr.blackwake && !atCourt(a), 'Shroud first');
@@ -193,16 +196,32 @@ try {
     go(court);
     check(!enemy('hemon') && !openLip(court.x + court.r + 5, court.y), 'King returned');
     const { mirror, bridgeEnd } = await import('/src/world/bloodCourt.js');
-    const rewardCount = pr.unclaimed.length;
-    go(mirror);
-    check(c.mode === 'fight' && enemy('hemon'), 'Echo challenge');
-    for (let phase = 1; phase <= 3; phase++) {
-      const target = enemy('hemon');
-      target.hp = 0;
-      defeatEnemy(target);
-      tick(phase === 1 ? 170 : phase === 2 ? 110 : 210);
-    }
-    check(pr.unclaimed.length === rewardCount && pr.bosses.filter((k) => k === 'hemon').length === 1, 'Duplicate reward');
+    const originals = [...pr.unclaimed],
+      gold = lootState.coins;
+    const echo = () => {
+      go(mirror);
+      check(c.mode === 'fight' && enemy('hemon'), 'Echo challenge');
+      for (let phase = 1; phase <= 3; phase++) {
+        kill('hemon');
+        tick(phase === 1 ? 170 : phase === 2 ? 110 : 210);
+      }
+      check(pr.bosses.filter((k) => k === 'hemon').length === 1 && gold === lootState.coins, 'Duplicate Hemon clear or gold');
+      check(
+        originals.every((d) => pr.unclaimed.includes(d)),
+        'Replaced earlier spoils',
+      );
+    };
+    check(!pr.treasure?.hemon, 'First victory consumed a replay roll');
+    echo();
+    check(pr.unclaimed.length === originals.length && pr.treasure.hemon.n === 1 && !pr.treasure.hemon.won, 'Duplicate reward');
+    echo();
+    const writ = pr.unclaimed.find((d) => d.item?.treasureId === 'hemon');
+    check(writ?.item.name === 'Writ of Return' && pr.treasure.hemon.won && pr.treasure.hemon.n === 2, 'Missing echo reward');
+    echo();
+    check(
+      pr.unclaimed.length === originals.length + 1 && pr.unclaimed.includes(writ) && pr.treasure.hemon.n === 2,
+      'Repeated echo reward',
+    );
     warp(bridgeEnd);
     check(!atCourt(a), 'The bridge leads out without a key');
     go(citadel);

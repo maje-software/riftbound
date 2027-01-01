@@ -90,10 +90,12 @@ try {
     for (let i = 0; i < 3 && tree.hp; i++) go(axe);
     check(W.stores.wood === tree.max + 3, 'one timber reward');
     check(B.preview(axe).error, 'stale harvest');
+    check(S.localSlot.progress.woodcutting === 1, 'count the tree, not the swings');
     const nextTree = F.scenery.find((o) => o.tree && !o.retired && o.hp && Math.hypot(o.x - p.x, o.y - p.y) < 1900);
     D.teleport(nextTree.x + 70, nextTree.y);
     for (let i = 0; i < 3 && nextTree.hp; i++) go({ op: 'axe', site: nextTree.id });
     const rocks = L.obstacles.filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 3200).slice(0, 12);
+    const beforeStone = W.stores.stone;
     for (const rock of rocks) {
       D.teleport(rock.x + 70, rock.y);
       const a = B.orderAt('pick', rock.x, rock.y);
@@ -101,6 +103,8 @@ try {
       go(a);
       check(!C.onRock(rock.x, rock.y, 1) && B.preview(a).error, 'a boulder can be mined once');
     }
+    check(S.localSlot.progress.miningSkill === rocks.length, 'one mining credit per boulder');
+    check(W.stores.stone - beforeStone === 4 * rocks.length + Math.max(0, rocks.length - 6), 'apprentice yield');
     check(W.stores.iron >= 12, 'ore yield');
     moveToCell(k);
     const old = W.stamp(k + 1);
@@ -221,10 +225,17 @@ try {
     delete old.works;
     check(H.decodeCampaign(JSON.stringify(old)), 'pre-building save still loads');
     check(!H.decodeCampaign(JSON.stringify({ ...full, works: { ...full.works, cells: [123] } })), 'reject partial work records');
+    const { woodcutting, miningSkill } = S.localSlot.progress;
     check(P.saveCampaign(), 'write original campaign');
+    S.localSlot.progress.woodcutting = 0;
+    S.localSlot.progress.miningSkill = 0;
     W.restoreWorks();
     check(!W.stores.wood && !W.tile(k - 1), 'cleared fixture');
     P.restoreSavedCampaign(true);
+    check(
+      S.localSlot.progress.woodcutting === woodcutting && S.localSlot.progress.miningSkill === miningSkill,
+      'restore gathering trades',
+    );
     check(JSON.stringify(W.saveWorks()) === JSON.stringify(full.works), 'restore all structures and stores');
     return W.stores;
   });

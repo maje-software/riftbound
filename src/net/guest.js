@@ -6,7 +6,7 @@ import { upper } from '../world/spans.js';
 import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
 import { survey } from '../core/scout.js';
-import { offerCamp, offerVisitors } from '../ui/visitors.js';
+import { offerVisitors } from '../ui/visitors.js';
 import { readChest } from '../world/coffers.js';
 import { restoreWorks } from '../world/earthworks.js';
 import { restoreScenery } from '../world/breakables.js';
@@ -52,6 +52,7 @@ import { mayCast } from '../player/ready.js';
 import { advanceProjectile } from '../player/spells.js';
 import { rushReady } from '../player/rush.js';
 import { costFactor } from '../player/talents.js';
+import { rejectLocked } from '../player/training.js';
 import { cam } from '../render/canvas.js';
 import { applyEvents } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
@@ -125,15 +126,14 @@ export function netGuestReceive(d) {
     Object.assign(NET, { joined: true, snapN: 0, snapAt: performance.now() });
     NET.myId = d.id;
     offerVisitors(d.heroes);
-    offerCamp(d.camp);
     localSlot.id = d.id;
     NET.status = 'connected';
     netBadge();
     showRoomInfo();
     applyProfile();
-    lobbyStartButton(true, 'ENTER THE HOLLOW');
+    if (!profile.waitingForHost && !NET.returnHero) lobbyStartButton(true, 'ENTER EMBERWATCH');
     const sub = document.getElementById('sub');
-    if (sub) sub.textContent = 'CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE RETURN';
+    if (sub) sub.textContent = 'CONNECTED · CHOOSE YOUR HERO';
     return;
   }
   if (d.k === 'version') {
@@ -157,6 +157,11 @@ export function netGuestReceive(d) {
   try {
     if (d.full) forgetWorld();
     netGuestApply(d);
+    // A guest who pressed Play before the host enters waits for a live world, regardless of ancestry.
+    if (state.started && profile?.waitingForHost) {
+      profile.waitingForHost = false;
+      queueMicrotask(() => document.getElementById('start').click());
+    }
     if (d.full) torn = false;
   } catch (err) {
     console.error('snapshot', err);
@@ -213,8 +218,16 @@ function applyOwn(d, full) {
     if (!NET.testing) survey.debug = false;
   }
   if ('visitorState' in d) NET.visitorState = d.visitorState;
-  if ('camp' in d && !me.avatar.originLocked) offerCamp(d.camp);
   if ('recap' in d) me.recap = d.recap;
+  if ('patrol' in d) {
+    // A channel can outlive several actor snapshots. Only its start or end produces a magic delta.
+    const stream = me.crimson?.stream;
+    me.patrol = d.patrol;
+    if (stream?.scout) {
+      if (me.patrol) stream.ally = me.patrol.actor;
+      else me.crimson.stream = null;
+    }
+  }
   if (d.breakdown) me.breakdown = d.breakdown;
   if (d.sim) Object.assign(me.sim, d.sim);
   if (d.progress && full) me.progress = d.progress;
@@ -367,9 +380,9 @@ function netGuestApply(m) {
     NET.interps.delete('p' + slots[i].id);
     slots.splice(i, 1);
   }
-  // Resolve references after all party avatars exist, including on reconnection.
-  for (const p of m.pl) if (p.magic) readMagic(slotById(p.id), p.magic);
   if (m.me) applyOwn(m.me, m.full);
+  // Resolve references after the party and any personal rescue target exist, including on reconnection.
+  for (const p of m.pl) if (p.magic) readMagic(slotById(p.id), p.magic);
   if (m.chests) {
     const opened = new Set(m.chests);
     for (const c of chests) c.opened = opened.has(c.legacyId);
@@ -424,6 +437,11 @@ function guestAction(a) {
   // Jump is a movement sample like wing flight. Only its dash follow-up spends resources on the host.
   if (a.type === 'jump') return jump();
   if (!guestMay(a.type)) return;
+  // The lobby has no training record yet, just like a veteran. Wait for the host's
+  // choice before predicting a cast, especially a Blink that moves this client.
+  if (a.type === 'cast' || a.type === 'ultimate') {
+    if (!NET.snapN || torn || !player.originLocked || rejectLocked(a)) return;
+  }
   if (a.type === 'dash' && !sceneRunning()) dash(a.allowSkip !== false);
   if (aims(a.type)) {
     a = { ...a, aim: a.aim || aimWorldNow() };

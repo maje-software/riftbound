@@ -1,4 +1,7 @@
 // Relic generation, boss relics, equipping, potions.
+import { tryTreasure, treasures } from './treasures.js';
+import { newHunts } from './heirlooms.js';
+import { NET } from '../core/session.js';
 import { identifyRelic } from './identities.js';
 import { leaveEquipment } from './field.js';
 import { gearChange, equipmentSlot, weaponLock, paired, family, fitDrop } from './loadout.js';
@@ -85,6 +88,21 @@ export function grantPattern(base, rarity, from = null, temporary = false) {
 }
 export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
 export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
+// Extra signatures use a fixed recipe. Neither their odds nor their stats move combat RNG.
+export function awardTreasure(id, from = player) {
+  if (NET.role === 'guest') return;
+  const table = treasures[id];
+  if (!table) return report('unknown equipment source', new Error(String(id)));
+  const p = progress();
+  const seed = (p.hunts ??= newHunts()).seed;
+  const recipe = tryTreasure((p.treasure ??= {}), seed, id);
+  if (!recipe) return;
+  const item = grantPattern(recipe, recipe.rarity, table.direct || player.voyage ? null : from || player);
+  uiChanged('rareFind');
+  gameSfx('questFind');
+  toast('PERSONAL TREASURE · ' + item.name.toUpperCase());
+  return item;
+}
 export function equipRelic(i, other = false, target) {
   const it = bag[i];
   if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.downed) return;
@@ -185,20 +203,8 @@ function notifyKit(message) {
   toast(message);
 }
 export const namedRelics = {
-  horror: {
-    equipSlot: 'head',
-    name: 'Crown of the Thousand Eyes',
-    icon: '◉',
-    stats: { vitality: 14, attack: 6, crit: 8 },
-    rarity: 'Rare',
-  },
-  blood: {
-    equipSlot: 'cloak',
-    name: 'Amathis’s Crimson Mantle',
-    icon: '⬟',
-    stats: { vitality: 18, attack: 8, defense: 7 },
-    rarity: 'Epic',
-  },
+  horror: { ...treasures.horror.item, treasureId: 'horror' },
+  blood: { ...treasures.blood.item, treasureId: 'blood' },
   matriarch: {
     equipSlot: 'chest',
     name: 'Rimeplate of the Matriarch',
@@ -232,6 +238,7 @@ export function bossRelic(id, from = player) {
     base = namedRelics[id];
   if (id === 'void') p.voidWins++;
   const first = bossFell(id);
+  if (!first && (id === 'matriarch' || id === 'void')) awardTreasure(id, from);
   if (!first && id !== 'void') return;
   if (id === 'void' && p.edgeWon) return;
   if (id === 'void' && p.voidWins < 12 && simRng() >= 0.025) {
@@ -242,7 +249,7 @@ export function bossRelic(id, from = player) {
   const it = dropRelic(from, base, base.rarity);
   it.name = base.name;
   it.set = ABYSS;
-  it.lore = 'A unique relic claimed from a world boss.';
+  it.lore = base.lore || 'A unique relic claimed from a world boss.';
 }
 export function usePotion(i) {
   if (bag[i]?.tonic) return drink(i);

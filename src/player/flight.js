@@ -11,7 +11,7 @@ import { spanAt } from '../world/spans.js';
 import { onPeak } from '../world/relief.js';
 import { dismount } from './mounts.js';
 import { isTrial } from '../world/elevation.js';
-import { rimWall } from '../world/umbrage.js';
+import { depth, watch, rimWall } from '../world/umbrage.js';
 import { OVERWORLD_WIDTH, SKY, pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -41,6 +41,7 @@ export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 export function backOnFeet(p = player) {
   if (p.unravelAt) p.unravelAt = 0;
   if (p.voyage) p.voyage = null;
+  if (p.heldAbove) delete p.heldAbove;
   if (p.boarding) p.boarding = null;
   if (p.shaftUntil) p.shaftUntil = 0;
   if (p.rising) p.rising = null;
@@ -59,6 +60,7 @@ export const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(p
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
 export function blockedInAir(x, y) {
+  if (layerOf(y) === 'sky') return x > OVERWORLD_WIDTH - player.r;
   if (layerOf(y) === 'ground' && onPeak(x, y, -12)) return true;
   if (layerOf(y) !== 'deep' && isTrial(x, groundY(y), player.r)) return true;
   if ((layerOf(y) !== 'deep' && rimWall(x, groundY(y), player.r, true)) || pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r)
@@ -82,7 +84,7 @@ function landingSpot() {
       if (layerOf(y) !== layer || clampY(y, player.r) !== y || blockedInAir(x, y) || !footing(x, y)) continue;
       // Try only reachable landing spots. Walking the far side of a ridge is no use to a stranded glider.
       let clear = true;
-      if (layerOf(y) !== 'deep')
+      if (layer === 'ground')
         for (let s = 48; s < r; s += 48)
           if (
             rimWall(player.x + Math.cos(a) * s, groundY(player.y) + Math.sin(a) * s, player.r, true) ||
@@ -150,6 +152,19 @@ export function updateFlight(dt, mx, my) {
     else swimFromBank({ x: player.x, y: player.y }, null);
     return true;
   }
+  // Flight above the clouds is unobstructed. Stay aloft until the ground
+  // below is legal, including the sealed side of the Nightgate.
+  if (low && layer === 'sky' && collides(player.x, player.y, player.r)) {
+    const y = groundY(player.y);
+    if (blockedInAir(player.x, y) || (!watch.open && depth(player.x, y) < 1)) {
+      if (!player.heldAbove) toast('NO LANDING HERE · GLIDE TO OPEN GROUND');
+      player.heldAbove = true;
+      player.alt = 0.07;
+      glide(dt, course);
+      return true;
+    }
+  }
+  if (player.heldAbove && (up || layer !== 'sky')) delete player.heldAbove;
   if (low && (layer !== 'sky' || player.landing) && !footing(player.x, player.y)) {
     if (driftToLand(course)) return true;
   } else player.landing = null;

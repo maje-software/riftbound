@@ -1,0 +1,280 @@
+/* The stamp is shared by the index, model preview, bag, paper doll and comparison card. */
+#frontPanel .relicIcon > .originSeal,
+.relicIcon > .originSeal {
+  position: absolute;
+  right: -2%;
+  bottom: -2%;
+  width: 33%;
+  height: 33%;
+  pointer-events: none;
+}
+#frontPanel .findButton {
+  display: flex;
+  gap: 8px;
+}
+#frontPanel .sourceShelf {
+  font:
+    14px/1.42 system-ui,
+    sans-serif;
+  text-align: left;
+  color: #dce7ee;
+}
+#frontPanel .sourceShelf p {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+#frontPanel .sourceTools {
+  display: flex;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+#frontPanel .sourceTools button {
+  flex-shrink: 0;
+}
+#frontPanel .sourceTools :is(input, select) {
+  min-width: 0;
+  border: 1px solid #66829185;
+  color: #f2e6cb;
+  background: #080e1b;
+  font: 15px system-ui;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+#frontPanel .sourceTools input {
+  flex: 1;
+}
+#sourceQuery::placeholder {
+  color: #abbaca;
+}
+#frontPanel .sourceSpread {
+  display: grid;
+  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+  gap: 16px;
+}
+#frontPanel .sourceIndex {
+  background: #090f1b98;
+  border: 1px solid #41465a;
+  border-radius: 8px;
+  overflow: hidden;
+  align-self: start;
+}
+#frontPanel .sourceTally {
+  color: #c6d6e0;
+  padding: 9px 14px;
+  background: #18283a;
+  font-weight: 600;
+}
+#frontPanel .sourceChoices {
+  max-height: clamp(225px, 52vh, 475px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8e7753 #0d1323;
+  padding: 4px;
+}
+#frontPanel .sourceChoices button {
+  display: grid;
+  grid-template-columns: 32px 1fr 44px;
+  gap: 9px;
+  align-items: center;
+  box-shadow: none;
+  min-height: 56px;
+  text-align: left;
+  width: 100%;
+  padding: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: #bdccea17;
+  border-radius: 5px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #e2eef6;
+  font: 14px/1.3 system-ui;
+  white-space: normal;
+}
+#frontPanel .sourceChoices button[aria-pressed='true'] {
+  color: #ffdc93;
+  background: linear-gradient(110deg, #5136269c, #292132);
+  border-color: #d9ac68b0;
+}
+#frontPanel .sourceChoices svg {
+  width: 30px;
+  height: 30px;
+}
+#frontPanel .sourceChoices small {
+  display: block;
+  font: 13px/1.35 system-ui;
+  margin-top: 3px;
+  color: #b0c6d9;
+}
+#frontPanel .sourceChoices em {
+  font: 600 13px system-ui;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #f4d797;
+}
+#frontPanel .sourceShelf .gotIt {
+  color: #a5e9be;
+}
+#frontPanel .dropCard {
+  display: grid;
+  gap: 12px;
+  padding: 20px 22px;
+  border: 1px solid #887354;
+  border-radius: 9px;
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--tint) 16%, transparent), transparent 68%), #0b1322;
+  box-shadow: inset 0 0 0 3px #080b1590;
+  overflow-wrap: anywhere;
+}
+#frontPanel .dropCard .fromPlace {
+  color: var(--tint);
+  font: 700 12px/1.3 system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+#frontPanel .dropCard h3 {
+  font:
+    700 27px/1.14 Georgia,
+    serif;
+  color: #fff3da;
+  padding: 0;
+  margin: -6px 0 0;
+  border: none;
+}
+#frontPanel .featurePrize {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-top: 1px solid #e5d0ab33;
+  border-bottom: 1px solid #e5d0ab33;
+}
+#frontPanel .featurePrize .relicIcon {
+  height: 78px;
+  width: 78px;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 2px #090e1d,
+    0 0 0 3px var(--grade);
+}
+#frontPanel .featurePrize b {
+  color: var(--grade);
+  font:
+    700 21px/1.13 Georgia,
+    serif;
+}
+#frontPanel .featurePrize small {
+  display: block;
+  text-transform: capitalize;
+  font: 600 13px/1.4 system-ui;
+  color: #cad4e6;
+  margin: 4px 0;
+}
+#frontPanel .dropCard blockquote {
+  margin: 0;
+  color: #f2dbb3;
+  font:
+    italic 17px/1.38 Georgia,
+    serif;
+}
+#frontPanel .sourceShelf .flourish {
+  color: var(--tint);
+}
+#frontPanel .chanceBox {
+  background: #050b199e;
+  padding: 11px 14px;
+  border-radius: 6px;
+  color: #b9c9d9;
+}
+#frontPanel .chanceBox strong {
+  display: block;
+  color: #ffdf9a;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+#frontPanel .chanceTrack {
+  margin: 8px 0;
+  height: 5px;
+  border-radius: 3px;
+  background: #374052;
+  overflow: hidden;
+}
+#frontPanel .chanceTrack i {
+  height: 100%;
+  display: block;
+  background: var(--tint);
+}
+#frontPanel .ownerText b {
+  color: #a8e7de;
+}
+#frontPanel .dropCard details {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 13px;
+  color: #c5d0dd;
+}
+#frontPanel .dropCard summary {
+  cursor: pointer;
+  color: #f1d29a;
+  font-weight: bold;
+}
+@media (max-width: 760px) {
+  #frontPanel .sourceSpread {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  #frontPanel .sourceChoices {
+    max-height: 142px;
+  }
+  #frontPanel .sourceTools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  #frontPanel .sourceTools input {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  #frontPanel .sourceTools select {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  #frontPanel .dropCard {
+    padding: 15px;
+    gap: 9px;
+  }
+  #frontPanel .featurePrize .relicIcon {
+    height: 54px;
+    width: 54px;
+  }
+  #frontPanel .findButton {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #frontPanel[data-view='treasures'] header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #frontPanel[data-view='treasures'] header #frontTitle {
+    font-size: 20px;
+  }
+}
+
+#frontPanel .sourceInfo {
+  margin: 10px 0 0;
+  padding: 4px 0;
+  color: #baccdd;
+  border: none;
+  background: none;
+}
+#frontPanel .sourceInfo summary {
+  cursor: pointer;
+  color: #e4ca9b;
+  font-weight: 600;
+}
+#frontPanel .sourceInfo p {
+  margin: 8px 0 0;
+}

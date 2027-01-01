@@ -21,7 +21,7 @@ import { firstCoin } from './firstCoin.js';
 import { forgetTheme, musicTheme, playMusicStep } from './music.js';
 import { playRaid, stopRaid, updateRaid } from './raid.js';
 import { holdSongs, prepareHelixSongs, updateSongs } from './tracks.js';
-import { clip, helixRadio, hushHelix, lineBuffer, lineReady, prepareLines, say } from './bossVoices.js';
+import { clip, helixRadio, hushHelix, larkSpeaking, lineBuffer, lineReady, prepareLines, say } from './bossVoices.js';
 import { frontSettings } from '../save/settings.js';
 
 // Can anything be heard at all? In a hidden window the clock of the sound stands still (setupAudio()): whatever started there
@@ -314,7 +314,9 @@ export function updateAudio() {
     speaking = lastTower(orison && alive && audible()),
     radio = helixScore && frontSettings.voices && (orison ? speaking : film ? closing : helixRadio()),
     scoreLevel = orison ? (radio && !(helix.phase === 3 && helix.morph > 0) ? 0.72 : 1) : radio ? 0.63 : 1;
-  set(audio.music, alive ? frontSettings.music * scoreLevel : 0);
+  // Follow audible playback, not the caption timer. Muted lessons and raid mixes keep their normal levels.
+  const guideLevel = !helixScore && frontSettings.voices && larkSpeaking() ? 0.78 : 1;
+  set(audio.music, alive ? frontSettings.music * scoreLevel * guideLevel : 0);
   set(audio.fx, alive ? frontSettings.fx : 0);
   set(audio.ambience, alive && !orison ? frontSettings.ambience : 0);
   updateRaid(player, alive && audible());

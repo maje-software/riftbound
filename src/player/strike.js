@@ -1,20 +1,24 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
+import { tagPatrolShot } from './patrolCombat.js';
+import { recordHit } from './training.js';
 import { weaponSignature } from '../items/loadout.js';
 import { engageEnemy } from './assists.js';
 import { scenery } from '../world/breakables.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
-import { burst } from '../core/events.js';
+import { addDamageNumber, burst } from '../core/events.js';
 import { canReach, groundPoint, heightOf, spaceDistance, traceShot } from '../combat/altitude.js';
 import { ownerOf } from '../core/party.js';
-import { asPlayer, curSlot, frostNovaFx, gear, mouseWorld, player, projectiles } from '../core/state.js';
+import { asPlayer, curSlot, frostNovaFx, gear, mouseWorld, player, projectiles, state } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
 import { damageCow } from '../enemies/cows.js';
 import { awake } from '../enemies/rest.js';
 import { canHit, dealSpellDamage, defeatEnemy } from './combat.js';
 import { talentGives } from './talents.js';
 import { moveEntity } from '../world/collision.js';
-import { cows } from '../world/map.js';
+import { wielded } from './cues.js';
+import { practiceKnight } from '../world/practice.js';
+import { cows, respawnPoint } from '../world/map.js';
 
 // Bosses (marked `boss: true` where they are made) and anything big can't be stunned or pushed.
 export const isHeavy = (t) => t.boss || isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
@@ -42,17 +46,73 @@ export function foesNear(x, y, r, withCows = true, source = player, mode = 'area
   for (const [, t] of within(centre, r, withCows)) if (canReach(centre, t, mode)) list.push(t);
   return list;
 }
+// Only the taught casts may hit straw. A real foe always takes priority. Use a
+// fresh contact for each strike so slow, poison and elemental effects cannot linger.
+export function practiceFoes(x, y, r, withCows = true, source = player, mode = 'area') {
+  const list = foesNear(x, y, r, withCows, source, mode);
+  if (!respawnPoint || Math.abs(x - respawnPoint.x) > r + 155 || Math.abs(y - respawnPoint.y) > r + 224) return list;
+  const knight = practiceKnight();
+  if (knight) {
+    const center = centreAt(x, y, source);
+    if (spaceDistance(center, knight) < r + knight.r * 0.5 && canReach(center, knight, mode)) list.push({ ...knight });
+  }
+  return list;
+}
 // Only the nearest of them. fits: a further condition.
 export function nearestFoe(x, y, r, source = player, mode = 'area', fits = null) {
   const centre = centreAt(x, y, source);
   for (const [, t] of within(centre, r, false)) if (!t.hidden && (!fits || fits(t)) && canReach(centre, t, mode)) return t;
   return null;
 }
+// Only intentional class actions teach these lessons. Passive blade contact, pets and
+// weapon arts can share their damage slot. The projectile marker stays off the wire.
+export const classShot = Symbol('basic attack');
+export const drillShot = Symbol('aimed at the straw knight');
+export function learnTechnique(which) {
+  if (player.hp <= 0 || state.dead || state.downed) return;
+  if (which === 'primary') recordHit();
+  const f = curSlot.progress.firstFlight;
+  if (f && !f.left && !f[which]) f[which] = true;
+}
+// A twin cut or spread of knives should give one crisp reaction. The normal hit event
+// carries it to observers without rolling crits or granting mastery, loot or on-hit heals.
+const lastStrike = new WeakMap();
+function ringShield(knight) {
+  if (state.time - (lastStrike.get(curSlot) ?? -1) < 0.1) return;
+  lastStrike.set(curSlot, state.time);
+  const { x, y, z } = knight;
+  addDamageNumber({
+    x,
+    y: y - 55,
+    hitY: y,
+    z,
+    kind: 'practice',
+    drill: curSlot.id,
+    weapon: wielded(),
+    classId: player.classId,
+    angle: Math.atan2(y - player.y, x - player.x),
+    text: 'Hit!',
+    life: 0.55,
+    max: 0.55,
+    flash: 0.12,
+  });
+}
 // Damage any target as the current player (crits, numbers, aggro, mastery XP and kills included).
 export function strike(t, amount, skill, source = skill) {
+  if (t.drill) {
+    if ((source === 'cast' || source === 'counter') && amount > 0 && player.hp > 0) {
+      ringShield(t);
+      if (skill === 0 || skill === 1) learnTechnique(skill === 0 ? 'primary' : 'power');
+    }
+    return;
+  }
   if (cows.includes(t)) damageCow(t, amount);
   else {
-    dealSpellDamage(t, amount, skill, source);
+    const cast = source === 'cast';
+    const dealt = dealSpellDamage(t, amount, skill, cast ? skill : source);
+    if (dealt > 0 && !t.practice && t.kind !== 'resident' && (cast || source === 'counter')) {
+      if (skill === 0 || skill === 1) learnTechnique(skill === 0 ? 'primary' : 'power');
+    }
     if (t.hp <= 0) defeatEnemy(t);
   }
 }
@@ -176,6 +236,13 @@ export function shoot(angle, speed, extra, cursor = mouseWorld) {
     finish: weaponSignature(gear.mainhand, player.classId),
     ...extra,
   });
+  if (curSlot.patrol) tagPatrolShot(shot, cursor, shot[classShot]);
+  // A shot aimed past the yard should not vanish into the knight. Tag the
+  // intended target once at release and still require a real collision in flight.
+  if (shot[classShot] && cursor.known && extra.site === undefined && respawnPoint && Math.abs(cursor.x - respawnPoint.x) < 175) {
+    const knight = practiceKnight();
+    if (knight && Math.abs(cursor.x - knight.x) < 50 && Math.abs(cursor.y + 16 - knight.y) < 58) shot[drillShot] = knight;
+  }
   // The first eighteen units of a shot must also clear railings, walls and cliff faces.
   if (traceShot(shot, player.x, player.y, z)) {
     burst(shot.x, shot.y - 22, shot.fire ? '#ffb46e' : '#dfe7f3', 5); // it broke on the rock in front of the bow

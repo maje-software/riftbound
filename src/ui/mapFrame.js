@@ -44,7 +44,7 @@ function size() {
 const ZOOMS = [0.16, 0.1, 0.06, 0.035, 0.02, 0];
 export function mapFrame() {
   updateSignal();
-  frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
+  frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? '' : 'none';
   if (frame.style.display === 'none') return;
   chartWalk();
   const chart = chartKey();

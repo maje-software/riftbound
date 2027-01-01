@@ -107,6 +107,16 @@ try {
     }),
     true,
   );
+  // Switching straight to the Atlas keeps the book open, but the guest is no longer viewing the chest.
+  await guest.click('#frontPanel [data-tab="map"]');
+  await guest.waitForFunction(() => U.frontTab === 'map' && !box(), wait);
+  await host.waitForFunction(() => {
+    const s = S.slots[1];
+    return s.sim.talentsPaused && s.boxKey == null && s.townKey == null;
+  }, wait);
+  await guest.keyboard.press('Escape');
+  await host.waitForFunction(() => !S.slots[1].sim.talentsPaused, wait);
+  await open(guest);
   await open(host);
   // Both players hold the same version even if one packet is delivered later.
   const quote = await guest.evaluate(() => {
@@ -127,7 +137,11 @@ try {
   await store(winner);
   await submit(guest, quote);
   // A client cannot withdraw a fresh copy with an old quote, or at a distance with the current one.
-  await host.evaluate(() => S.asPlayer(S.slots[1], () => TP.teleportTo(5850, 7470)));
+  // Move the guest without teleportTo's automatic panel close to exercise the reach check independently.
+  await host.evaluate(() => {
+    const a = S.slots[1].avatar;
+    Object.assign(a, { x: 5850, y: 7470, tp: (a.tp || 0) + 1 });
+  });
   await guest.waitForFunction(() => S.player.x === 5850, wait);
   await submit(guest, { ...quote, version: await guest.evaluate(() => box().version) });
   await guest.keyboard.press('Escape');
@@ -147,6 +161,10 @@ try {
   await returned.waitForFunction(() => tonics() === 1 && box()?.items.length === 0, wait);
   assert.equal(await total(), 1);
   assert.equal(await host.evaluate(() => H.readSlot().works.chests), undefined);
+  // A forced move can also end the visit before the browser sends a close action.
+  await host.evaluate(() => S.asPlayer(S.slots[1], () => TP.teleportTo(5850, 7470)));
+  await returned.waitForFunction(() => S.player.x === 5850 && !U.frontTab && !box(), wait);
+  assert.equal(await host.evaluate(() => S.slots[1].townKey == null && S.slots[1].boxKey == null), true);
   assert.deepEqual(errors, []);
   console.log('Guest-built home, shared production, visitor saves, contested chest, distance checks and rejoin passed.');
 } finally {

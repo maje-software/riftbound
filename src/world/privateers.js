@@ -34,6 +34,7 @@ const patrols = [
   [-14400, 29500, 'Widow’s Due'],
 ];
 let serial = 0;
+const patrolReturns = new Map();
 function spawn(x, y, name, index, t) {
   const max = 132 + (index % 3) * 28;
   fleet.ships.push({
@@ -54,6 +55,7 @@ function spawn(x, y, name, index, t) {
 }
 export function clearFleet() {
   fleet.ships = [];
+  patrolReturns.clear();
   serial = 0;
 }
 const closest = (list, p) => list.reduce((best, d) => (!best || range(d.p, p) < range(best.p, p) ? d : best), null);
@@ -61,14 +63,17 @@ const safe = (p) => wet(p.x, p.y, true) && sounding(p.x, p.y) > 34 && inReef(p.x
 function patrolsNear(sailors, t) {
   for (const d of sailors) {
     const p = d.p;
+    d.v.scoutAt ??= t + 60;
+    if (fleet.ships.some((e) => !e.sunk && range(e, p) < 2300)) continue;
     for (const [i, [x, y, name]] of patrols.entries()) {
-      if (Math.hypot(x - p.x, y - p.y) < 2850 && !fleet.ships.some((e) => e.index === i) && safe({ x, y }))
+      if (t < patrolReturns.get(i)) continue;
+      if (Math.hypot(x - p.x, y - p.y) < 1900 && !fleet.ships.some((e) => e.index === i) && safe({ x, y }))
         spawn(x, y, name, i, t);
     }
     // Encounters beyond the trade route. Put them ahead of the bow, outside the immediate view.
     if (p.x > -30000 && p.x < 2400 && Math.abs(p.y - 10304) < 1700) continue;
     if (!safe(p) || d.v.scoutAt > t || fleet.ships.some((e) => range(e, p) < 2500 || range(e.home, p) < 2500)) continue;
-    d.v.scoutAt = t + 6;
+    d.v.scoutAt = t + 100 + (serial % 5) * 10;
     for (const off of [0, 1, -1, Math.PI]) {
       const a = d.v.heading + off,
         q = { x: p.x + Math.cos(a) * 1470, y: p.y + Math.sin(a) * 1470 };
@@ -116,7 +121,7 @@ function pirateShip(e, sailors, t, dt) {
   const d = closest(sailors, e);
   if (!d) return;
   const r = range(d.p, e),
-    aggro = r < 1270 && safe(d.p) && clearShot(e, d.p);
+    aggro = r < 995 && safe(d.p) && clearShot(e, d.p);
   const target = aggro ? d.p : { x: e.home.x + Math.sin(t * 0.172 + e.id) * 655, y: e.home.y + Math.sin(t * 0.31 + e.id) * 260 };
   const angle = Math.atan2(target.y - e.y, target.x - e.x) + (aggro ? clamp((590 - r) / 233 + 1.58, 0, Math.PI) : 0);
   e.heading += Math.atan2(Math.sin(angle - e.heading), Math.cos(angle - e.heading)) * Math.min(1, dt * 3);
@@ -146,9 +151,9 @@ function pirateShip(e, sailors, t, dt) {
 export function runFleet(party, t, dt) {
   fleet.ships = fleet.ships.filter((e) => {
     if (e.berth !== null) return true;
-    if (e.sunk) return t - e.sunk < 65;
-    if (!e.hp) return t - e.disabled < 100;
-    return party.some((d) => range(d.p, e) < 3700);
+    const retain = e.sunk ? t - e.sunk < 65 : !e.hp ? t - e.disabled < 100 : party.some((d) => range(d.p, e) < 3700);
+    if (!retain && e.index < patrols.length) patrolReturns.set(e.index, t + (e.hp ? 150 : 240));
+    return retain;
   });
   patrolsNear(party, t);
   for (const d of party) {

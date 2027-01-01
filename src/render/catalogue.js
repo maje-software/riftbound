@@ -55,6 +55,9 @@ function model(item, slot, id) {
     rig,
     t: 1,
     turn: 0,
+    side: 0,
+    depth: 1,
+    wrap: slot === 'cloak' ? 1 : 0,
     run: 0,
     swing: 0,
     breadth: 1,
@@ -131,7 +134,19 @@ export function equipmentModel(it, slot, id) {
   slot = family(slot);
   id = it.order || it.bound || id || 'warrior';
   // Ignore the rolled serial and stat rolls. Merchant previews have neither.
-  const key = JSON.stringify([slot, id, it.set, it.name, it.rarity, it.weapon, it.material, it.gem, it.enchant, it.awakened]);
+  const key = JSON.stringify([
+    slot,
+    id,
+    it.set,
+    it.name,
+    it.rarity,
+    it.weapon,
+    it.twoHanded,
+    it.material,
+    it.gem,
+    it.enchant,
+    it.awakened,
+  ]);
   if (arrangements.has(key)) return arrangements.get(key);
   const item = {
     set: it.set,

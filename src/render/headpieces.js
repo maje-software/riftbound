@@ -62,7 +62,9 @@ function ox(g, back) {
   }
   path(g, 'M-15 -10Q0 -24 15 -10L14 6L9 14H-9L-14 6Z', bone, 3);
   path(g, 'M-15 -9L-6 -14L0 -10L-4 -5L-3 3L-11 6L-14 2Z M6 -13L14 -10L12 -5Z', '#483340');
-  if (back) return;
+  if (!back) muzzle(g);
+}
+function muzzle(g) {
   for (const side of sides) {
     disk(g, 8 * side, 0, 4, ink);
     disk(g, 8 * side, 0, 2.3, '#ffd36b');
@@ -80,6 +82,11 @@ export const headpieces = new Map([
   ['Hawk-Eye Hood', open((g) => hood(g, true), '#44a797')],
   [
     'Suspicious Cow Mask',
-    { ...open((g) => ox(g, false), '#815153', 1.09), y: -4, rear: { x: 0, y: -4, paint: (g) => ox(g, true) } },
+    {
+      ...open((g) => ox(g, false), '#815153', 1.09),
+      y: -4,
+      visor: { x: 0, y: -4, paint: muzzle },
+      rear: { x: 0, y: -4, paint: (g) => ox(g, true) },
+    },
   ],
 ]);

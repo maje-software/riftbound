@@ -114,7 +114,7 @@ export function incomingShape() {
   if (player.hp <= 0 || unreachable()) return null;
   let warning = null;
   for (const s of shapes) {
-    if (!s.warns || (s.reckoning && (s.age < 0 || alreadyHit(s))) || (!s.damage && !s.share)) continue;
+    if (!s.warns || s.age < 0 || (s.reckoning && alreadyHit(s)) || (!s.damage && !s.share)) continue;
     let left = s.delay - s.age;
     if (sweeps(s) || ((s.reckoning || s.emitter != null) && s.kind === 'beam')) {
       // Moving traps only count down over a hero whose current position the blade or wall will actually cross.

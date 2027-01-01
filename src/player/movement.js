@@ -1,9 +1,11 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
-import { nearPiece } from '../world/earthworks.js';
+import { HEARTH_RANGE, nearPiece } from '../world/earthworks.js';
 import { emberRate, frostRate } from '../enemies/auras.js';
 import { advanceShaft } from '../world/air.js';
 import { riskyDeck } from '../world/faults.js';
 import { advanceJump, tryFlip } from './jump.js';
+import { bridgeApproach } from '../world/rivers.js';
+import { throughGate } from '../world/dawnGate.js';
 import { openLip } from '../world/brinks.js';
 import { falling, ledgeRisk, unmakingFall } from './precipice.js';
 import { pickGround } from '../core/projection.js';
@@ -131,12 +133,18 @@ export function tickPlayerTimers(dt) {
   const bonusTime = Math.min(dt, player.emberRegenBuff);
   player.energy = Math.min(
     100,
-    player.energy + 13 * emberRate(player,state.time) * (dt + bonusTime * RATES.surge) * (1 + legendaryRegen() + talentGives('regen') / 100),
+    player.energy +
+      13 * emberRate(player, state.time) * (dt + bonusTime * RATES.surge) * (1 + legendaryRegen() + talentGives('regen') / 100),
   );
   player.emberRegenBuff = Math.max(0, player.emberRegenBuff - dt);
   player.swordSwing = Math.max(0, player.swordSwing - dt);
-  // Within Hearthmere's walls wounds mend, unless a fight is going on.
-  if (player.hp > 0 && player.hp < player.max && (inCity(player.x, player.y) || nearPiece(player, 'fire', 144)) && !inFight())
+  // A camp fire and the shelter of Hearthmere share one healing rate.
+  if (
+    player.hp > 0 &&
+    player.hp < player.max &&
+    (inCity(player.x, player.y) || nearPiece(player, 'fire', HEARTH_RANGE)) &&
+    !inFight()
+  )
     receiveHealing(player.max * RATES.sanctuary * dt);
   const mending = faithGives('regen');
   if (mending && player.hp > 0 && player.hp < player.max) receiveHealing((player.max * mending * dt) / 100);
@@ -209,7 +217,8 @@ export function updateLocalPlayer(dt) {
     const target = state.moveTarget;
     if (Math.hypot(target.x - player.x, target.y - player.y) < 7) state.moveTarget = null;
     else {
-      const next = airborne() || player.jumpT ? target : passRoute(player, target, true);
+      const next =
+        airborne() || player.jumpT ? target : passRoute(player, bridgeApproach(player, throughGate(player, target)), true);
       mx = next.x - player.x;
       my = next.y - player.y;
     }

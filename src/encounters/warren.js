@@ -12,7 +12,7 @@ import { enemies } from '../world/map.js';
 import { warrenGate, halls, burrowStairs, warren } from '../world/warren.js';
 import { ahead, watchPlayers } from './predict.js';
 import { dungeonOf, near, setBeats } from './rooms.js';
-import { bossFell, dropRelic } from '../items/gear.js';
+import { awardTreasure, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { killXp } from '../player/progress.js';
 
@@ -299,13 +299,16 @@ function kill(e) {
   forEachInside('warren', () => {
     killXp(e, last ? 28 : 8);
     const gold = grantCurrency('coin', last ? 16 : 5);
-    if (!last) return;
+    if (!last) return awardTreasure(e.role === 0 ? 'tallow' : 'twinMoths', e);
     if (bossFell('warren')) {
       const it = dropRelic(e, ORRERY, 'Rare');
       it.name = ORRERY.name; // without the word for its rarity
       it.lore = 'A brass bird’s clockwork heart. It still ticks when danger is near.';
       toast('RARE · KESTREL’S ORRERY');
-    } else toast(`WARREN CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);
+    } else {
+      toast(`WARREN CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);
+      awardTreasure('warren', e);
+    }
     uiChanged('bag');
     uiChanged('frontRefresh');
   });

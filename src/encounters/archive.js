@@ -18,7 +18,7 @@ import { airborne } from '../player/flight.js';
 import { dismount } from '../player/mounts.js';
 import { hurtPlayer } from '../player/damage.js';
 import { killXp, progress } from '../player/progress.js';
-import { bossFell, dropPattern } from '../items/gear.js';
+import { awardTreasure, bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
@@ -189,7 +189,10 @@ function kill(e) {
       dropPattern(e, relic, 'Legendary');
       killXp(e, 960, 0.8);
       toast('LEGENDARY · THE THIRTEENTH HOUR');
-    } else toast(`THE LAST WITNESS FALLS · +${gold} GOLD`);
+    } else {
+      toast(`THE LAST WITNESS FALLS · +${gold} GOLD`);
+      awardTreasure('orryx', e);
+    }
     uiChanged('bag');
     uiChanged('frontRefresh');
   });

@@ -20,7 +20,8 @@ async function solo(seed) {
     p = await open(b, `?seed=${seed}&manual`);
   await p.click('[data-class="mage"]');
   await startCampaign(p);
-  const r = await p.evaluate(() => {
+  const r = await p.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const D = window.__riftboundDebug,
       P = D.peek(),
       me = P.player,

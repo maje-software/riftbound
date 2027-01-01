@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import puppeteer, { acceptOrigin, base, startCampaign } from './browser.mjs';
 import { alter, part, validStyle, styleCount } from '../src/player/appearance.js';
+import { CLASS_DEFS } from '../src/player/classes.js';
 
 const sample = { skin: 4, hair: 3, eye: 5, dye: 2, cut: 1, mark: 4 };
 let code = 0;
@@ -19,6 +20,7 @@ try {
   await page.goto(base + '?manual&seed=12345');
   await page.waitForSelector('#acceptOrigin', { visible: true });
   assert.equal(await visible('#start'), false, 'Choose origins before entering the world');
+  assert.equal(await page.$('[data-camp]'), null, 'A new hero never needs to choose a camp');
   for (const key of ['race', 'class']) {
     const options = await page.$$eval('#originPicker [data-' + key + ']', (els, k) => els.map((e) => e.dataset[k]), key);
     if (key === 'race') assert.deepEqual(options.sort(), ['dreadborn', 'human', 'stonekin', 'sylvan', 'tidekin']);
@@ -27,6 +29,13 @@ try {
       const selector = '[data-' + key + '=' + id + ']';
       await page.click(selector);
       assert.ok(await on(selector), id);
+      if (key === 'race') {
+        assert.ok(await visible('#originPicker .where'), id);
+        assert.match(await page.$eval('#originPicker .where', (el) => el.innerText), /Emberwatch/i, id);
+      } else {
+        const label = await page.$eval('#originPicker .firstAttack', (el) => el.innerText);
+        assert.ok(label.includes(CLASS_DEFS[id].names[0]), id);
+      }
     }
   }
   await page.click('[data-class=ranger]');
@@ -83,6 +92,7 @@ try {
   await page.waitForSelector('#start', { visible: true });
   assert.deepEqual(await page.evaluate(() => __riftboundDebug.peek().player.look), saved.look, 'Saved preview kept the gear');
   assert.equal(await visible('#acceptOrigin'), false, 'Resume skips origin selection');
+  assert.equal(await visible('#originPicker .where'), false, 'Restyling a saved hero does not advertise a fresh start');
   for (const selector of ['[data-class=ranger]', '[data-race=sylvan]', '[data-body=female]', '[data-paint=skin][data-tone="4"]'])
     assert.ok(await on(selector), 'Restored preview ' + selector);
   assert.ok(await page.$eval('[data-class=mage]', (b) => b.disabled), 'Resume keeps the class');

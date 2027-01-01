@@ -13,6 +13,7 @@ import {
 import { clamp, terrainHash, terrainNoise, terrainSmooth } from '../core/math.js';
 import {
   crossWarp,
+  forestEdge,
   FOREST_FROM,
   FOREST_TO,
   NORTH_BLEND,
@@ -44,7 +45,7 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
         grain = terrainHash(i, j, terrainSeed + 97) - 0.5;
       const warp = terrainNoise(x + 180 * m, y - 140 * n, 220, terrainSeed + 127),
         mix = 0.44 * n + 0.29 * m + 0.19 * f + 0.08 * d;
-      const forest = terrainSmooth(FOREST_FROM, FOREST_TO, x + region + 180 * (n - 0.5));
+      const forest = terrainSmooth(FOREST_FROM, FOREST_TO, forestEdge(x, y, x + region) + 180 * (n - 0.5));
       const abyss = 1 - terrainSmooth(ABYSS_BORDER - NORTH_BLEND, ABYSS_BORDER + NORTH_BLEND, y + cross + 100 * (m - 0.5));
       // Saturated earth, mineral blue pools and violet mud blend without boundaries.
       const wet = terrainSmooth(0.47, 0.72, 0.56 * warp + 0.3 * m + 0.14 * f),

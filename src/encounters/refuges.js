@@ -13,7 +13,7 @@ import { enemies } from '../world/map.js';
 import { airborne } from '../player/flight.js';
 import { hurtPlayer } from '../player/damage.js';
 import { killXp } from '../player/progress.js';
-import { bossFell, dropPattern } from '../items/gear.js';
+import { awardTreasure, bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { teleportTo } from '../player/teleport.js';
 import { ahead, watchPlayers } from './predict.js';
@@ -319,7 +319,10 @@ function kill(e) {
     killXp(e, site.tower ? 22 : 28);
     const gold = grantCurrency('coin', site.tower ? 11 : 14);
     if (bossFell(site.id)) toast('RARE · ' + dropPattern(e, relics[site.id], 'Rare').name.toUpperCase());
-    else toast(`KEEPER DEFEATED · ${gold} GOLD`);
+    else {
+      toast(`KEEPER DEFEATED · ${gold} GOLD`);
+      awardTreasure(site.id, e);
+    }
     uiChanged('frontRefresh');
   });
 }

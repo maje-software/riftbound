@@ -41,6 +41,7 @@ export const HEART_EXPOSED = 0.93; // Vorrakai finishes rising and exposes the h
 export const QUENCH = 1.7; // the hydra sinks
 // A tide of ash: how fast it runs, and half the width of its crest.
 export const TIDE = { speed: 360, half: 23 };
+export const warming = (e) => e.kind === 'hearthwyrm' && aerie.mode === 'hunt' && aerie.total < 3 - 1e-8;
 export const aerie = {
   mode: 'idle',
   below: false,

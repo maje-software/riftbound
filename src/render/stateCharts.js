@@ -1,5 +1,6 @@
 // Private charts for royal residences and the two disputed crossings. These draw from the live room
 // plans and bridge state, so a closed sluice can never be mistaken for a passable span on the map.
+import { rail } from '../world/helixPlans.js';
 import { helix, deckOf, decks, zone, elevator, gap, nextRelay } from '../world/helix.js';
 import { progress } from '../player/progress.js';
 import { player } from '../core/state.js';
@@ -231,8 +232,8 @@ function enginePlan() {
   const bounds = {
     left: first.x - 1230,
     right: district ? district.x + 2780 : last.x + last.r + 590,
-    top: first.y - (district ? 2530 : 1490),
-    bottom: first.y + (district ? 2530 : 1490),
+    top: first.base - (district ? 2530 : 1490),
+    bottom: first.base + (district ? 2530 : 1490),
   };
   const plan = {
     id: 'helix',
@@ -241,7 +242,7 @@ function enginePlan() {
     district,
     bounds,
     x: (bounds.left + bounds.right) / 2,
-    y: first.y,
+    y: first.base,
     name: 'Deck ' + (deck + 1) + ' · ' + (district?.name || first.title),
     legend:
       '<b style="color:#ffda65">●</b> Objective · <b style="color:#7df7ff">●</b> Evacuation beacon. ' +
@@ -281,7 +282,10 @@ function engineRoom(g, c) {
   g.translate(c.x, c.y);
   const circle = (r, w, color, fill) => {
     g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
+    if (r > 405) {
+      for (const [x, y] of c.edge) g.lineTo((x * r) / c.r, (y * r) / c.r);
+      g.closePath();
+    } else g.arc(0, 0, r, 0, Math.PI * 2);
     if (fill) {
       g.fillStyle = fill;
       g.fill();
@@ -297,7 +301,7 @@ function engineRoom(g, c) {
     g.rotate(Math.PI / 12);
     const len = i % 3 === 0 ? 109 : 55;
     g.fillStyle = trim;
-    g.fillRect(-12, c.r - len, 24, len - 10);
+    g.fillRect(-12, rail(c, Math.PI / 2 + ((i + 1) * Math.PI) / 12) - len, 24, len - 10);
   }
   g.restore();
   circle(220, 12, trim + '88', trim + '13');
@@ -335,7 +339,8 @@ function engineFloor(g, p) {
   }
   g.stroke();
   g.restore();
-  for (let i = 1; i < rooms.length; i++) engineLink(g, rooms[i - 1], rooms[i], rooms[i].index <= helix.step);
+  for (const c of rooms)
+    for (const path of c.spans) for (let j = 1; j < path.length; j++) engineLink(g, path[j - 1], path[j], c.index < helix.step);
   if (d) {
     engineLink(g, rooms[2], d, true);
     g.save();

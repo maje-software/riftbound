@@ -1,4 +1,6 @@
 // Casting the five abilities and their projectiles.
+import { hitPatrolShot, trial } from './patrolCombat.js';
+import { rejectLocked } from './training.js';
 import { rushReady, spendRush } from './rush.js';
 import { elementHit } from '../combat/elements.js';
 import { pickedSite, scenery as sites, chop } from '../world/breakables.js';
@@ -28,15 +30,21 @@ import { abilityMove, cursorPoint } from './movement.js';
 import { mayCast } from './ready.js';
 import { classOf } from './origins.js';
 import { costFactor, talentGives } from './talents.js';
-import { aimPoint, flashFx, foesNear, nearestFoe, poison, shotHeight, strike, stun } from './strike.js';
+import { aimPoint, classShot, drillShot, flashFx, foesNear, nearestFoe, poison, shotHeight, strike, stun } from './strike.js';
 import { cows } from '../world/map.js';
 
 // How far the strength of the weapon carries over to the abilities.
 export const spellPower = () => Math.max(1, Math.pow(player.shotDamage / 35, 0.65));
 
+// The tutorial and hotbar show the same cost the host charges on this cast.
+export function castCost(i, empowered = rushReady(i)) {
+  return empowered ? 0 : skills[i].cost * costFactor(i) * (mastered() ? 0.5 : 1);
+}
+
 // moved: a network guest has already moved itself (Charge, Blink) and says where to.
 export function castSlot(index, moved = null) {
   if (!Number.isInteger(index) || index < 0 || index >= skills.length || !mayCast()) return;
+  if (index !== 0 && rejectLocked({ type: 'cast', slot: index, moved })) return;
   state.selectedSkill = index;
   // Remote aims have already been unprojected on the sender's camera. A guest who sent none keeps the last one: this camera
   // is only that of the player at this machine (also while they scout with the map).
@@ -60,6 +68,7 @@ function castRange(origin, i, tal) {
 }
 export function cast(index = 0, moved = null) {
   if (!mayCast() || charging()) return;
+  if (index !== 0 && rejectLocked({ type: 'cast', slot: index, moved })) return;
   const i = index,
     sk = skills[i],
     tal = sk.talents,
@@ -68,7 +77,7 @@ export function cast(index = 0, moved = null) {
   if (!player.originLocked && curSlot.remote) player.originLocked = true;
   if (isHemo() && !prepareBlood(i)) return;
   const empowered = rushReady(i);
-  const cost = empowered ? 0 : sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
+  const cost = castCost(i, empowered);
   function blocked(reason, notify = true) {
     // Call back a guest who has already moved: the host saw the target step out of reach, or refused the cost.
     if (curSlot.remote && moved) player.tp = (player.tp || 0) + 1;
@@ -288,7 +297,7 @@ export function updateProjectile(p, dt, volley = null) {
       const at = { x: en.x, y: en.y, z: heightOf(en), surfaceId: en.surfaceId };
       p.life = 0;
       const element = p.splash && p.origin === 'mage' ? 'lightning' : p.arrow && p.origin === 'ranger' ? 'impact' : null;
-      elementHit(en, p.damage, p.skill, element);
+      elementHit(en, p.damage, p.skill, element, p[classShot] ? 'cast' : p.skill);
       if (p.edge) bladeHit(p);
       if (p.poison) poison(en, p.poison, p.poisonFor);
       if (p.stunFor) stun(en, p.stunFor);
@@ -300,6 +309,17 @@ export function updateProjectile(p, dt, volley = null) {
         curSlot.minionFocus = en;
         if (player.bloodWeapon && (p.bloodBlade || !p.knife)) bloodchainStrike(en, p.damage * 0.68);
       }
-      break;
+      return;
     }
+  if (p[trial]) {
+    hitPatrolShot(p, intersects);
+    if (p.life <= 0) return;
+  }
+  // A practice shot uses the same swept hitbox and height checks. It never
+  // steals a hit from another target or makes a pet attack the straw knight.
+  const knight = p[drillShot];
+  if (knight && intersects(knight, knight.r)) {
+    strike(knight, p.damage, 0, 'cast');
+    p.life = 0;
+  }
 }

@@ -21,6 +21,7 @@ async function solo() {
   await p.click('[data-class="mage"]');
   await startCampaign(p);
   const r = await p.evaluate(async () => {
+    (await import('/tests/veteran.mjs')).veteranKit();
     const { xpToNext } = await import('/src/player/progress.js');
     const D = window.__riftboundDebug,
       P = D.peek(),

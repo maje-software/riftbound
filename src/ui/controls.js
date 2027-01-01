@@ -1,5 +1,5 @@
 // Keyboard, mouse and touch input.
-import { setupBuilding, toggleBuilding, buildDown, buildUp, buildKey } from './construction.js';
+import { setupBuilding, toggleBuilding, buildDown, buildUp, buildKey, moveTool } from './construction.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
@@ -24,7 +24,6 @@ import { cam, canvas, zoom } from '../render/canvas.js';
 import { profile } from './lobby.js';
 import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
-import { wakeLine } from '../world/homelands.js';
 import { zoomBy } from '../save/settings.js';
 import { openPauseMenu, showCard } from './pauseMenu.js';
 import { newSlot } from '../save/archive.js';
@@ -34,10 +33,14 @@ export const start = () => {
   if (!profile) return;
   const opening = document.getElementById('overlay');
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet
-  if (NET.role === 'guest' && profile.camp === 'pending' && !player.originLocked) {
+  if (NET.role === 'guest' && !state.started) {
     initAudio();
-    profile.waitingForCamp = !profile.waitingForCamp;
-    startButton.textContent = profile.waitingForCamp ? 'WAITING FOR HOST · CANCEL' : 'ENTER THE HOLLOW';
+    profile.waitingForHost = !profile.waitingForHost;
+    startButton.textContent = profile.waitingForHost
+      ? 'WAITING FOR HOST · CANCEL'
+      : NET.returnHero
+        ? 'CONTINUE ADVENTURE'
+        : 'ENTER EMBERWATCH';
     return;
   }
   // A network guest may already be "started" by the host; the title screen still has to close.
@@ -52,7 +55,6 @@ function enterWorld() {
       queueAction({
         type: 'character',
         hero: NET.returnHero,
-        camp: profile.camp,
         classId: profile.classId,
         raceId: profile.raceId,
         bodyId: profile.bodyId,
@@ -77,7 +79,6 @@ function enterWorld() {
   if (NET.returnHero) toast('REJOINING WITH YOUR SAVED HERO');
   else if (workshopStart) toast('F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DUEL  ·  F10 WINGS');
   else if (arrival) toast('WELCOME BACK  ·  ' + arrival.toUpperCase());
-  else toast(wakeLine(profile.raceId, profile.camp));
 }
 const startButton = document.getElementById('start');
 function updateAim(e) {
@@ -305,17 +306,18 @@ export function setupControls() {
   );
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointermove', (e) => {
+    moveTool(e);
     updateAim(e);
   });
   addEventListener('pointerup', (e) => {
-    buildUp();
+    buildUp(e);
     const k = mouseKeys.get(e.button);
     if (k === 'mouse0') input.holdAttack = false;
     else if (k) relayPointer(k, false);
     mouseKeys.delete(e.button);
   });
-  const exitCanvas = () => {
-    buildUp();
+  const exitCanvas = (e) => {
+    buildUp(e);
     leavePointer();
     input.holdAttack = false;
   };
@@ -330,7 +332,7 @@ export function setupControls() {
     updateAim(e);
     e.preventDefault();
     const key = actionKey(e);
-    if (buildDown(key)) return;
+    if (buildDown(key, e)) return;
     mouseKeys.set(e.button, key);
     if (key === 'mouse2') walkToCursor();
     else if (key === 'mouse0') {

@@ -9,7 +9,7 @@ import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, pickups, player, projectiles, slots, state, stormZones } from '../core/state.js';
 import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
-import { bossFell, dropRelic } from '../items/gear.js';
+import { awardTreasure, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { receiveHealing } from '../player/healing.js';
@@ -101,12 +101,15 @@ const fresh = () => ({
   subtitleUntil: 0,
 });
 export const dungeon = fresh();
+// Auralon's reinforcements use the same creature recipe. Track only this run's opening packs on the host.
+const guardians = new Set();
 const inside = inRoom('verdant');
 const standing = (s) => !s.sim.dead && inside(s);
 function dungeonPortalNear() {
   return Math.hypot(player.x - dungeonEntrance.x, player.y - dungeonEntrance.y) < 100;
 }
 export function dungeonReset() {
+  guardians.clear();
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dungeonMob) enemies.splice(i, 1);
   for (const arr of [projectiles, enemyShots, stormZones, pickups])
     for (let i = arr.length - 1; i >= 0; i--) if (dungeonInside(arr[i].x, arr[i].y)) arr.splice(i, 1);
@@ -250,7 +253,9 @@ function startDungeonWing() {
   dungeon.hazards = [];
   for (let i = 0; i < 6 + dungeon.stage * 2; i++) {
     const a = i * 2.39996;
-    enemies.push(dungeonMob(r.x + Math.cos(a) * (180 + i * 9), r.y + Math.sin(a) * (180 + i * 9), i % 3, r));
+    const guard = dungeonMob(r.x + Math.cos(a) * (180 + i * 9), r.y + Math.sin(a) * (180 + i * 9), i % 3, r);
+    guardians.add(guard);
+    enemies.push(guard);
   }
   dungeonBroadcast('THE ' + r.name.toUpperCase() + ' · CLEAR THE GUARDIANS');
 }
@@ -398,6 +403,7 @@ function dungeonKill(e) {
   if (!e.dungeonBoss) {
     killXp(e, 5 + e.wing * 3);
     spawnLoot(e);
+    if (guardians.delete(e)) awardTreasure('groveGuardians', e);
     return;
   }
   forEachInside('verdant', () => {
@@ -406,7 +412,8 @@ function dungeonKill(e) {
     grantCurrency('coin', 12 + e.wing * 6);
     grantCurrency('hide', 4 + e.wing);
     dropRelic(e, relics[e.wing], e.wing === 2 && simRng() < 0.095 ? 'Epic' : 'Rare');
-    if (e.wing === 2) bossFell('verdant');
+    if (e.wing !== 2) awardTreasure(e.wing === 0 ? 'thornmaw' : 'veyra', e);
+    else if (!bossFell('verdant')) awardTreasure('verdant', e);
     uiChanged('bag');
   });
   dungeon.hazards = [];

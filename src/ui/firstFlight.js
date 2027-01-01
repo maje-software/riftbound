@@ -1,17 +1,20 @@
 // One actionable hint at a time. Read the existing quest and combat state, never award progress for a UI click.
+import { lanternLead, lanternTarget } from './patrol.js';
+import { learned } from '../player/training.js';
 import './firstFlight.css';
-import { equipmentSlot, gearChange, weaponLock } from '../items/loadout.js';
-import { player, state, bag, gear } from '../core/state.js';
-import { BAG_LIMIT } from '../core/validation.js';
+import { canEquipReward } from './earnedWeapon.js';
+import { player, state, bag, gear, localSlot } from '../core/state.js';
 import { progress } from '../core/record.js';
 import { queueAction } from '../core/actions.js';
 import { nightKiteNear } from '../encounters/nightKite.js';
 import { talking } from './dialogue.js';
-import { records, tracking } from './tracker.js';
+import { campaignLead, records, tracking } from './tracker.js';
 import { keyHtml, prettyKey } from './bindings.js';
 import { safe } from './html.js';
 import { say, hushVoice } from '../audio/bossVoices.js';
 import { classOf } from '../player/origins.js';
+import { overflowCap } from '../player/abilities/hemomancer.js';
+import { castCost } from '../player/spells.js';
 import { skillCard } from './spellbook.js';
 import { spentTotal, unspent } from '../player/talents.js';
 import { lanternNames, invitations, missed, nearbyLantern, noteAt, keepsake } from '../player/firstFlight.js';
@@ -19,16 +22,26 @@ import { personById } from '../quests/people.js';
 import { BOOK, ready, story, isActive } from '../quests/journey.js';
 import { campaignHome } from '../world/homelands.js';
 import { dawnWard, separation, insideWard } from '../world/dawnGate.js';
+import { reach } from '../world/plans.js';
+import { practiceKnight } from '../world/practice.js';
 import { trail } from '../render/lark.js';
+import { inView } from '../render/canvas.js';
+import { terrainZ } from '../world/elevation.js';
 import { lines } from './larkLines.js';
+import { basics, powers } from './combatHelp.js';
 
 const el = (id) => document.getElementById(id);
 const mobile = () => matchMedia('(max-width:700px)').matches;
-const touch = { ' ': 'Jump', shift: 'Dash', mouse0: 'Attack', r: 'Potion', t: 'Talents', b: 'Bag' };
+const touch = { ' ': 'Jump', shift: 'Dash', mouse0: 'Attack', 7: 'Build', r: 'Potion', t: 'Talents', b: 'Bag' };
 const key = (id) => '<kbd>' + ((mobile() && touch[id]) || keyHtml(id)) + '</kbd>';
-const move = () => (mobile() ? 'the arrows' : `${['w', 'a', 's', 'd'].map(key).join('')} or ${key('mouse2')}`);
-const hint = (id, title, text, target) => ({ id, title, text, target });
+const move = () => {
+  if (mobile()) return 'the arrows';
+  const walk = ['w', 'a', 's', 'd'].map(key).join('');
+  return walk + ' or ' + (prettyKey('mouse2') === 'RMB' ? '<kbd>Right mouse</kbd>' : key('mouse2'));
+};
+const hint = (id, title, text, target, cue = id) => ({ id, title, text, target, cue });
 const focus = {
+  timber: '#buildTrigger',
   hunt: '[data-skill="0"]',
   power: '[data-skill="1"]',
   heal: '#quickHeal',
@@ -37,7 +50,20 @@ const focus = {
   talent: '[data-ui="talents"]',
   dash: '#quickDash',
 };
-const routeLessons = new Set(['wake', 'meet', 'hunt', 'power', 'pack', 'back', 'errand', 'gather', 'home', 'road']);
+const routeLessons = new Set([
+  'wake',
+  'meet',
+  'hunt',
+  'power',
+  'pack',
+  'back',
+  'errand',
+  'gather',
+  'timber',
+  'repair',
+  'home',
+  'road',
+]);
 const quests = new Map();
 function homeQuests(home) {
   if (!quests.has(home))
@@ -63,17 +89,100 @@ function challenge(w) {
   );
 }
 
-function canEquipReward(name) {
-  return !state.downed && bag.some((it) => {
-    if (it.name !== name || !it.equipSlot || !Object.hasOwn(gear, it.equipSlot)) return false;
-    const id = player.classId;
-    if ((it.order && it.order !== id) || (it.bound && it.bound !== id)) return false;
-    const slot = equipmentSlot(id, gear, it);
-    if (weaponLock(id, it, slot, gear)) return false;
-    return bag.length < BAG_LIMIT || Object.keys(gearChange(slot, it)).filter((key) => gear[key]).length <= 1;
-  });
+function combatLesson(d, secondary, prey, count) {
+  const id = player.classId;
+  const drill = prey?.drill;
+  const tally = drill ? '' : `<span class="lessonCount">Enemies driven off ${count}</span>`;
+  if (!secondary) {
+    const attack = mobile()
+      ? 'Touch and hold the target'
+      : 'Hold ' + (prettyKey('mouse0') === 'LMB' ? '<kbd>Left mouse</kbd>' : key('mouse0'));
+    if (drill) {
+      const far = separation(player, prey) > (id === 'warrior' ? 110 : 400);
+      const aim = far ? 'Move closer to the <b>straw knight</b>.' : 'Aim at the straw knight’s <b>red shield</b>.';
+      const result = learned(1) ? 'It won’t hit back.' : 'Hit to learn ' + safe(d.names[1]) + '.';
+      return hint('hunt', d.names[0], `${aim} ${attack} to attack for free. ${result}`, prey);
+    }
+    return hint('hunt', d.names[0], `${attack} to attack for free. ${basics[id]} ${tally}`, prey);
+  }
+  const card = skillCard(d, 1);
+  const activate = mobile() ? 'Tap ' + safe(card.name) : 'Press ' + key('2');
+  const cost = castCost(1);
+  const price = Math.round(cost * 10) / 10;
+  const readyIn = Math.ceil(state.skillCooldowns[1]);
+  // Sanguine Orb can already have capped the shield. Holding attack renews it
+  // indefinitely, so the next channel would have no healing or shielding to do.
+  if (
+    id === 'hemomancer' &&
+    player.hp >= player.max &&
+    player.shell >= player.max * overflowCap - 0.005 &&
+    player.shellEnd > state.time
+  )
+    return hint(
+      'power',
+      card.name,
+      `Your shield is full. Release attack and let it fade (${Math.ceil(player.shellEnd - state.time)}s), or aim at a wounded ally. ${activate} to heal.`,
+      prey,
+      'power-full',
+    );
+  const cue =
+    readyIn > 0
+      ? `Ready in ${readyIn}s`
+      : player.energy < cost
+        ? `Wait for ${price} Ember`
+        : cost === 0
+          ? activate + ' · Free during Ember Rush'
+          : activate + ` · ${price} Ember`;
+  let aim = powers[id];
+  if (drill) {
+    if (id === 'warrior') aim = 'Step close and face the red shield.';
+    if (id === 'mage') aim = 'Stand beside the straw knight to freeze the ground.';
+    if (id === 'ranger' || id === 'necromancer') aim = 'Aim at the ground beneath the straw knight.';
+  }
+  return hint('power', card.name, `${aim} <b>${cue}.</b> The blue bar refills on its own. ${tally}`, prey, 'power-' + id);
 }
-function findLesson(w, f) {
+function woodLesson(f, task, target, giver, building) {
+  if (task.step >= 2)
+    return missed(f, 'home')
+      ? null
+      : hint(
+          'home',
+          'A light on the north wall',
+          `Tell <b>Warden Hale</b> about the signal. Press ${key('e')} at the fire to claim your lantern.`,
+          giver,
+          'answer',
+        );
+  if (task.step === 1) {
+    if (missed(f, 'repair')) return null;
+    const leave = building ? `Leave Build with ${mobile() ? '<b>Combat</b>' : key('7')}. ` : '';
+    return hint(
+      'repair',
+      'Light the signal',
+      `${leave}Bring the kindling to the <b>red feather</b> east of the fire. Press ${key('e')} by the cart to repair it.`,
+      target,
+    );
+  }
+  if (missed(f, 'timber')) return null;
+  // On a short screen a valid Gather target can be well beyond the camera.
+  // Show a direction until the trunk itself can be seen and touched.
+  let point = 'Find a <b>tree</b> near the cottages.';
+  if (target?.tree) {
+    const visible = inView(target.x, target.y - terrainZ(target.x, target.y) - 28, -24);
+    const angle = Math.atan2(target.y - player.y, target.x - player.x);
+    const direction = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
+    const toward = direction[(Math.round((angle * 4) / Math.PI) + 8) % 8];
+    point =
+      visible && separation(player, target) <= reach
+        ? 'The marked tree is in reach.'
+        : `Walk <b>${toward}</b> to the marked tree.`;
+  }
+  const enter = building ? '' : mobile() ? 'Tap <b>Build</b>. ' : `Open Build ${key('7')}. `;
+  const hold = mobile() ? 'Touch and hold the trunk' : `Hold ${key('mouse0')} on the trunk`;
+  const carried =
+    Number.isInteger(task.have) && task.have > 0 ? ` <b>${task.have} of 5</b> saved. One tree supplies the rest.` : '';
+  return hint('timber', 'Dry Wood', `${point} ${enter}Choose <b>Gather</b>. ${hold} until it falls.${carried}`, target);
+}
+function findLesson(w, f, building) {
   const [hunt, gather, journey] = homeQuests(w.home),
     giver = personById(hunt.giver);
   const todo = (id) => !missed(f, id);
@@ -81,7 +190,13 @@ function findLesson(w, f) {
     d = classOf(),
     weapon = d.earned.name;
   const meet = (id, q) =>
-    hint(id, q.title, `Talk to <b>${safe(giver.name)}</b> with ${key('e')}. Choose the quest and accept it.`, giver);
+    hint(
+      id,
+      q.title,
+      `Talk to <b>${safe(giver.name)}</b> with ${key('e')} and accept the quest.`,
+      giver,
+      w.home === 'ember' ? { meet: 'hale', errand: 'cart' }[id] || id : id,
+    );
   const back = (id, q) =>
     hint(id, q.title, `Return to <b>${safe(giver.name)}</b> and press ${key('e')} to claim your reward.`, giver);
   const target = (q) =>
@@ -135,24 +250,28 @@ function findLesson(w, f) {
     );
   const nextPost = w.lanterns[f.feathers];
   const near = nearbyLantern();
+  const knight = w.home === 'ember' && practiceKnight();
+  const attack = !f.primary && todo('hunt');
+  const power = !f.power && learned(1) && todo('power');
   if (!near && !f.moved && todo('wake') && !isActive(hunt) && !own.done[hunt.id])
     return hint('wake', 'Follow the firebird', `Move with ${move()}. Follow the sparks to <b>${safe(giver.name)}</b>.`, giver);
-  if (!near && !own.done[hunt.id]) {
+  if ((!near || isActive(hunt)) && !own.done[hunt.id]) {
     if (!isActive(hunt) && todo('meet')) return meet('meet', hunt);
     if (ready(hunt) && todo('back')) return back('back', hunt);
     if (isActive(hunt) && !ready(hunt)) {
       const n = own.on[hunt.id].have;
       const prey = target(hunt);
       const count = `<b>${n} / ${hunt.steps[0].count}</b>`;
-      if (!f.primary && todo('hunt'))
-        return hint(
-          'hunt',
-          d.names[0],
-          `Aim at an enemy${player.classId === 'warrior' || player.classId === 'shadowstalker' ? ' up close' : ' from a distance'}. Hold ${key('mouse0')} to attack for free. ${count}`,
-          prey,
-        );
-      if (!f.power && todo('power'))
-        return hint('power', 'Spend Ember', `Try ${key(2)} <b>${skillCard(d, 1).label}</b>. Ember refills on its own. ${count}`, prey);
+      if (knight) {
+        const quiet = !prey || prey === giver || !(prey.hp > 0);
+        // Teach at the fire. Anyone who heads straight for a live target can learn there instead.
+        const practise = !quiet && tracking.id !== hunt.id && separation(player, knight) < 270 && separation(player, prey) > 270;
+        if ((attack || power) && (quiet || practise)) return combatLesson(d, !attack, knight);
+        if (quiet && todo('pack'))
+          return hint('pack', hunt.title, `The clearing is quiet. Practice here while the patrols return. ${count}`, knight);
+      }
+      if (attack) return combatLesson(d, false, prey, count);
+      if (power) return combatLesson(d, true, prey, count);
       if (todo('pack'))
         return hint(
           'pack',
@@ -162,10 +281,20 @@ function findLesson(w, f) {
         );
     }
   }
+  // Taking a job is a choice. A talent point or a bag prompt must not hide the actual next action.
+  if (own.on.ember2 && w.home === 'ember') return woodLesson(f, own.on.ember2, target(gather), giver, building);
   if (!near && own.done[hunt.id] && !own.done[gather.id]) {
-    if (todo('weapon') && gear.mainhand?.id?.startsWith('gear_origin_') && canEquipReward(weapon))
-      return hint('weapon', 'Your first weapon', `Press ${key('b')} to open your bags. ${mobile() ? 'Tap' : 'Right-click'} <b>${weapon}</b> to try it on.`, giver);
-    if (todo('talent') && unspent() && !spentTotal())
+    if (!isActive(gather) && todo('weapon') && gear.mainhand?.id?.startsWith('gear_origin_') && canEquipReward(weapon))
+      return hint(
+        'weapon',
+        'Your first weapon',
+        `Press ${key('b')} to open your bags. ${mobile() ? 'Tap' : 'Right-click'} <b>${weapon}</b> to try it on.`,
+        giver,
+      );
+    // Shared kills may have finished the hunt. Let the hero claim their reward first,
+    // then offer any missed practice without displacing the next active quest.
+    if (knight && (attack || power) && !isActive(gather)) return combatLesson(d, !attack, knight);
+    if (!isActive(gather) && todo('talent') && unspent() && !spentTotal())
       return hint(
         'talent',
         'Choose a talent',
@@ -212,6 +341,10 @@ function silence() {
   subtitle.toggleAttribute('hidden', true);
   spoken = null;
 }
+// Saved skip bits belong to the lesson. Audio and captions may vary by class or settlement.
+function narration() {
+  return lines[guide.cue] ? guide.cue : guide.id;
+}
 function narrate(id, quiet) {
   silence();
   heard.add(id);
@@ -228,7 +361,7 @@ function highlight(id) {
 }
 function action(op) {
   if (!guide && op !== 'show') return;
-  if (op === 'replay') return narrate(guide.id, progress().firstFlight.quiet);
+  if (op === 'replay') return narrate(narration(), progress().firstFlight.quiet);
   if (op === 'hide' || op === 'skip') silence();
   if (op === 'show') heard.clear();
   if (op === 'skip' && guide.id === 'gate') op = 'hide';
@@ -250,6 +383,12 @@ export function setupFirstFlight() {
     <div id="dawnTitle" hidden><small>Beyond the Dawn Gate</small><b>The Road to Hearthmere</b><span></span></div>`,
   );
   card = el('firstFlight');
+  // Leave room for side quests even when a class instruction wraps onto extra lines.
+  const objectives = el('objectives');
+  new ResizeObserver(([entry]) => {
+    const h = entry.borderBoxSize[0].blockSize;
+    if (h) objectives.style.setProperty('--lesson-height', Math.ceil(h) + 'px');
+  }).observe(card, { box: 'border-box' });
   subtitle = el('larkVoice');
   ending = el('dawnTitle');
   resume = el('callLark');
@@ -275,13 +414,13 @@ function paintCard(f) {
   mute.textContent = f.quiet ? 'Voice off' : 'Voice on';
   mute.setAttribute('aria-label', f.quiet ? 'Unmute narrator' : 'Mute narrator');
   mute.setAttribute('aria-pressed', String(!!f.quiet));
-  card.querySelector('[data-guide=replay]').disabled = !lines[id];
+  card.querySelector('[data-guide=replay]').disabled = !lines[narration()];
   card.querySelector('[data-guide=skip]').hidden = id === 'gate';
 }
 export function updateFirstFlight() {
   if (!card) return;
   const f = progress().firstFlight;
-  if (!wasInside && (!f || f.left) && ending.hidden && !guide && resume.hidden && !spoken) return;
+  if (!wasInside && !trail.guiding && (!f || f.left) && ending.hidden && !guide && resume.hidden && !spoken) return;
   const w = f && dawnWard(campaignHome());
   const live = state.started && !state.dead && !state.talentsPaused && !state.shopOpen && !talking() && !document.hidden;
   const inside = w && !f.left && insideWard(w, player) && !player.voyage && !player.fallT;
@@ -295,15 +434,21 @@ export function updateFirstFlight() {
   wasInside = !!(inside || (w && !f.left && separation(player, w.gate) < 140));
   if (!ending.hidden && (!live || state.time - trail.farewell > 5.6)) ending.hidden = true;
   const creating = el('hud').classList.contains('builder');
-  const active = inside && live && !f.hidden && !creating;
-  const previous = guide?.id;
-  guide = active ? findLesson(w, f) : null;
+  const memory = live && lanternLead();
+  const active = inside && live && !f.hidden && !memory;
+  const previous = guide && narration();
+  guide = active && (!creating || story().on.ember2) ? findLesson(w, f, creating) : null;
+  const wood = guide?.id === 'timber' || guide?.id === 'repair';
+  if (creating && !wood) guide = null;
+  el('hud').classList.toggle('larkWood', wood);
   if (guide?.id === 'wake' && !heard.has('wake') && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
     trail.wake = state.time;
     trail.fire = w.fire;
   }
-  trail.guiding = !!guide;
-  trail.target = guide?.target;
+  // Let the projections carry their own markers. A following bird can hide a moving target.
+  const leadToCart = memory && inside && !f.hidden && !localSlot.patrol;
+  trail.guiding = !!guide || !!leadToCart;
+  trail.target = leadToCart ? lanternTarget() : guide?.target;
   // Keep the real map shortcut beside the directions while the tutorial covers the campaign panel.
   const links = el('destinations');
   const direct = routeLessons.has(guide?.id) && links.childElementCount === 1;
@@ -313,25 +458,29 @@ export function updateFirstFlight() {
     lastHTML = '';
   }
   card.toggleAttribute('hidden', !guide);
-  resume.toggleAttribute('hidden', !(inside && live && f.hidden && !creating));
+  resume.toggleAttribute('hidden', !(inside && live && f.hidden && !creating && !memory));
   el('hud').classList.toggle('guided', !!guide);
   el('hud').classList.toggle('waking', guide?.id === 'wake');
   el('hud').classList.toggle('larkExercise', !!guide && (!!player.flightTest || guide.id === 'fight'));
-  el('hud').classList.toggle('larkCampaign', !!guide && !tracking.id);
+  const teachingLead = routeLessons.has(guide?.id) && tracking.id && tracking.id === campaignLead()?.id;
+  el('hud').classList.toggle('larkCampaign', !!guide && (!tracking.id || teachingLead));
   highlight(guide?.id);
   if (spoken && (!live || (!guide && ending.hidden) || now > spoken.until)) silence();
   if (!guide) return;
   paintCard(f);
+  const cue = narration();
   if (lastQuiet !== f.quiet && spoken) {
     if (f.quiet) hushVoice('lark');
-    else if (lines[guide.id]) narrate(guide.id, false);
+    else if (lines[cue]) narrate(cue, false);
   }
   lastQuiet = f.quiet;
   // Fast learners can trigger several hints within one sentence. Interrupt stale equipment instructions and urgent combat cues.
-  if (guide.id !== previous && spoken && spoken.id !== guide.id) {
-    if (guide.id === 'heal' || guide.id === 'fight' || ['fight', 'gift', 'victory', 'weapon'].includes(spoken.id)) silence();
+  if (cue !== previous && spoken && spoken.id !== cue) {
+    const urgent = ['heal', 'fight', 'hunt', 'power', 'timber', 'repair', 'home'].includes(guide.id);
+    if (urgent || spoken.id.startsWith('power') || ['fight', 'gift', 'victory', 'weapon', 'hunt', 'answer'].includes(spoken.id))
+      silence();
   }
   // At a sprint there is only time for the farewell. The gate line is still available on replay.
   if (guide.id === 'gate' && separation(player, w.gate) < 245) return;
-  if (!spoken && lines[guide.id] && !heard.has(guide.id)) narrate(guide.id, f.quiet);
+  if (!spoken && lines[cue] && !heard.has(cue)) narrate(cue, f.quiet);
 }

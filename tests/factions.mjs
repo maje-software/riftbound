@@ -1,5 +1,5 @@
-// The faction cities, the stories, the gods, the shops, mounts, secrets and rare beasts: every quest is played from start to
-// finish. Needs `npm run dev` and `npm run relay`.
+// The faction cities, the stories, the gods, the shops, mounts, secrets and rare beasts. Play every shared quest from start to
+// finish. patrol.mjs and patrol-pursuit.mjs exercise all six mutually exclusive class stories. Needs `npm run dev` and `npm run relay`.
 //   node tests/factions.mjs [baseUrl] [--relay ws://...] [--only solo|online]
 import puppeteer, { base, relayQuery, runParts, startCampaign, wait } from './browser.mjs';
 
@@ -20,6 +20,8 @@ async function open(b, query) {
   await p.goto(base + query, { waitUntil: 'load' });
   await p.waitForFunction(() => !!window.__riftboundDebug?.peek, { timeout: 60000 });
   await p.evaluate(async () => {
+    const { signalCart } = await import('/src/world/emberwatch.js');
+    const { watchTimber } = await import('/src/world/breakables.js');
     const { findQuest } = await import('/tests/collect.mjs');
     const D = window.__riftboundDebug,
       dt = 1 / 60;
@@ -90,7 +92,21 @@ async function open(b, query) {
               D.interact();
               D.step(dt);
             }
-          else if (s.type === 'talk') {
+          else if (s.type === 'timber') {
+            const tree = watchTimber()[0];
+            H.put(tree.x + 55, tree.y);
+            H.calm();
+            for (let swing = 0; swing < 3 && tree.hp; swing++) {
+              D.act({ type: 'build', op: 'axe', site: tree.id });
+              D.step(dt, 24);
+            }
+          } else if (s.type === 'repair') {
+            const cart = signalCart();
+            H.put(cart.x, cart.y + 30);
+            H.calm();
+            D.interact();
+            D.step(dt);
+          } else if (s.type === 'talk') {
             H.visit(s.who);
             H.say(s.who, 'heard', q.id);
           } else if (s.type === 'slay') {
@@ -230,7 +246,7 @@ async function solo() {
     // is switched off.
     out.shops = Object.keys(P.VENDORS).filter((v) => !P.VENDORS[v].travelling && !P.people.some((p) => p.vendor === v));
     // Both stories and everything on the roads.
-    const all = P.quests.BOOK,
+    const all = P.quests.BOOK.filter((q) => !q.job),
       run = (list) => list.filter((q) => T.quest(q)).length;
     out.roads = [0, all.filter((q) => !q.side).length];
     for (const side of ['sun', 'moon']) {
@@ -253,6 +269,15 @@ async function solo() {
       left = left.filter((q) => (q.needs || []).some((n) => !prog.story.done[n]) || !T.quest(q));
     out.roads[0] = out.roads[1] - left.length;
     out.leftover = left.map((q) => q.id);
+    // An experienced hero can still take the matching class story after the road and faction chapters.
+    // Sending a different class's acceptance directly must have no effect.
+    const patrols = P.quests.BOOK.filter((q) => q.job);
+    const own = patrols.find((q) => q.job === me.classId);
+    T.visit('hale');
+    for (const q of patrols) T.say('hale', 'accept', q.id);
+    out.patrols = patrols.filter((q) => prog.story.on[q.id]).map((q) => q.id);
+    if (patrols.length !== 6 || !own || out.patrols.length !== 1 || out.patrols[0] !== own.id)
+      T.bad.push('Hale offered the wrong class story');
     prog.stable ??= { have: [], use: null, shoes: 0 };
     prog.said ??= {};
     out.mounts = [...prog.stable.have];

@@ -18,17 +18,26 @@ import {
   node,
   taskText,
   quotas,
+  priority,
+  manual,
+  commands,
+  needsSweep,
   knocking,
   addressEnd,
   annihilationLead,
   inAudience,
 } from '../world/helix.js';
-import { helixLoot, salvage } from '../items/helixLoot.js';
+import { hallFloor, rail } from '../world/helixPlans.js';
+import { anchors, nearAnchor, voidMarks, voidHint, exposed } from '../world/voidMarch.js';
+import { awardTreasure } from '../items/gear.js';
+import { districtFind, trialFind } from '../items/raidTreasures.js';
+import { bindShard, helixLoot, salvage } from '../items/helixLoot.js';
 import { vortex, inVortex } from '../world/vortex.js';
 import { breakSeals, breaking, fallLength, ripTime, unmakingTime, endgameTime } from '../world/breach.js';
 import { helixLine, lastWords } from './helixVoice.js';
 import { driveOrison } from './orison.js';
 import { weaponReadout, systems } from '../world/orison.js';
+import { pressure } from './helixDefence.js';
 import { salvo } from './helixArsenal.js';
 import { slots, asPlayer, player, curSlot, state } from '../core/state.js';
 import { freeFlight, previewOrison, NET } from '../core/session.js';
@@ -208,6 +217,8 @@ function site() {
   );
 }
 function hint() {
+  const anchor = nearAnchor();
+  if (anchor >= 0) return voidHint(anchor);
   if (!aboard(player))
     return gap(player, uplink) < 145 ? (h.shields ? 'E · INSPECT THE SHIELD' : 'E · BOARD THE HELIX ENGINE') : '';
   if (h.mode === 'throne' && !curSlot.remote && h.timer >= 1) return 'E · SKIP ADDRESS';
@@ -219,17 +230,38 @@ function hint() {
   }
   if (h.mode === 'lift' && gap(player, elevator()) < 125) return 'E · ASCEND WITH PARTY';
   if (h.mode === 'cleared' && gap(player, elevator()) < 135) return 'E · RETURN TO SKYREACH';
-  if (h.mode === 'trial' && h.hits < quotas.code && roomAt().task === 'code' && gap(player, objective()) < 120)
-    return 'E · TRANSMIT NOTE';
+  const { task } = roomAt();
+  if (h.mode === 'trial' && manual(task) && h.hits < quotas[task] && gap(player, objective()) < 120)
+    return 'E · ' + commands[task].toUpperCase();
   return '';
 }
 function interact() {
   if (!hint()) return;
+  const anchor = nearAnchor();
+  if (anchor >= 0) {
+    const p = h.voidSites[anchor];
+    if (!exposed(p)) return toast(voidHint(anchor));
+    burst(p.x, p.y, '#d78fff', 48);
+    return bindShard(anchor, anchors.length);
+  }
   if (!aboard(player)) return board();
   if (h.mode === 'throne') return finishAddress(roomAt(), living(), true);
   if (gap(player, checkpoint()) < 88 || h.mode === 'cleared') return leave();
   if (h.mode === 'lift') return ascend();
   if (h.mode === 'trial') {
+    const task = roomAt().task;
+    if (task === 'vent') {
+      const p = objective();
+      burst(p.x, p.y, '#ffac48', 65);
+      sound('helix-collapse');
+      for (const e of active())
+        if (gap(e, p) < 305) {
+          e.hp = 0;
+          e.rewarded = true;
+          burst(e.x, e.y, '#ffbe63', 19);
+        }
+    }
+    if (task === 'silence' || task === 'root') h.locks |= 1 << h.target;
     hitPad();
     return;
   }
@@ -239,6 +271,7 @@ function interact() {
     h.locks |= 1 << i;
     sound('helix-shatter');
     announce(h.locks === 3 ? 'FAST LIFT ONLINE' : 'RELAY DISCONNECTED · ONE REMAINS');
+    if (h.locks === 3) for (const s of crew()) asPlayer(s, () => awardTreasure(districtFind[zone().i]));
   } else {
     h.caches |= 1 << (i - 3);
     for (const s of crew()) asPlayer(s, () => salvage(zone().i * 2 + i - 3));
@@ -273,21 +306,45 @@ function hitPad() {
   h.hits++;
   h.held = 0;
   h.target = h.next;
+  if (['root', 'silence'].includes(roomAt().task))
+    for (let i = 0; i < 4 && h.locks & (1 << h.target); i++) h.target = (h.target + 1) % 4;
   h.next = (h.target + 1 + Math.floor(simRng() * 3)) % 4;
 }
 function trialWave(c) {
-  // Ten times the old two-drop population. Lock the count for this cycle when the group enters.
-  h.strength = 20 * (2 + Math.floor(c.deck / 3) + Math.floor(living().length / 2));
+  // An objective ends its own encounter. Most rooms can be won by outmanoeuvring the defenders.
+  const ranks = [
+    [40, 14],
+    [22, 18],
+    [10, 24],
+    [16, 14],
+    [28, 8],
+    [24, 17],
+    [18, 28],
+  ];
+  h.strength = ranks[c.deck][c.index % 3] + 6 * (living().length - 1);
+  h.locks = 0;
   h.remaining = h.reserves = h.strength;
   h.hits = 0;
   h.held = 0;
   h.target = (c.index + h.wave) % 4;
   h.next = (h.target + 1 + Math.floor(simRng() * 3)) % 4;
   h.pulse = 3.1;
+  if (priority(c.task))
+    for (let i = 0; i < 4; i++) {
+      const model = c.task === 'firewall' ? 8 : c.task === 'thaw' ? 9 : 7 + (i % 2);
+      const e = spawn(model, node(c, i));
+      e.relay = i + 1;
+      e.fixed = true;
+      e.name = ['Mirror', 'Stasis core', 'Firewall'][[2, 4, 6].indexOf(c.deck)];
+      e.hp = e.max = e.max * (c.task === 'thaw' ? 2 : 3);
+      e.cool += i * 0.37;
+      h.reserves--;
+    }
 }
 // Replace fallen ranks immediately. The active limit keeps hitboxes and warning lanes legible.
 function reinforce(c, guards, group) {
-  const cap = 10 + h.strength / 10;
+  const cap = [12, 11, 8, 9, 10, 8, 13][c.deck] + Math.min(3, living().length - 1);
+  const guardTypes = ['778', '7789', '887', '7889', '9797', '788', '8978'][c.deck];
   if (!h.reserves || guards.length > cap * 0.6) return;
   const n = Math.min(h.reserves, cap - guards.length);
   const phase = simRng() * Math.PI * 2;
@@ -295,13 +352,14 @@ function reinforce(c, guards, group) {
     const slot = h.strength - h.reserves;
     h.reserves--;
     const angle = phase + (i * Math.PI * 2) / n;
-    let pos = orbit(c, angle, c.r - 95);
+    let pos = orbit(c, angle, rail(c, angle) - 95);
     // Step around the outer rail if somebody is camping this hatch.
     for (let j = 1; j <= 12; j++) {
       if (group.every((s) => gap(s.avatar, pos) > 185) && guards.every((e) => gap(e, pos) > 79)) break;
-      pos = orbit(c, angle + j * 0.21, c.r - (j % 2 ? 170 : 71));
+      const dir = angle + j * 0.21;
+      pos = orbit(c, dir, rail(c, dir) - (j % 2 ? 170 : 71));
     }
-    const e = spawn(7 + ((slot + h.wave + c.deck) % 3), pos);
+    const e = spawn(Number(guardTypes[slot % guardTypes.length]), pos);
     e.face = Math.atan2(c.y - pos.y, c.x - pos.x);
     e.cool = 0.83 + ((i * 0.47) % 2.12);
     e.flank = angle;
@@ -361,50 +419,8 @@ function awaken(c) {
   h.alert = 0;
   if (c.index !== 20) sound('helix-shift');
 }
-function pressure(c) {
-  const a = simRng() * 6.283;
-  const at = objective();
-  function mark(pos, kind, opts) {
-    shape({
-      helix: true,
-      warns: true,
-      x: pos.x,
-      y: pos.y,
-      label: c.name,
-      damage: 4,
-      share: 0.18,
-      delay: 1.48,
-      kind,
-      color: c.color,
-      ...opts,
-    });
-  }
-  switch (c.deck) {
-    case 0:
-      mark(c, 'wave', { speed: 280, width: 44, until: 730, gaps: [a, a + Math.PI], gap: 0.51, lowPulse: true });
-      break;
-    case 1:
-      mark(at, 'pool', { r: 81, lasts: 2.3 });
-      break;
-    case 2:
-      for (const dir of [a, a + Math.PI]) mark(c, 'beam', { a: dir, spin: 1.16, len: 735, half: 28, lasts: 2.3 });
-      break;
-    case 3:
-      for (let j = 0; j < 4; j++) if (j !== h.target) mark(node(c, j), 'circle', { r: 172, delay: 1 + j * 0.26 });
-      break;
-    case 4:
-      mark(c, 'blades', { a, reach: 479, count: 4, radius: 28, spin: 2.1, lasts: 3.1 });
-      break;
-    case 5:
-      mark(at, 'donut', { r0: 144, r: 460 });
-      mark(at, 'circle', { r: 134, delay: 2.34 });
-      break;
-    case 6:
-      mark(c, 'gate', { a, span: 730, reach: 691, half: 25, gap: 117, offset: 70, drift: -133, lasts: 2.61 });
-      break;
-  }
-}
 function trial(c, group, dt) {
+  h.timer += dt;
   const task = c.task,
     at = objective(),
     radius = task === 'escort' ? 158 : 113;
@@ -412,7 +428,7 @@ function trial(c, group, dt) {
   const guards = active();
   reinforce(c, guards, group);
   h.remaining = h.reserves + guards.length;
-  if (task === 'key' && h.hits < quotas.key) {
+  if ((task === 'key' || task === 'plant') && h.hits < quotas[task]) {
     const carrier = group.find((s) => s.id === h.held);
     if (carrier && gap(at, carrier.avatar) < radius) hitPad();
     else if (h.held && !carrier) h.held = 0;
@@ -420,21 +436,36 @@ function trial(c, group, dt) {
       h.held = group.find((s) => gap(at, s.avatar) < radius).id;
       sound('helix-puzzle');
     }
+  } else if (!priority(task) && !manual(task) && h.hits < quotas[task] && touching) {
+    if (task === 'echo' || task === 'rewind')
+      shape({
+        helix: true,
+        warns: true,
+        kind: 'circle',
+        x: at.x,
+        y: at.y,
+        r: 150,
+        delay: 1.85,
+        share: 0.23,
+        label: c.name,
+        color: c.color,
+      });
+    hitPad();
   }
-  if (task !== 'key' && task !== 'code' && h.hits < quotas[task] && touching) hitPad();
   if ((h.pulse -= dt) <= 0) {
-    pressure(c);
+    pressure(c, group);
     h.pulse = 6.5 - c.deck * 0.34;
   }
-  if (h.hits < quotas[task] || h.remaining) return;
+  if (h.hits < quotas[task] || (needsSweep(task) && h.remaining)) return;
+  // Paid once for the objective itself. Debug skips and individual reinforcements carry no loot.
+  for (const s of crew()) asPlayer(s, () => awardTreasure(trialFind[c.deck]));
   finishCycle(c);
 }
 function finishCycle(c) {
   sound('helix-shatter');
   burst(c.x, c.y, c.color, 34);
-  if (++h.wave < 4) return trialWave(c);
   ready(h.step + 1);
-  announce('CHECKPOINT · CROSS THE EAST SPAN');
+  announce('CHECKPOINT · ' + roomAt().name.toUpperCase() + ' OPEN');
 }
 function update(dt) {
   if (h.mode === 'idle') return shield();
@@ -454,7 +485,7 @@ function update(dt) {
   if (h.mode === 'throne') return speak(c, dt, party);
   if (h.mode === 'fall') return finalTurn(c, dt, party);
   const group = party.filter((s) => gap(c, s.avatar) < c.r + 48);
-  if (h.mode === 'ready' && group.some((s) => gap(c, s.avatar) < c.r * 0.66)) awaken(c);
+  if (h.mode === 'ready' && group.some((s) => gap(c, s.avatar) < c.r * (c.task === 'boss' ? 0.66 : 0.55))) awaken(c);
   if (h.mode === 'trial' && group.length) trial(c, group, dt);
   if (h.mode === 'battle') {
     if (!group.length) {
@@ -479,6 +510,7 @@ function update(dt) {
   }
 }
 function walk(e, p, dt, speed) {
+  if (e.relay) return;
   const factor = Math.min(1, (dt * speed * (e.slow > 0 ? 0.56 : 1)) / (gap(e, p) || 1));
   const x = e.x + (p.x - e.x) * factor,
     y = e.y + (p.y - e.y) * factor;
@@ -551,7 +583,7 @@ function act(e, dt) {
     e.rush -= dt;
     if (e.rush <= 0) {
       const dest = orbit(e, e.heading, 785);
-      e.dashTo = gap(c, dest) < c.r - 85 ? dest : c;
+      e.dashTo = hallFloor(c, dest, 85) ? dest : c;
       e.jet = 0.48;
     }
   }
@@ -582,7 +614,7 @@ function act(e, dt) {
     // Riveters surround the target while snipers and repair units keep separate firing lanes.
     const range = [102, 320, 408][e.model - 7];
     const post = orbit(p, e.flank + 0.25 * Math.sin(e.anim + e.seed), range);
-    const destination = gap(c, post) < c.r - 44 ? post : orbit(p, Math.atan2(c.y - p.y, c.x - p.x), range * 0.76);
+    const destination = hallFloor(c, post, 44) ? post : orbit(p, Math.atan2(c.y - p.y, c.x - p.x), range * 0.76);
     if (gap(destination, e) > 8 && !(e.impact > e.anim)) walk(e, destination, dt, e.model === 7 ? 209 : 177);
   } else if (d > (e.model === 7 ? 98 : e.boss ? 230 : 351)) walk(e, p, dt, e.boss ? 91 : 155);
   if ((e.cool -= dt) > 0) return;
@@ -626,6 +658,14 @@ function kill(e) {
     sound('helix-shatter');
     if (!h.shields) say('shield');
     return;
+  }
+  if (e.relay && h.mode === 'trial' && !(h.locks & (1 << (e.relay - 1)))) {
+    h.locks |= 1 << (e.relay - 1);
+    hitPad();
+    if (roomAt().task === 'thaw') {
+      const drone = spawn(7, e);
+      drone.flank = (e.relay * Math.PI) / 2;
+    }
   }
   if (!e.boss) return;
   const twin = active().find((q) => q.boss);
@@ -711,7 +751,6 @@ export function debugHelix({ id, at, final }) {
     if (!aboard(player) || h.mode !== 'trial') return report('Enter an active Helix trial first.');
     clearMachines();
     finishCycle(roomAt());
-    if (h.mode === 'trial') return report('Cycle ' + h.wave + ' of 4 complete.');
   } else if (id === 'ending' || id === 'throne' || id === 'replay') {
     if (curSlot.remote) return report('Only the host can move the raid.');
     if (h.mode === 'fall' || h.mode === 'throne') return report('Wait for the cinematic to finish.');
@@ -801,6 +840,7 @@ export const helixFight = {
   marks() {
     if (!aboard(player))
       return [
+        ...voidMarks(),
         [uplink.x, uplink.y, '#88ffff', 6, '!', 'The Helix Engine'],
         ...pylons.filter((_, i) => h.shields & (1 << i)).map((p) => [p.x, p.y, '#ff5577', 4]),
       ];

@@ -65,7 +65,9 @@ task is done, so that nobody talks about a problem that the player has already s
 
 ## First Light field notes
 
-Hale keeps a fire burning at Emberwatch so that newcomers survive their first night. Sorrel gives travellers a way to hear both cities before they choose. The people who once tended the old keep now work out of Hearthmere. Their expeditions run alongside the eight chapters.
+Hale keeps a fire burning at Emberwatch so that newcomers survive their first night. Her husband marked his patrol cart with a red feather. When the player mends its signal basket, the north wall answers. The light means someone on the patrol is alive. Hale gives the player her old lantern. Sorrel gives travellers a way to hear both cities before they choose. The people who once tended the old keep now work out of Hearthmere. Their expeditions run alongside the eight chapters.
+
+The [six accounts of the retreat](src/quests/book/patrol.js) can all be true at once. The cart lantern caught a memory of a single night. Its figures cannot be killed or looted. The cook’s boy Kit held the road, the courier stole a map, the smith finished the floodgate key and the wheelwright was framed for signalling the raiders. Two sisters, Bess and Orra, left one letter for their father. A scout named Fen needs a certain rhythm to steady her heart. Hale remembers what the player brought back. The lantern’s light can repeat past events. It gives no answers about the afterlife.
 
 - Nels is owed a tide clock. Above Briarfall, Flint and Orla guard the machinery that keeps the debt unpaid.
 - Oren looks for signs of the Rift below ground, in fallen stars and above the clouds. The last trail takes flight.

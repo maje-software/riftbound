@@ -3,8 +3,8 @@ import { worldSeed } from '../core/seed.js';
 import { stores, MAT, ROW } from './earthworks.js';
 
 export const plans = {
-  axe: ['Gather', 'Hold on a tree or supply crate for timber. Break urns for stone.'],
-  pick: ['Mine', 'Hold to quarry rocks, dig down or tunnel through underground walls.'],
+  axe: ['Gather', 'Hold on timber or rock to harvest. Break crates and urns.'],
+  pick: ['Mine', 'Quarry rock or dig for ore. Hold to dig deeper.'],
   fill: ['Raise', 'Add one layer of earth. Build steps or fill a pit.', { soil: 1 }],
   rake: ['Level', 'Restore the original grade, one layer at a time.'],
   remove: ['Salvage', 'Recover the roof, then furniture or walls, then the floor. Full refund.'],

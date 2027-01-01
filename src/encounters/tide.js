@@ -58,7 +58,7 @@ import {
 import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { statTotals, gainXp, killXp, progress } from '../player/progress.js';
-import { grantPattern, addRelic, bossFell, dropRelic } from '../items/gear.js';
+import { awardTreasure, grantPattern, addRelic, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { watchPlayers, ahead } from './predict.js';
@@ -607,6 +607,7 @@ function kill(e) {
   }
   if (e.index === 1) clearGyre();
   const pay = () => {
+    if (e.index < 0) awardTreasure('brineWatch', e);
     killXp(e, e.index < 0 ? 3 : 28);
     grantCurrency('coin', e.index < 0 ? 1 : 14);
   };
@@ -630,7 +631,7 @@ function kill(e) {
     forEachInside('rift', () => {
       const id = 'crown' + e.index,
         b = progress().bosses;
-      if (b.includes(id)) return;
+      if (b.includes(id)) return awardTreasure(id, e);
       b.push(id);
       dropRelic(e, [keelguard, gyreSignet, coralOath][e.index], 'Rare');
     });
@@ -652,7 +653,10 @@ function kill(e) {
   announce(s.text.toUpperCase());
   if (e.index < 3) return;
   forEachInside('rift', () => {
-    if (!bossFell('nhal')) return grantCurrency('frostCrystal', 5);
+    if (!bossFell('nhal')) {
+      awardTreasure('nhal', e);
+      return grantCurrency('frostCrystal', 5);
+    }
     const pearl = dropRelic(e, hollowPearl, 'Epic');
     pearl.name = 'The Hollow Pearl';
     toast('EPIC · THE HOLLOW PEARL');
@@ -723,6 +727,7 @@ function deepKill(e, d) {
     asPlayer(s, () => {
       killXp({ x: player.x, y: player.y, level: e.level }, boss ? 620 : 16, boss ? 0.8 : 0.2);
       if (!boss) {
+        awardTreasure({ shark: 'deepShark', eel: 'deepEel', bell: 'deepBell' }[e.kind]);
         grantCurrency('coin', 18);
         gameSfx('sea-fall');
         return;
@@ -730,6 +735,7 @@ function deepKill(e, d) {
       const p = progress();
       gameSfx('sea-defeat');
       if (p.drownedStar) {
+        awardTreasure('vhoruun');
         grantCurrency('coin', 120);
         toast('VHORUUN FALLS · 120 GOLD');
         return;

@@ -6,7 +6,7 @@ import { alivePlayers, nearestAlive, scaleFor } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, slots } from '../core/state.js';
 import { encounterActive, fightBusyToast } from './rules.js';
-import { dropRelic } from '../items/gear.js';
+import { awardTreasure, dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { receiveHealing } from '../player/healing.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
@@ -135,6 +135,8 @@ function reward(w) {
     const loot = dropRelic(arena, prizes[(cycle - 1) % prizes.length], tier);
     toast('CHAMPION FALLEN · ' + loot.name.toUpperCase());
   } else toast('WAVE ' + w + ' CLEARED · CHOOSE A BOON');
+  // In later cycles Veyr brings escorts. A duel pays only after the whole formation falls.
+  awardTreasure(isDuel(w) ? 'veyr' : 'blackCourt', arena);
 }
 function updateArena(dt) {
   if (arena.state === 'idle') return;

@@ -1,4 +1,5 @@
 // Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { forge as featherForge, kestrel, tower as bellTower, landing as southWinch } from '../world/kestrel.js';
 import { eachTile, landmarks, TILE } from '../world/earthworks.js';
 import { wards } from '../world/dawnGate.js';
 import { campaignHome } from '../world/homelands.js';
@@ -416,7 +417,10 @@ function markPlaces({ g, scale, small, chart, pocket, put }) {
         colour = progress().waypoints.includes(p.id) ? '#8dffe0' : '#8a93a0';
       put(p.x, p.y, p.name, (x, y) => diamond(g, x, y, size, colour), { waypoint: p.id });
     }
+  if (chart === 'deep') mark(featherForge, 'Feather Forge', '⚒', kestrel.forge ? '#ffba63' : '#cfbd9f', 14);
   if (chart === 'ground') {
+    mark(bellTower, 'Kestrel Bell', '♢', kestrel.bell ? '#8dffe0' : '#ffd37f', 16);
+    if (scale > 0.035) mark(southWinch, kestrel.lift ? 'Kestrel lift' : 'South winch', '↕', '#ffda87', 13);
     if (scale > 0.04) for (const c of banditCamps) if (!c.fort) mark(c, 'Red Sash camp', '⚔', '#ff6758', 13);
     if (scale > 0.05) for (const t of traders) mark(t, t.name + ' · trader', '◈', '#ffd477', 13);
     // Shopkeepers and priests, when one looks closely enough.

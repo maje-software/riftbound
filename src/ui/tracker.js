@@ -1,4 +1,9 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
+import { huntDirection, caravanDirection } from '../world/huntingRoad.js';
+import { courtDirection } from '../world/courtRoad.js';
+import { courtLead, expeditionLead, nearbyStone, passageHint, dungeonReward } from './expedition.js';
+import { bellQuarry } from '../world/bellSite.js';
+import { bellDestination, bellDirection } from '../world/kestrelRoad.js';
 import { watchTarget } from '../quests/patrol.js';
 import { safe } from './html.js';
 import { campaignHome, ferries } from '../world/homelands.js';
@@ -12,8 +17,8 @@ import { halls as lower, mouths, veins } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
 import { warrenGate } from '../world/warren.js';
 import { signalCart } from '../world/emberwatch.js';
-import { hearthDirection } from '../world/hearthRoad.js';
-import { dawnWard, insideWard } from '../world/dawnGate.js';
+import { hearthDirection, stableDirection } from '../world/hearthRoad.js';
+import { dawnWard, insideWard, throughGate } from '../world/dawnGate.js';
 import { watchTree } from '../world/breakables.js';
 import { chartKey } from '../core/scout.js';
 import { player } from '../core/state.js';
@@ -24,6 +29,8 @@ import {
   BOOK,
   huntTarget,
   questById,
+  questRelic,
+  ready,
   rewardText,
   stepOf,
   story,
@@ -63,7 +70,28 @@ export function campaignLead() {
 // The atlas still marks the quest giver. The compass and its dashed line use the same road ahead.
 export function roadDirection(at) {
   if (!at || layerOf(player.y) !== 'ground' || pocketAt(player.x, player.y)) return;
+  const tip = nearbyStone(at);
+  if (tip) return tip;
+  if (at.giver === 'tavi') return caravanDirection(player, at);
+  if (at.task === 'horse2' || at.task === 'secondmoon') return huntDirection(player, at);
+  if (at.task === 'dawn1' || at.task === 'veil1') return courtDirection(player, at);
+  if (at.bell) return bellDirection(player, at, false, progress().ringer);
+  if (at.task === 'kestrel') return bellDirection(player, at, ready(questById('kestrel')), progress().ringer, bellQuarry());
   if (at.task === 'ember3') return hearthDirection(player, at, dawnWard('ember')?.gate);
+  if (at.giver === 'dunstan' || at.task === 'horse1') return stableDirection(player, at);
+  if (['strand', 'toll', 'briar', 'warren', 'foundry'].includes(at.task) || at.giver === 'nels') {
+    const aim = throughGate(player, at);
+    if (aim !== at)
+      return {
+        aim,
+        points: [aim],
+        start: 0,
+        stride: 1,
+        name: 'Dawn Gate',
+        metres: Math.round(distance(aim) / 10),
+        leg: 'ferryGate',
+      };
+  }
   if (!at.post) return;
   const points = spineRoute(player, at, !watch.open);
   if (!points.length) return;
@@ -151,7 +179,11 @@ const preyNear = (fits) => nearest(enemies, 10, (e) => e.hp > 0 && !e.friend && 
 function huntingGround({ match, at }) {
   if (match === 'soldier') {
     const live = preyNear((e) => e.kind === 'soldier' && e.side !== progress().war?.side);
-    return live.length ? live : BANNERS;
+    if (live.length) return live;
+    const side = progress().war?.side;
+    const targets = PLACES.banner();
+    // A guest may see only nearby actors. Follow their army's advance to the first contested flag.
+    return [side === 'moon' ? targets.at(-1) || BANNERS[0] : targets[0] || BANNERS.at(-1)];
   }
   const live = preyNear((e) => huntTarget(match, e));
   if (live.length) return live;
@@ -162,6 +194,7 @@ function huntingGround({ match, at }) {
 }
 // The places of the step s of a quest, or of its giver once everything is done.
 function locate(q, s, items) {
+  if (q.id === 'kestrel') return [bellDestination(player, progress().ringer, !s, personById(q.giver))];
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
   if (s.type === 'watch') return [watchTarget(signalCart())];
   if (s.type === 'timber') return [watchTree()];
@@ -204,17 +237,24 @@ export function records(force = false) {
   tracking.records = activeQuests().map((q, i) => {
     const s = stepOf(q),
       a = story().on[q.id],
-      points = Array.from(
-        new Map(
-          locate(q, s, items)
-            .filter(Boolean)
-            .map(chartTarget)
-            .map((o) => [o.x + '-' + o.y, o]),
-        ).values(),
-      ).sort((a, b) => distance(a) - distance(b));
-    const text = s
-      ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
-      : 'Return to ' + personById(q.giver).name;
+      room = passageHint(q),
+      points = room
+        ? [room.target]
+        : Array.from(
+            new Map(
+              locate(q, s, items)
+                .filter(Boolean)
+                .map(chartTarget)
+                .map((o) => [o.x + '-' + o.y, o]),
+            ).values(),
+          ).sort((a, b) => distance(a) - distance(b));
+    const text = room
+      ? room.text
+      : q.id === 'kestrel' && layerOf(player.y) === 'deep'
+        ? 'Reach the Feather Forge and climb the ladder to the bell.'
+        : s
+          ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
+          : 'Return to ' + personById(q.giver).name;
     return { q, s, points, text, have: a.have, num: i + 1, target: points[0], active: tracking.id === q.id };
   });
   if (tracking.id && !tracking.records.some((r) => r.active)) tracking.id = '';
@@ -232,6 +272,10 @@ export function markGiver(id, pin) {
   pin.at = { x, y, name, giver: id };
 }
 export function follow(pin) {
+  if (pin.at?.bell) {
+    const target = bellDestination(player, progress().ringer, false);
+    Object.assign(pin.at, { x: target.x, y: target.y });
+  }
   if (pin.at?.payroll) {
     const target = signalCart();
     if (!target || progress().hunts?.paid) pin.at = null;
@@ -271,11 +315,13 @@ export function taskBook() {
   // Keep every unlocked lead accessible, even when the suggested route is much shorter.
   const here = pocketAt(player.x, player.y);
   const campaign = offered.includes(lead) ? [lead] : [];
+  const trail = [expeditionLead(), courtLead()].filter((q) => q && offered.includes(q));
   const local = offered
     .filter((q) => {
       const giver = personById(q.giver);
       return (
         q !== lead &&
+        !trail.includes(q) &&
         !q.prologue &&
         (q.level || 1) <= player.level + 2 &&
         !otherLayer(player, giver) &&
@@ -284,8 +330,14 @@ export function taskBook() {
       );
     })
     .slice(0, 3);
-  const more = offered.filter((q) => q !== lead && !local.includes(q));
-  const open = [...list.map((r) => r.q), ...campaign, ...local, ...more];
+  // Tavi also offers a level 60 contract. Proximity alone makes it the default after the Glasswing.
+  if (!list.length && !campaign.length && !trail.length && !local.length && story().done.ember3) {
+    const choices = offered.filter((q) => !q.prologue && q.level <= player.level + 2);
+    const current = choices.filter((q) => q.level >= player.level - 3);
+    trail.push(...(current.length ? current : choices).slice(0, 2));
+  }
+  const more = offered.filter((q) => q !== lead && !trail.includes(q) && !local.includes(q));
+  const open = [...list.map((r) => r.q), ...campaign, ...trail, ...local, ...more];
   const q = open.find((q) => q.id === selected) || list.find((r) => r.active)?.q || open[0];
   const button = (choice, mark, detail) =>
     '<button data-book="' +
@@ -312,10 +364,16 @@ export function taskBook() {
       .map((r) => button(r.q, r.num, r.active ? 'Tracking' : r.s ? (r.target ? zone(r.target) : 'Hunting') : 'Ready to return'))
       .join('') +
     (campaign.length ? '<h4>Next chapter</h4>' + offer(lead) : '') +
+    (trail.length ? '<h4>Expeditions</h4>' + trail.map(offer).join('') : '') +
     (local.length ? '<h4>Nearby</h4>' + local.map(offer).join('') : '') +
     (more.length
-      ? '<details class="worldLeads"' + (more.includes(q) ? ' open' : '') + '><summary>Wider world · ' +
-        more.length + '</summary>' + more.map(offer).join('') + '</details>'
+      ? '<details class="worldLeads"' +
+        (more.includes(q) ? ' open' : '') +
+        '><summary>Wider world · ' +
+        more.length +
+        '</summary>' +
+        more.map(offer).join('') +
+        '</details>'
       : '') +
     (!open.length ? '<p>All known quests complete.</p>' : '') +
     '</div>';
@@ -331,7 +389,7 @@ export function taskBook() {
       (place?.name?.startsWith('Ferry to ') ? place.name + ' · ' : '') +
       (rec ? rec.text : 'Speak to ' + giver.name + ' to take this quest.');
     const stage = rec && rec.s ? story().on[q.id].step + 1 : null;
-    const prize = q.reward.relic;
+    const prize = q.reward.relic && questRelic(q);
     const actions = rec
       ? '<button data-track="' +
         q.id +
@@ -359,9 +417,9 @@ export function taskBook() {
       '</p>' +
       '<h5>Rewards</h5><div class="rewards">' +
       icon(14) +
-      (prize ? itemArt({ equipSlot: prize[0], rarity: prize[2], name: prize[1] }) : '') +
+      (prize ? itemArt(prize) : '') +
       '<b>' +
-      safe(rewardText(q.reward, q.id)) +
+      safe(rewardText(q.reward, q.id) + dungeonReward(q)) +
       '</b></div><div class="questActions">' +
       actions +
       '</div></div>';

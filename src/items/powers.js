@@ -1,4 +1,5 @@
 // A single definition drives the hit counter, impact art, and the description shown in equipment panels.
+import { kestrelPlans } from './kestrelPlans.js';
 export const recovery = 2;
 const effects = {
   guard: 'gain an 8% health barrier for 4s',
@@ -51,3 +52,25 @@ const legends = new Map([
   ['Seraphel’s Last Tooth', power('Solar Flare', 6, 65, 'rush', 'unburnt')],
 ]);
 export const legendaryPower = (it) => (it?.rarity === 'Legendary' ? legends.get(it.name) : undefined);
+
+// Affix counters use object identity. All copies of the same plan share one entry, including an off-hand dagger.
+const chimes = new Map();
+for (const [name, plan] of kestrelPlans) {
+  const { every, bonus } = plan.power;
+  chimes.set(name, {
+    ...plan.power,
+    style: 'kestrel',
+    text:
+      plan.power.name +
+      ' · Every ' +
+      every +
+      ' hits, deal +' +
+      bonus +
+      '% damage and ' +
+      plan.result +
+      '. ' +
+      recovery +
+      's cooldown.',
+  });
+}
+export const itemPower = (it) => (it?.rarity === 'Rare' ? chimes.get(it.name) : legendaryPower(it));

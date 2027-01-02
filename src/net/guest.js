@@ -1,4 +1,6 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import { readKestrel } from '../world/kestrel.js';
+import { carryRider } from '../player/cable.js';
 import { pilotKeys } from '../world/navigation.js';
 import { shaftKeys } from '../world/shafts.js';
 import { LAND_TIME, advanceShaft, SPLASH_ALT } from '../world/air.js';
@@ -288,6 +290,7 @@ function netGuestApply(m) {
   const now = performance.now();
   state.started = m.st;
   state.ritualRetryAt = m.rr;
+  if (m.kestrel) readKestrel(m.kestrel);
   if (m.works) {
     restoreWorks(m.works, false);
     if (m.works.cells.length || m.works.reset) for (const s of slots) syncSupport(s.avatar);
@@ -429,7 +432,7 @@ function leap() {
 }
 // Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.
 function guestAction(a) {
-  if (stopped(a.type)) return;
+  if (stopped(a.type) || (player.cable && a.type !== 'menuPause')) return;
   if (a.type === 'moveTo') {
     state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
     return;
@@ -486,7 +489,8 @@ export function guestUpdate(dt) {
   if (!state.started) return;
   if (!state.dead) {
     tickPlayerTimers(dt);
-    updateLocalPlayer(dt);
+    if (player.cable) carryRider();
+    else updateLocalPlayer(dt);
     if (isTrial(player.x, player.y, 2) || upper(player.surfaceId)) {
       const last = via.at(-1);
       if (!last || last[0] !== player.x || last[1] !== player.y) via.push([player.x, player.y]);

@@ -1,4 +1,5 @@
 // Side chamber actions are owned by the host. Their bits travel in the same shared state as bridge progress.
+import { discoverPassage } from './firstJourney.js';
 import { activated, openTo, wings } from '../world/annexes.js';
 import { gameSfx, burst, toast } from '../core/events.js';
 import { player } from '../core/state.js';
@@ -41,6 +42,7 @@ export function sideAction(key, run, each) {
   };
   burst(b.x, b.y, '#9cffed', 29);
   each(() => {
+    discoverPassage(key, b);
     if (b.use === 'rest') receiveHealing(Math.ceil(player.max * 0.3));
     gameSfx('heal');
     toast(message[b.use]);

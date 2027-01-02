@@ -71,10 +71,23 @@ const THINGS = {
     shape('#3a2624', [-10, 6], [-7, -8], [4, -11], [11, 0], [7, 8]);
     shape('#ff9a4c', [-4, 4], [-1, -5], [4, 0], [2, 5]);
   },
-  apple() {
-    oval(-4, 0, 7, 7, '#a8c84a');
-    oval(5, 2, 6, 6, '#c9523a');
-    line('#5a3a1c', 2, [-4, -6], [-2, -12]);
+  apple(t) {
+    // A single windfall with a split crown, turned leaf and a moving glint.
+    line('#422330', 3, [0, -3], [-1, -11], [2, -16]);
+    shape('#293128', [0, -11], [6, -17], [14, -16], [9, -10], [3, -9]);
+    shape('#c8e454', [2, -11], [6, -16], [12, -15]);
+    for (const side of [-1, 1]) {
+      oval(side * 4, 0, 8, 10, '#401f30', side * 0.34);
+      oval(side * 4, -1, 6.5, 8.5, '#b72d3a', side * 0.34);
+      oval(side * 4, -3, 6, 5.5, '#f4553d');
+    }
+    oval(0, 0, 4, 7, '#e73a32');
+    oval(-6, -5, 3, 1.6, '#fff5ad', -0.64);
+    const glint = Math.max(0, Math.sin(t * 3));
+    if (glint > 0) {
+      oval(-7, -6, 6 * glint, 0.8, '#fffadd');
+      oval(-7, -6, 0.8, 7 * glint, '#fffadd');
+    }
   },
   mote(t) {
     for (let i = 0; i < 3; i++) oval(Math.cos(t * 2 + i * 2.1) * 9, Math.sin(t * 2 + i * 2.1) * 6, 3.6, 3.6, '#fff6d0');

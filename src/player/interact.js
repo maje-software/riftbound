@@ -1,4 +1,5 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { bellHere, bellHint, readBell } from './kestrel.js';
 import { hunts } from '../items/hunts.js';
 import { grantCurrency } from '../items/loot.js';
 import { signalCart } from '../world/emberwatch.js';
@@ -23,7 +24,7 @@ import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
 import { exposed, nearAnchor } from '../world/voidMarch.js';
 import { helix } from '../world/helix.js';
-import { lightSignal, nearThing, patrolPrompt, pickThing, repairSite, usePatrol } from '../quests/journey.js';
+import { lightSignal, nearThing, patrolPrompt, pickThing, repairSite, stepOf, usePatrol } from '../quests/journey.js';
 
 // The same cow counts as a new friend again after as long as a god waits between two prayers.
 const FRIENDS_FOR = 240,
@@ -104,12 +105,17 @@ const USES = [
       toast('TITLE · ' + hunts.bandits.title.toUpperCase() + ' · +' + hunts.bandits.gold + ' GOLD');
     },
   },
-  { find: () => nearThing(), hint: () => 'E · TAKE IT', use: (thing) => pickThing(thing) },
+  {
+    find: () => nearThing(),
+    hint: (thing) => 'E · TAKE ' + (stepOf(thing.q)?.pickup || 'it').toUpperCase(),
+    use: (thing) => pickThing(thing),
+  },
   {
     find: () => nearbyLantern(),
     hint: (post) => 'E · LIGHT THE LANTERN OF ' + lanternNames[post.index].toUpperCase(),
     use: lightLantern,
   },
+  { find: () => bellHere(), hint: (key) => bellHint(key), use: (key) => readBell(key) },
   fittingUse,
   // A warden drops loot on its own shard. Bind it while the window is open, then take the loot.
   {

@@ -1,4 +1,5 @@
 // The Drowned Belfry. A shared courtyard, twin wardens, then the keeper's alternating peals.
+import { firstClear } from './firstJourney.js';
 import { BELL_WEAKENS, sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
 import { simRng } from '../core/seed.js';
@@ -168,6 +169,7 @@ function kill(e) {
     const gold = grantCurrency('coin', last ? 14 : 4);
     if (!last) return awardTreasure(e.role === 0 ? 'ferrySteps' : 'splitChime', e);
     const first = bossFell('belfry');
+    if (first) firstClear('belfry');
     const p = progress();
     p.bellRuns = (p.bellRuns || 0) + 1;
     if (!p.bellWon && (p.bellRuns >= 20 || simRng() < 0.03)) {

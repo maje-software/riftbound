@@ -70,6 +70,7 @@ export const EXPEDITIONS = [
         spread: 440,
         count: 4,
         look: 'mote',
+        pickup: 'lens fragment',
         text: 'Collect four lens fragments east of Tavi',
       },
     ],
@@ -88,6 +89,12 @@ export const EXPEDITIONS = [
     steps: [{ type: 'kill', match: 'reach', count: 5, at: [21440, 14620], text: 'Defeat five enemies in Moonglass Reach' }],
     outro: ['That buys us a little time. I can see the old observatory now. There’s a light moving in the tower.'],
     reward: { xp: 48, coin: 23, relic: ['offhand', 'Tavi’s Polished Lens', 'Rare'] },
+    carry: {
+      equipSlot: 'neck',
+      icon: '◇',
+      stats: { damage: 2, crit: 2, haste: 2 },
+      lore: 'Tavi threaded the lens on a silver chain. The moon in the glass follows your heartbeat.',
+    },
   },
   {
     id: 'secondmoon',
@@ -97,12 +104,13 @@ export const EXPEDITIONS = [
     giver: 'tavi',
     intro: [
       'Our old watchman wound the great lens every night for forty years. When he died we left the key in the lock.',
-      'Follow the road east. Stop the watchman. If he calls you by name, keep walking.',
+      'Cross the southern bridge and ride through Rookfall Pass. Turn north to the observatory. Stop the watchman. If he calls you by name, keep walking.',
     ],
     steps: [{ type: 'slay', foe: 'lenskeeper', at: [23660, 15040], text: 'Defeat Orris at the eastern observatory' }],
     outro: [
       'There. One moon. I can find my way home with that.',
-      'Take the glasswing. She knows the road better than either of us. And show the smith this lens. There are six patterns etched around the rim.',
+      'Take the glasswing. And show the smith this lens. There are six patterns etched around the rim.',
+      'A crane brought me the winding key from Ashguard. It left a strand of blue silk in my hand. If you find out why the post stopped, write to me.',
     ],
     reward: { xp: 80, coin: 38, mount: 'glasswing', title: 'Keeper of the Night' },
   },

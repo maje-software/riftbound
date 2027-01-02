@@ -4,7 +4,7 @@ import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'orison-42';
+  return 'orison-43';
 }
 
 // Why the relay turns somebody away, in words.

@@ -1,4 +1,7 @@
 // Turns simulation events into toasts, sounds, particles and panel refreshes.
+import { pin } from '../render/minimap.js';
+import { records, showTarget } from './tracker.js';
+import { bellDestination } from '../world/kestrelRoad.js';
 import { confirmHit } from '../render/pointer.js';
 import { workImpact } from '../render/homestead.js';
 import { castOff } from '../render/voyage.js';
@@ -169,7 +172,15 @@ function applyUiChange(what) {
     hideTooltip();
     document.getElementById('talents').style.display = 'none';
   } else if (what === 'rareFind' && (frontTab === 'hunts' || frontTab === 'quests')) renderFrontPanel();
-  else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
+  else if (what === 'bellRoute') {
+    const task = records(true).find((r) => r.q.id === 'kestrel' && r.s);
+    if (task) showTarget(task, pin);
+    else {
+      showTarget(null, pin);
+      const target = bellDestination(player, localSlot.progress.ringer, false);
+      pin.at = { x: target.x, y: target.y, name: 'Kestrel Bell', bell: true };
+    }
+  } else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
   else if (what === 'frontClose') closeFrontPanel(false);
 }
 function onDeath() {

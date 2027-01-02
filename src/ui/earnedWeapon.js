@@ -1,4 +1,5 @@
 // The turn-in and the follow-up job are independent. Only offer an actual item the host has delivered.
+import { kestrelWeapon } from '../items/kestrelPlans.js';
 import { bag, gear, player, state } from '../core/state.js';
 import { BAG_LIMIT } from '../core/validation.js';
 import { queueAction } from '../core/actions.js';
@@ -17,8 +18,8 @@ function fits(it, target) {
 }
 export const canEquipReward = (name) => bag.some((it) => it.name === name && fits(it));
 
-export function showWeapon(details, { id, held, stats: awarded }) {
-  const prize = firstWeapon();
+export function showWeapon(details, { id, held, stats: awarded, kestrel }) {
+  const prize = kestrel ? kestrelWeapon(player.classId) : firstWeapon();
   details.innerHTML = `<h3 aria-live="polite"></h3>
     <div class="questWeapon earnedWeapon"><span></span><strong></strong></div>`;
   const status = details.querySelector('h3');
@@ -32,7 +33,7 @@ export function showWeapon(details, { id, held, stats: awarded }) {
   button.dataset.equipReward = '';
   button.setAttribute('aria-label', 'Equip ' + prize.name + ' in your main hand');
   row.append(button);
-  const eligible = (it) => (!gear.mainhand || gear.mainhand.id?.startsWith('gear_origin_')) && fits(it, 'mainhand');
+  const eligible = (it) => (kestrel || !gear.mainhand || gear.mainhand.id?.startsWith('gear_origin_')) && fits(it, 'mainhand');
   let pending = 0,
     next = 0,
     previous;

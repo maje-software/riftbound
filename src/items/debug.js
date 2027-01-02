@@ -1,6 +1,6 @@
 // Testing catalogue. Only local recipe IDs cross the wire, never stats, quantities or a target player.
 import { treasures, treasureItem } from './treasures.js';
-import { bag, newPlayerTemplate, player, state } from '../core/state.js';
+import { bag, gear, newPlayerTemplate, player, state } from '../core/state.js';
 import { BAG_LIMIT } from '../core/validation.js';
 import { emit, uiChanged } from '../core/events.js';
 import { trimTalents } from '../player/talents.js';
@@ -19,7 +19,7 @@ import { relics as dungeon } from '../encounters/dungeon.js';
 import { relics as refuges } from '../encounters/refuges.js';
 import { PRIZES as dragons } from '../encounters/wyrm.js';
 import { LIGHT_LOOT } from '../encounters/maw.js';
-import { ORRERY } from '../encounters/warren.js';
+import { warrenRelic } from '../encounters/warren.js';
 import { eyeOfNight, tidePearl } from './prizes.js';
 import { cacheRelics, engineRelics, voidRelic } from './helixLoot.js';
 import { tongue } from '../encounters/gravemaw.js';
@@ -30,12 +30,15 @@ import { addRelic, grantPattern, equipGeneratedSet, equipmentBases, namedRelics,
 import { collectLoot, grantCurrency, lootItems, pickupGold } from './loot.js';
 import { moonPool, patternsFor } from './reach.js';
 import { pattern, orderSlots } from './regalia.js';
-import { spareKnife } from './loadout.js';
+import { spareKnife, twoHanded } from './loadout.js';
 import { relicName } from './identities.js';
 import { ABYSS, tierSets, greatWeapons } from './sets.js';
 import { giveTonic, TONICS } from './tonics.js';
+import { kestrelWeapon } from './kestrelPlans.js';
 import { VENDORS } from './vendors.js';
 
+// Off-hand keepsakes change slot when the hero changes class or equips a two-handed weapon.
+export const debugProfile = () => player.classId + '/' + twoHanded(gear.mainhand);
 let catalogue;
 export function debugItems() {
   if (catalogue) return catalogue;
@@ -43,6 +46,22 @@ export function debugItems() {
   function add(item, source, give, group = item.equipSlot, can) {
     const id = [group, item.name, item.rarity || ''].join('/');
     list.set(id, { id, item, source, give, group, can });
+  }
+  // Keep the original recipe ID across hosts and guests. Resolve the displayed slot for the current hero.
+  function keepsake(preview, source) {
+    const { name, rarity } = preview();
+    const id = ['offhand', name, rarity].join('/');
+    list.set(id, {
+      id,
+      source,
+      get item() {
+        return preview();
+      },
+      get group() {
+        return preview().equipSlot;
+      },
+      give: () => addRelic(preview(), rarity),
+    });
   }
   function fixed(base, rarity, source) {
     add({ ...base, rarity }, source, () => grantPattern(base, rarity));
@@ -62,6 +81,7 @@ export function debugItems() {
       origin.name,
     );
     fixed(firstWeapon(origin), 'Common', origin.name);
+    fixed(kestrelWeapon(id), 'Rare', 'Kestrel Bell · ' + origin.name);
     for (const slot of orderSlots) {
       const base = pattern(id, slot);
       fixed(base, base.rarity, origin.name);
@@ -79,7 +99,10 @@ export function debugItems() {
   for (const w of weapons) rolled(weaponBase(w), w.rarity, 'Armoury');
   for (const w of new Set([...patternsFor(), ...patternsFor('ranger')]))
     fixed({ ...w, lore: 'A white spark from the Maw, sealed beneath Moonglass.' }, 'Legendary', 'Masterwork');
-  for (const q of BOOK) if (q.reward?.relic) add(questRelic(q), q.title, () => grantQuestRelic(q));
+  for (const q of BOOK) {
+    if (q.carry) keepsake(() => questRelic(q), q.title);
+    else if (q.reward?.relic) add(questRelic(q), q.title, () => grantQuestRelic(q));
+  }
   for (const base of serviceRewards()) rolled(base, base.rarity, base.set);
   for (const p of provinces) fixed(prizes.provinceSignet(p), 'Rare', 'Garrison');
   for (const base of [prizes.cinderwake, prizes.keeperSignet, prizes.waystoneCompass, prizes.bellkeeperKnot])
@@ -120,7 +143,7 @@ export function debugItems() {
   for (const base of dungeon) rolled(base, 'Rare', 'Verdant Covenant');
   rolled(dungeon[2], 'Epic', 'Verdant Covenant');
   for (const base of LIGHT_LOOT) for (const rarity of ['Rare', 'Epic', 'Legendary']) rolled(base, rarity, 'Maw');
-  rolled({ ...ORRERY, lore: 'A brass bird’s clockwork heart. It still ticks when danger is near.' }, 'Rare', 'Warren');
+  keepsake(() => ({ ...warrenRelic(), rarity: 'Rare' }), 'Warren');
   rolled({ ...HEART, lore: 'Its second hand still points to the fire.' }, 'Rare', 'Works');
 
   for (const vendor of Object.values(VENDORS))

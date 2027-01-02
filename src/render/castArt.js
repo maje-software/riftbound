@@ -1,5 +1,6 @@
 // Visual-only timing curves and class silhouettes for attacks, impacts and ultimates.
 import { weaponLight } from './weaponEffects.js';
+import { kestrelWing } from './kestrelArms.js';
 import { moonKnife } from './shadowArts.js';
 import { shots } from '../items/loadout.js';
 const tau = Math.PI * 2;
@@ -123,6 +124,7 @@ export function heldBow(g, b, v, w) {
       p('#563729', [-3, 6, 4, 6, 3, 9, -4, 9], ink, 0.68);
       p('#c8945b', [-3, 7, 3, 6, -1, 8], null);
     }
+    if (w.family === 'kestrel') kestrelWing(g, pull);
     p(horn, [tip, span, tip + 1, span - 4, tip + 5, span - 5, tip + 4, span + 3, tip + 1, span + 5], ink, 1);
     if (rank >= 3) {
       p(light, [tip + 2, span - 1, tip + 8, span - 7, tip + 5, span + 1, tip + 4, span + 4], ink, 0.7);

@@ -1,4 +1,5 @@
 // The Cinderclock Works. The shearer marks lanes. The owl winds a cross and casts four barrages.
+import { discoverPassage, firstClear } from './firstJourney.js';
 import { VALVE_WIDENS, sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
 import { player, state } from '../core/state.js';
@@ -46,6 +47,7 @@ function start() {
   const i = lever();
   if (w.mode === 'levers' && i >= 0) {
     w.power |= 1 << i;
+    each(() => discoverPassage('mine', switches[i]));
     gameSfx('impact');
     burst(switches[i].x, switches[i].y, '#f5b957', 20);
     if (w.power === 3) {
@@ -211,6 +213,7 @@ function kill(e) {
     const gold = grantCurrency('coin', last ? 12 : 6);
     if (!last) return awardTreasure('flint', e);
     if (bossFell('mine')) {
+      firstClear('mine');
       const item = dropRelic(e, HEART, 'Rare');
       item.name = HEART.name; // without the word for its rarity
       item.lore = 'Its second hand still points to the fire.';

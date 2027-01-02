@@ -1,4 +1,6 @@
 // Builds, saves and restores the campaign record. Export and import are in ui/frontierPanel.js and ui/campaigns.js.
+import { placeBell } from '../world/bellSite.js';
+import { saveKestrel } from '../world/kestrel.js';
 import { isBreached, restoreBreach } from '../world/breach.js';
 import { helix } from '../world/helix.js';
 import { setupVortex } from '../world/vortexSurvey.js';
@@ -58,6 +60,7 @@ export function campaignData() {
     supplies: saveRoutes(),
     flour: flour.stage,
     cranePost: savePost(),
+    kestrel: saveKestrel(),
     atlas: atlasData(),
     works: saveWorks(NET.role !== 'guest'),
     scenery: sceneryData(state.time),
@@ -141,6 +144,7 @@ export function restoreSavedCampaign(now = false) {
     restoreRoutes(d.supplies);
     restoreFlour(d.flour);
     restorePost(d.cranePost);
+    placeBell(d.kestrel);
     renderBag();
     renderGear();
     updateSkillHud();

@@ -1,4 +1,5 @@
 // Expeditions at the three frontier sites, their waves and rewards.
+import { discoverStone } from './firstJourney.js';
 import { waystoneCompass } from '../items/prizes.js';
 import { fieldHealth } from '../enemies/health.js';
 import { awardTreasure, grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
@@ -78,7 +79,9 @@ export const WINDUP = 0.65, // seconds
 export const waystoneNear = () => waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58);
 export const attuned = (w) => progress().waypoints.includes(w.id);
 export function attune(w) {
+  if (attuned(w)) return;
   progress().waypoints.push(w.id);
+  discoverStone(w);
   if (progress().roadCharm) return toast('WAYPOINT ATTUNED · ' + w.name);
   progress().roadCharm = true;
   grantPattern(waystoneCompass, 'Common');

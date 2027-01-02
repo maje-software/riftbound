@@ -1,6 +1,6 @@
 # Riftbound development context
 
-**23 December 2026 · [main reviewed through 267ba9a](https://github.com/maje-software/riftbound/commit/267ba9a) and the second review on top of it**
+**[The Kestrel Bell and the road to level 13](docs/first-expedition.md) · [Earlier roads and combat release](docs/beyond-the-gate.md)**
 
 Riftbound is a stylised top-down 2.5D action RPG for solo players and trusted groups of 2–4. The [sandbox direction](docs/direction.md#sandbox-and-rpg-progression) pairs player-led exploration and world changes with classes, talents, equipment and demanding encounters. The browser is playable today. A Steam edition is also a goal. Full 3D work stays on the experimental branch. Protect existing characters, solo play and co-op as the world grows.
 

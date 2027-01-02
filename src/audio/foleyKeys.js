@@ -1,10 +1,21 @@
 // Resolve presentation cues to stable bank keys for ranged weapons, movement and encounters.
+import { kestrelCues } from './kestrel.js';
 import { bossCues } from './encounterCues.js';
 import { kilnCues } from './kiln.js';
 import { stepKey } from './steps.js';
 import { figCues } from './fig.js';
 import { postCues } from './post.js';
 export const volume = {
+  kestrelBell: 0.59,
+  chimeWindup: 0.38,
+  kestrelHit: 0.26,
+  bellBrace: 0.51,
+  forgeLight: 0.48,
+  forgeMiss: 0.38,
+  forgeHigh: 0.36,
+  forgeLow: 0.46,
+  cableRide: 0.47,
+  cableLatch: 0.42,
   postCall: 0.27,
   postFlight: 0.41,
   postMoon: 0.33,
@@ -84,6 +95,7 @@ const aliases = {
   ...bossCues,
   ...figCues,
   ...postCues,
+  ...kestrelCues,
   bearRoar: 'bear',
   spiritRoar: 'spirit',
 };

@@ -94,14 +94,21 @@ function clampInt(v, lo, hi) {
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
 }
 
-// Delayed, order-preserving delivery for the lag simulator.
+// Separate timers can fire out of order even with increasing due times. Only the head of
+// each simulated link gets a timer, so a burst of messages keeps its WebSocket order.
 function scheduler(conn) {
-  let lastAt = 0;
+  if (!conn.lag && !conn.jitter) return fn => { fn(); };
+  const pending = [];
+  function deliver() {
+    let count = 0;
+    while (count < pending.length && pending[count].at <= performance.now()) pending[count++].fn();
+    pending.splice(0, count);
+    if (pending.length) setTimeout(deliver, Math.ceil(pending[0].at - performance.now()));
+  }
   return fn => {
-    if (!conn.lag && !conn.jitter) { fn(); return; }
-    const at = Math.max(lastAt, Date.now() + conn.lag + Math.random() * conn.jitter);
-    lastAt = at;
-    setTimeout(fn, at - Date.now());
+    const delay = conn.lag + Math.random() * conn.jitter;
+    pending.push({ at: performance.now() + delay, fn });
+    if (pending.length === 1) setTimeout(deliver, Math.ceil(delay));
   };
 }
 

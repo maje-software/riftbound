@@ -122,6 +122,9 @@ const ACTIONS = {
   godMode: { run: () => toggleGodMode(), testing: true },
 };
 // The building rules consult the world and player motion. Wire them here after both have loaded.
+export function setupBellAction(run) {
+  ACTIONS.kestrel = { run, steady: true, travels: true };
+}
 export function setupBuildAction(run, town) {
   ACTIONS.build = { run, steady: true };
   ACTIONS.town = { run: town, steady: true, travels: (a) => a.op === 'ring' };
@@ -164,6 +167,7 @@ export function applyActions() {
 function applyAction(a) {
   const action = ACTIONS[a.type];
   if (!action || stopped(a.type)) return;
+  if (player.cable && a.type !== 'menuPause') return;
   if (player.voyage && (action.aims || ['jump', 'dash', 'mount', 'moveTo'].includes(a.type))) return;
   if (player.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (action.testing && NET.role !== 'solo' && !NET.testing) return toast('ROOM TESTING IS OFF');

@@ -1,4 +1,6 @@
 // Translate the small, shared equipment snapshot into material, cut and hardware per slot.
+import { kestrelPlans } from '../items/kestrelPlans.js';
+import { kestrelArms } from './kestrelArms.js';
 import { sourceDyes, equipmentLabel } from './treasureDyes.js';
 import { weaponSignature } from '../items/loadout.js';
 import { houseOf, houses } from './insignia.js';
@@ -8,6 +10,7 @@ import { hashString } from '../rng.js';
 const grades = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
 // Material, midtone, shadow, highlight, binding, stone. Cloth stays dark beside polished edges.
 const finishes = {
+  kestrel: ['plate', '#087c83', '#173243', '#73fadc', '#ffbe6c', '#86fadc'],
   helix: ['plate', '#396185', '#17152c', '#acfcff', '#f2cc72', '#ff4967'],
   warrior: ['plate', '#587394', '#253450', '#d9ecff', '#f7c777', '#ff5139'],
   ranger: ['hide', '#337358', '#183343', '#8bcf7c', '#efbe69', '#bbf64e'],
@@ -134,15 +137,18 @@ function finish(classId, item, slot) {
   const rank = grades[rarity] ?? 1;
   const label = equipmentLabel(name || id || '');
   const shape = hashString(label);
-  const family = !rank
-    ? slot === 'chest'
-      ? 'linen'
-      : slot === 'legs'
-        ? 'breeches'
-        : 'wood'
-    : source
-      ? classId
-      : named.find(([re]) => re.test(label))?.[1] || classId;
+  const bell = (slot === 'mainhand' || slot === 'offhand') && weapon && kestrelPlans.get(label)?.weapon === weapon;
+  const family = bell
+    ? 'kestrel'
+    : !rank
+      ? slot === 'chest'
+        ? 'linen'
+        : slot === 'legs'
+          ? 'breeches'
+          : 'wood'
+      : source
+        ? classId
+        : named.find(([re]) => re.test(label))?.[1] || classId;
   const house = houseOf(item);
   const finish = finishes[family] || finishes.warrior;
   const [kind] = finish;
@@ -150,7 +156,9 @@ function finish(classId, item, slot) {
   const [base, shade, light, binding, colour] = houses[house]?.colors || dye?.colors || finish.slice(1);
   const rim = rank === 5 ? '#ffdb7b' : rank === 1 ? '#bf9572' : binding;
   const art = {
-    design: relicDesign(item, slot === 'offhand' && classId === 'warrior' && weapon ? 'mainhand' : slot, classId),
+    design: bell
+      ? kestrelArms[weapon]
+      : relicDesign(item, slot === 'offhand' && classId === 'warrior' && weapon ? 'mainhand' : slot, classId),
     house,
     emblem: dye?.mark,
     signature: slot === 'mainhand' || (slot === 'offhand' && item.weapon) ? weaponSignature(item, classId) : undefined,

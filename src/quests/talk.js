@@ -121,7 +121,10 @@ const show = (p, pages, options = [], opening = false, weapon) =>
   });
 function menu(p) {
   const options = [];
-  for (const q of partOf(p.id).gives) {
+  // Keep active work ahead of far-future offers. Preserve authored order within each group.
+  const priority = (q) => (ready(q) ? 0 : q.level > player.level + 3 && !isActive(q) ? 2 : 1);
+  const offers = partOf(p.id).gives;
+  for (const q of offers.slice().sort((a, b) => priority(a) - priority(b))) {
     if (ready(q)) {
       if (q.job === 'necromancer') {
         options.push({ op: 'finish', id: q.id, label: 'Take their letter to their father', tone: 'quest' });
@@ -212,6 +215,14 @@ function speakTo(p) {
         note: `On return · +${ALLY_REP} standing with ${clans[id].name}`,
       })),
     );
+  }
+  if (q?.opens && p.id === 'sorrel') {
+    const pages = [...stepOf(q).pages];
+    if (available(questById('horse1')))
+      pages.push(
+        'Staying here? Dunstan keeps horses just south of the fountain. One of his mares has taken a liking to his sleeve.',
+      );
+    return open(pages, [{ op: 'heard', id: q.id, label: 'Open both waystones', tone: 'quest' }]);
   }
   if (q) return open(stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
   const post = postTalk(p);

@@ -1,4 +1,7 @@
 // Follow the existing Emberwatch highway to the fountain, without moving the quest pin off Sorrel.
+import { huntClues, marketRoad } from './huntingRoad.js';
+import { courtClues } from './courtRoad.js';
+import { bellClues } from './kestrelRoad.js';
 import { roads, fountain, gates } from './city.js';
 import { bridges } from './rivers.js';
 import { provinces } from './provinces.js';
@@ -90,9 +93,53 @@ const landmarks = {
   envoy: 'Envoy Sorrel',
 };
 
+// The market road fits between the fountain and the houses. Visit the same stops in reverse on the way back.
+const northGate = gates[3];
+const stableRoad = [...marketRoad].reverse();
+function marketDirection(from, goal, outbound) {
+  const road = outbound ? marketRoad : stableRoad;
+  const start = road.findIndex((p) => (outbound ? from.y - p.y : p.y - from.y) > 20);
+  if (start < 0 || from.y < northGate.y - 1950 || from.y > fountain.y + 535) return;
+  if (Math.abs(from.x - fountain.x) > (from.y < northGate.y - 120 ? 1800 : 240)) return;
+  const through = outbound ? from.y > northGate.y : from.y < northGate.y;
+  const name = through ? 'North Gate' : outbound ? 'Bitter apples' : 'Farrier Dunstan';
+  return {
+    aim: road[start],
+    points: road,
+    start,
+    stride: 1,
+    name,
+    metres: Math.round(dist(from, through ? northGate : goal) / 10),
+    leg: through ? (outbound ? 'orchard' : 'stables') : null,
+  };
+}
+// From the square, skirt the fountain before turning south between the houses.
+export function stableDirection(from, goal) {
+  const dx = from.x - fountain.x,
+    dy = from.y - fountain.y;
+  if (goal?.task === 'horse1' && goal.y < northGate.y) return marketDirection(from, goal, true);
+  if (goal?.giver !== 'dunstan' && goal?.task !== 'horse1') return;
+  if (dy < -112) return marketDirection(from, goal, false);
+  if (Math.abs(dx) > 475 || dy > 360) return;
+  const side = dx > 0 ? 1 : -1;
+  const points = [];
+  const add = (x, y) => points.push({ x: fountain.x + x, y: fountain.y + y });
+  if (dy < -36 && Math.abs(dx) < 70) add(side * 93, -80);
+  if (dy < 38 && Math.abs(dx) > 112) add(side * 84, 8);
+  if (dy < 46) add(side * 82, 95);
+  if (dy < 160) add(-22, 209);
+  add(-53, 384);
+  return { aim: points[0], points, start: 0, stride: 1, name: goal.name, metres: Math.round(dist(from, goal) / 10) };
+}
+
 export function roadAdvice(route, from) {
   if (!route) return;
+  if (huntClues[route.leg]) return huntClues[route.leg];
+  if (courtClues[route.leg]) return courtClues[route.leg];
+  if (bellClues[route.leg]) return bellClues[route.leg];
   switch (route.leg) {
+    case 'ferryGate':
+      return 'Take the Dawn Gate through Emberwatch’s south wall.';
     case 'gate':
       return 'Leave through the golden wings of the Dawn Gate to the south.';
     case 'fork':
@@ -103,6 +150,10 @@ export function roadAdvice(route, from) {
         : 'Stay on the road and cross Hearthwater Bridge.';
     case 'town':
       return 'Enter Hearthmere through the North Gate.';
+    case 'orchard':
+      return 'Leave through the north gate. Look for bitter apples to the west, before the river.';
+    case 'stables':
+      return 'Take the north gate into town. Dunstan is south of the fountain.';
     case 'envoy':
       return 'Find Envoy Sorrel west of the fountain.';
   }

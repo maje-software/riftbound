@@ -3,9 +3,9 @@ import './debugMenu.css';
 import { queueAction } from '../core/actions.js';
 import { NET } from '../core/session.js';
 import { bag, lootState, player } from '../core/state.js';
-import { debugItems, debugSets, maxDebugLevel } from '../items/debug.js';
+import { debugItems, debugProfile, debugSets, maxDebugLevel } from '../items/debug.js';
 import { fitDrop, dual, handLabel, hand } from '../items/loadout.js';
-import { legendaryPower } from '../items/powers.js';
+import { itemPower } from '../items/powers.js';
 import { rarityColors } from '../items/gear.js';
 import { statLine } from '../items/attributes.js';
 import { safe } from './html.js';
@@ -46,6 +46,7 @@ export function refreshDebug(message) {
     : locked;
   if (status.textContent !== text) status.textContent = text;
   const box = document.getElementById('debugTools');
+  if (box.dataset.profile !== debugProfile()) return mountDebug(box.parentElement, message);
   for (const b of box.querySelectorAll('[data-helix]:not([data-helix="rim"])')) b.disabled = NET.role === 'guest';
   if (box.disabled === allowed) box.disabled = !allowed;
   if (message) {
@@ -58,8 +59,9 @@ export function refreshDebug(message) {
   }
 }
 
-export function mountDebug(el) {
-  if (el.querySelector('#debugTools')) return refreshDebug();
+export function mountDebug(el, message) {
+  const previous = el.querySelector('#debugTools');
+  if (previous?.dataset.profile === debugProfile()) return refreshDebug(message);
   const items = [...debugItems().values()]
     .map((entry) => {
       const item = { ...entry.item };
@@ -106,6 +108,12 @@ export function mountDebug(el) {
     slot = root.querySelector('#debugSlot'),
     tier = root.querySelector('#debugTier'),
     pages = root.querySelector('.debugPages');
+  root.dataset.profile = debugProfile();
+  if (previous) {
+    // A two-handed set can change the available slots without closing this menu.
+    for (const selector of ['input[type=search]', '#debugSlot', '#debugTier', '#debugSet'])
+      root.querySelector(selector).value = previous.querySelector(selector).value;
+  }
   let page = 0;
   function draw() {
     const term = normal(search.value.trim());
@@ -136,9 +144,7 @@ export function mountDebug(el) {
         ]
           .filter(Boolean)
           .join(' · ');
-        const tip = [detail, item.desc || statLine(item.stats, ''), legendaryPower(item)?.text, item.lore]
-          .filter(Boolean)
-          .join('\n');
+        const tip = [detail, item.desc || statLine(item.stats, ''), itemPower(item)?.text, item.lore].filter(Boolean).join('\n');
         return `<button class="debugItem" data-grant="${safe(id)}" title="${safe(tip)}" aria-label="Spawn ${safe(item.name)}">
         ${itemArt(item)}<span><b style="color:${rarityColors[item.rarity] || '#f1e1ba'}">${safe(item.name)}</b>
         <small>${safe(detail)}</small></span><i aria-hidden="true">+</i></button>`;
@@ -178,5 +184,5 @@ export function mountDebug(el) {
     } else if (button.dataset.grant) queueAction({ type: 'debugGrant', id: button.dataset.grant });
   };
   draw();
-  refreshDebug();
+  refreshDebug(message);
 }

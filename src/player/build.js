@@ -1,4 +1,5 @@
 // A construction order describes a target, never a reward. Preview and host both resolve the current world before work.
+import { nearKestrel } from '../world/kestrel.js';
 import { DEEP, OVERWORLD_WIDTH, pocketAt } from '../core/constants.js';
 import { player, slots, curSlot, state } from '../core/state.js';
 import { NET } from '../core/session.js';
@@ -74,6 +75,7 @@ const occupied = (x, y) => {
   return slots.some((s) => inside(s.avatar)) || enemies.some(inside);
 };
 function protectedSite(x, y) {
+  if (nearKestrel(x, y)) return true;
   const near = (o, r) => Math.abs(o.x - x) < r && Math.abs(o.y - y) < r;
   if (wards.some((w) => near(w.gate, 130)) || waypoints.some((w) => near(w, 105))) return true;
   return (

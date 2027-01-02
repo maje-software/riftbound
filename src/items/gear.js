@@ -38,6 +38,11 @@ export const equipmentBases = [
   { equipSlot: 'cloak', name: 'Starweave Cloak', icon: '◈', stats: { vitality: 5, haste: 2 } },
 ];
 export const POWER = { Common: 1, Rare: 1.5, Epic: 2.1, Legendary: 3 }; // times the stats above
+// Only authored carry options can change a new off-hand reward. Never refit an owned item.
+export function fitKeepsake(base, carry) {
+  if (!carry || !weaponLock(player.classId, base, 'offhand', gear)) return base;
+  return { ...base, ...carry, stats: { ...carry.stats } };
+}
 function makeRelic(base, rarity) {
   const mult = POWER[rarity];
   return {

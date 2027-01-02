@@ -389,8 +389,12 @@ const PAGES = {
         'Take the brass lift in north Briarfall. Sidestep Flint’s shears, then pull both levers. Cross the bridge and dodge Orla’s clock hands. When the floor burns, stand inside the blue circle.',
       ) +
       article(
+        'The Kestrel Bell',
+        'Help Dunstan at the Hearthmere stables or go straight to Threshers’ Reach northeast of town. At the broken winch choose the long bridge, the cave rope or seven Planks. Bring another 3 timber, 4 stone and 1 iron for repairs. Lure the echo into the brass bird. Spend a resonator on a shared lift or a personal weapon at the forge below. Ring again to earn both.',
+      ) +
+      article(
         'The Drowned Belfry',
-        `Enter the brass arch on Saltwind Strand with ${key('e')}. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Claim your hammer on the first clear and gold on later runs.`,
+        `Enter the brass arch on Saltwind Strand with ${key('e')}. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Each clear has a 3% chance to drop the Bell of the Drowned. The hammer is guaranteed by clear 20.`,
       ) +
       article(
         'Armored Matriarch',

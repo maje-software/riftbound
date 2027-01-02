@@ -79,6 +79,7 @@ const wingLift = (alt) => 126 * alt + 16 * Math.min(1, alt * 5);
 // The other way round: the flying height at which somebody that far above the ground goes on without a jolt.
 export const altAt = (lift) => (lift >= wingLift(0.2) ? (lift - 16) / 126 : lift / 206);
 export function liftOf(a) {
+  if (a.cable) return a.cableRise || 0;
   if (a.dive && a.diveT < 1) return 304 * a.diveT * (1 - a.diveT);
   if (a.dive) return (onGround(a) ? 0 : PIT_DEPTH) - a.dive.depth;
   if (a.shaftUntil) return (onGround(a) ? 0 : SHAFT_DEPTH) - dropDepth(a.fallT || 0);

@@ -176,7 +176,17 @@ export function weapon(g, b, v) {
   g.save();
   const machine = w.label === 'God Machine';
   const socket = w.socket && w.gem;
-  if (machine && (form === 'sword' || form === 'knives')) {
+  if (w.family === 'kestrel' && w.design) {
+    if (form === 'knives') g.translate(15, 0);
+    else if (form === 'chalice') {
+      g.translate(15, 0);
+      g.rotate(-v.rig.angle * 0.7 + 0.12 + v.rig.focus * 0.42 + Math.sin(v.t * 2) * 0.055);
+      g.translate(0, 2.6);
+      staffSpark(g, v, 0, -25);
+    } else if (form === 'staff' || form === 'skull') staffSpark(g, v, 39, -8);
+    paintRelic(g, w.design, v.t, v.rig.flash);
+    if (socket) b.jewel(...w.design.socket, 2.7, socket);
+  } else if (machine && (form === 'sword' || form === 'knives')) {
     g.translate(15, 0);
     machineBlade(g, v.t, form === 'knives', socket);
   } else if (w.design && (form === 'sword' || form === 'axe')) {
@@ -275,7 +285,10 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
       g.restore();
     }
     if (off.label === 'God Machine') machineBlade(g, v.t, true, off.socket && off.gem);
-    else fang(g, b, v, off.gem, off);
+    else if (off.family === 'kestrel' && off.design) {
+      paintRelic(g, off.design, v.t, rig.offFlash);
+      if (off.socket) b.jewel(...off.design.socket, 2.7, off.gem);
+    } else fang(g, b, v, off.gem, off);
     weaponGlow(g, v, 'knives', true);
     if (!a.portraitStill) fingers(g, b, v, v.skin, 0);
     if (v.kit.ring) b.jewel(0, 0, 1.6, v.kit.ring.gem);

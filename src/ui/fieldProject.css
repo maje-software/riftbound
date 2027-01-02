@@ -4,6 +4,8 @@
 }
 #frontPanel .homeRoute {
   display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
   margin-bottom: 8px;
 }
 #frontPanel .homeRoute button {

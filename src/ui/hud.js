@@ -25,14 +25,15 @@ import { releaseReady } from '../player/abilities/hemomancer.js';
 import { districts } from '../world/relief.js';
 import { campaignHome } from '../world/homelands.js';
 import { roadAdvice } from '../world/hearthRoad.js';
+import { expeditionLead, trailStone } from './expedition.js';
 import { tracking, follow, campaignLead, roadDirection } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { setupRibbon, updateRibbon, destinations, refreshKeys, revealSkill } from './ribbon.js';
-import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, sporeBorder, whiteBorder } from '../core/constants.js';
 import { clamp, count } from '../core/math.js';
 import { freeFlight } from '../core/session.js';
 import { gear, localSlot, lootState, player, skills, slots, state, worldPaused } from '../core/state.js';
-import { pathTalent, spentTotal } from '../player/talents.js';
+import { pathTalent, spentTotal, unspent } from '../player/talents.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
@@ -41,7 +42,8 @@ import { ACTS, isDuel } from '../encounters/nightTrial.js';
 import { ritual } from '../encounters/ritual.js';
 import { deckHud } from './shipwright.js';
 import { interactHint } from '../player/interact.js';
-import { activeQuests, ready, stepOf, story } from '../quests/journey.js';
+import { activeQuests, isActive, ready, stepOf, story } from '../quests/journey.js';
+import { inCity } from '../world/city.js';
 import { personById } from '../quests/people.js';
 import { arena, enemies } from '../world/map.js';
 import { openFrontPanel } from './frontierPanel.js';
@@ -85,7 +87,7 @@ export function toastFrame(dt) {
 // YOUR PURPOSE: the main story. First choosing a side, then its chapters one after the other.
 const purposeTitle = document.getElementById('qtitle'),
   purposeText = document.getElementById('qdesc');
-function campaignGoal() {
+function campaignGoal(outing) {
   const side = progress().war?.side;
   // Follow Hale or the saved settlement’s elder to Hearthmere.
   const home = campaignHome();
@@ -100,9 +102,60 @@ function campaignGoal() {
       `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districts.find((o) => o.id === home)?.name || home}.`,
     ];
   }
+  if (outing?.id === 'kestrel')
+    return [
+      'Bring the Strays Home',
+      ready(outing)
+        ? 'Dunstan is waiting at the stables.'
+        : isActive(outing)
+          ? 'Leave by the east gate. Look for the broken winch north of the road.'
+          : 'Ask Dunstan about the Kestrel Bell or visit either capital.',
+    ];
+  if (outing && outing.id !== 'horse1') {
+    const points = unspent();
+    const hint = !spentTotal()
+      ? ' ' + prettyKey('t') + ' · Spend a point to unlock ' + prettyKey('v') + '.'
+      : points >= 3
+        ? ' ' + prettyKey('t') + ' · ' + points + ' talent points ready.'
+        : '';
+    if (isActive(outing))
+      return [outing.title, ready(outing) ? 'Report to ' + personById(outing.giver).name + '.' : stepOf(outing).text];
+    if (outing.giver === 'nels') {
+      const nels = personById('nels');
+      if (Math.hypot(player.x - nels.x, player.y - nels.y) < 450)
+        return [
+          outing.title,
+          'Speak to Nels by the campfire. Open the forge near a waystone with ' + prettyKey('f') + '.' + hint,
+        ];
+      return [outing.title, prettyKey('m') + ' · Visit Nels at Emberwatch. No oath needed.' + hint];
+    }
+    if (outing.giver === 'tavi') {
+      const tavi = personById('tavi');
+      const distance = Math.hypot(player.x - tavi.x, player.y - tavi.y);
+      const p = progress().waypoints;
+      const via = p.includes('reach') ? 'Moonglass Reach' : p.includes('fen') ? 'Briarfall' : '';
+      if (distance > 8400 && via) return [outing.title, prettyKey('m') + ' · Travel to ' + via + ' for the road to Tavi.' + hint];
+      return [outing.title, 'Find Tavi at the west end of Moonglass Reach for the Glasswing trail.' + hint];
+    }
+    return [outing.title, 'Dunstan has a hunt on the western plains. Meet him at the stables.' + hint];
+  }
+  if (outing && isActive(outing))
+    return [
+      'Hearthmere crossroads',
+      ready(outing)
+        ? 'Take the apples back to Dunstan at the stables.'
+        : 'Look for bitter apples west of the north gate. Stay on this side of the river.',
+    ];
+  if (outing)
+    return [
+      'Hearthmere crossroads',
+      'Meet Dunstan south of the fountain to earn a horse. Press ' + prettyKey('m') + ' to visit either ruler without pledging.',
+    ];
+  if (!side && story().done.secondmoon && !progress().titles?.includes('Keeper of Letters'))
+    return ['The crane roads', 'Open ' + prettyKey('q') + ' to mark Ashguard or Sleetwatch. Or visit either court.'];
   if (!side)
     return [
-      'Choose a side',
+      'The two courts',
       'Press ' +
         prettyKey('m') +
         ' to visit Highcrown or Lumenfall. Enter the palace north of the square and ask the ruler about the war.',
@@ -122,14 +175,23 @@ function campaignGoal() {
 function sayPurpose({ goal, advice, kicker }) {
   setText(purposeTitle.previousElementSibling, kicker || 'Campaign');
   const tracked = follow(pin), // before anything else: the pin follows its quest wherever the hero is
-    road = tracked && roadAdvice(roadDirection(pin.at), player),
+    stone = tracked && trailStone(pin.at),
+    bearing = tracked && roadDirection(pin.at),
+    road =
+      tracked &&
+      (bearing?.clue || (stone ? prettyKey('m') + ' · Travel to ' + stone.name + ' when safe.' : roadAdvice(bearing, player))),
     quest = tracked && [tracked.num + ' · ' + tracked.q.title, road || tracked.text];
   const lantern = paintLantern(!goal && lanternLead());
-  const [head, words] = goal || lantern || quest || advice || campaignGoal();
-  destinations(goal || advice || lantern ? null : campaignLead());
+  const free = !goal && !advice && !lantern && !quest;
+  const lead = free ? campaignLead() : null;
+  const local = free && !lead && !progress().war?.side && expeditionLead();
+  const outing = local && (inCity(player.x, player.y) || story().done.kestrel || isActive(local)) ? local : null;
+  const [head, words] = goal || lantern || quest || advice || campaignGoal(outing);
+  const route = outing && pin.at?.giver === 'tavi' && roadAdvice(roadDirection(pin.at), player);
+  destinations(lead, outing);
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   purposeText.classList.toggle('roadClue', !!kicker || (!goal && !lantern && !!road));
-  if (purposeText.textContent !== words) purposeText.textContent = words;
+  if (purposeText.textContent !== (route || words)) purposeText.textContent = route || words;
 }
 export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, i) => ({
   b,
@@ -277,7 +339,7 @@ export function updateSkillHud() {
 }
 const ritualCount = document.getElementById('ritualCount');
 function updateExpansionHud() {
-  const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder && player.y < SOUTHLANDS;
+  const inZone = Math.hypot(player.x - arena.x, player.y - arena.y) < arena.r + 640;
   arenaHud.toggleAttribute('hidden', !inZone && arena.state === 'idle');
   if (!arenaHud.hidden) {
     const resting = arena.state === 'rest', active = arena.state !== 'idle';

@@ -1,4 +1,5 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { drawKestrelForge } from './kestrel.js';
 import { drawWorks } from './homestead.js';
 import { PIT_DEPTH } from '../world/shafts.js';
 import { paintSection } from './shaftView.js';
@@ -202,6 +203,7 @@ export function drawDeepScene() {
   blackwakeSkyline(lights);
   drawArchiveDoor();
   drawWorks(lights);
+  drawKestrelForge(lights);
   drawTradersAndChests(inView);
   for (const c of chests) shed(c.x, c.y, 130);
   drawCombat(inView);

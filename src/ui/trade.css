@@ -131,6 +131,21 @@
   background: linear-gradient(108deg, #743726, #4e201e);
   color: #ffe4a0;
 }
+#dialogue .answer .questLevel {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 7px;
+  font: 700 13px/1.2 system-ui, sans-serif;
+  color: #b7f7e1;
+  background: #112829;
+  border: 1px solid #539282;
+  border-radius: 4px;
+}
+#dialogue .answer .questLevel.distant {
+  color: #ffc6af;
+  background: #32161e;
+  border-color: #b46957;
+}
 #dialogue .answers .answer[data-op='shop'] {
   color: #abeedf;
   background: linear-gradient(105deg, #174347, #173039);
@@ -295,6 +310,30 @@
   }
 }
 
+/* Leave room for a full list of offers in a short landscape viewport. */
+@media (min-width: 546px) and (max-height: 480px) {
+  #dialogue:not(.contract):has(.questLevel) .words header {
+    padding: 4px 10px;
+  }
+  #dialogue:not(.contract):has(.questLevel) .words header canvas {
+    width: 37px;
+    height: 43px;
+  }
+  #dialogue:not(.contract):has(.questLevel) .words #spokenLine {
+    padding: 7px 11px;
+    font-size: 15px;
+    line-height: 1.24;
+  }
+  #dialogue:not(.contract):has(.questLevel) .words .answers {
+    padding: 6px;
+    gap: 4px;
+  }
+  #dialogue:not(.contract):has(.questLevel) .answers .answer {
+    padding: 4px 8px;
+    min-height: 34px;
+    font-size: 14px;
+  }
+}
 /* Let players recognise the promised weapon when they see it again in the bag. */
 #dialogue .questWeapon {
   display: flex;

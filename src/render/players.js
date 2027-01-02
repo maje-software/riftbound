@@ -25,7 +25,7 @@ export function drawOrigin(ride) {
   const death = state.downed ? 0.55 : state.deathSequence ? clamp(state.deathAge / DEATH_DURATION, 0, 1) : 0;
   const fall = clamp((death - 0.08) / 0.35, 0, 1);
   ctx.save();
-  ctx.translate(a.x, a.y);
+  ctx.translate(a.x, a.y - (a.cable ? liftOf(a) : 0));
   if (!a.alt && !a.mount && !a.fallT && !descending(a) && !a.jumpT) {
     shade(0, 14, 28, 10);
     if (!death && curSlot === localSlot) {
@@ -158,6 +158,7 @@ export function drawPlayerRing(s) {
   const a = s.avatar;
   if (a.fallT) return;
   ctx.save();
+  if (a.cable) ctx.translate(0, -liftOf(a));
   ctx.strokeStyle = '#100b20';
   ctx.globalAlpha = 0.82;
   ctx.lineWidth = 5.5;

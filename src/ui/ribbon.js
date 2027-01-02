@@ -1,4 +1,5 @@
 // Character portrait, quick actions, world directions, cooldown feedback and equipment preview.
+import { chimeActive } from '../encounters/chime.js';
 import { wingSigil } from '../player/appearance.js';
 import { medallion, crest } from './medallions.js';
 import { refreshMeter } from './meter.js';
@@ -81,8 +82,23 @@ function destinationLabel(q) {
   if (q.id === 'ember2') return progress().story.on.ember2.step === 0 ? 'Track a tree' : 'Find the cart';
   return q.id === 'ember1' ? 'Track the hunt' : 'Track objective';
 }
-export function destinations(lead) {
+export function destinations(lead, outing) {
   const box = el('destinations');
+  const localLabel =
+    outing &&
+    (ready(outing)
+      ? 'Return to ' + personById(outing.giver).name
+      : isActive(outing)
+        ? outing.id === 'horse1'
+          ? 'Track apples'
+          : outing.id === 'kestrel'
+            ? 'Track the bell'
+            : 'Track objective'
+        : outing.id === 'horse1'
+          ? 'Stables'
+          : outing.id === 'kestrel'
+            ? 'Dunstan · Kestrel Bell'
+            : personById(outing.giver).name);
   // Leave a deliberately selected side quest alone. Never offer the capitals during
   // an introduction or while the HUD is explaining a local traversal challenge.
   const options =
@@ -91,26 +107,24 @@ export function destinations(lead) {
       : lead
         ? [[lead.giver, destinationLabel(lead)]]
         : !progress().war?.side
-          ? [
-              ['edda', 'Highcrown'],
-              ['ysolde', 'Lumenfall'],
-            ]
+          ? [...(outing ? [[outing.giver, localLabel]] : []), ['edda', 'Highcrown'], ['ysolde', 'Lumenfall']]
           : [];
-  const key = JSON.stringify([lead?.id, options]);
+  const key = JSON.stringify([lead?.id, outing?.id, options]);
   if (previous !== key) {
     previous = key;
     box.replaceChildren(
       ...options.map(([id, name]) => {
         const button = document.createElement('button');
-        button.textContent = '◇  ' + name;
+        button.textContent = name;
         button.title = 'Mark ' + name.replace(/^Find /, '') + ' on the atlas';
         button.dataset.giver = id;
         button.onclick = () => {
-          if (lead && isActive(lead)) {
-            const r = records(true).find((r) => r.q === lead);
+          const task = id === outing?.giver ? outing : lead;
+          if (task && isActive(task)) {
+            const r = records(true).find((r) => r.q === task);
             if (!r) return;
             showTarget(r, pin);
-            showToast(r.target ? 'Tracking · ' + lead.title : 'Tracking · Waiting for targets');
+            showToast(r.target ? 'Tracking · ' + task.title : 'Tracking · Waiting for targets');
           } else {
             markGiver(id, pin);
             showToast(pin.at.name + ' marked on the atlas');
@@ -245,7 +259,8 @@ export function updateRibbon() {
   write('dashCount', player.dashCd > 0 ? player.dashCd.toFixed(1) : '');
   el('top').classList.toggle('danger', player.hp < player.max * 0.28 && !state.dead);
   const bearing = el('bearing');
-  bearing.toggleAttribute('hidden', !pin.at || !onMap() || !state.started);
+  const atBell = chimeActive() && (pin.at?.task === 'kestrel' || pin.at?.bell) && Math.abs(player.y - pin.at.y) < 850;
+  bearing.toggleAttribute('hidden', !pin.at || !onMap() || !state.started || atBell);
   if (!bearing.hidden) {
     const route = roadDirection(pin.at);
     const aim = route?.aim || pin.at;

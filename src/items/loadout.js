@@ -1,4 +1,6 @@
 // Shared slot, weapon and projectile rules for the host, previews and older campaigns.
+import { kestrelPlans } from './kestrelPlans.js';
+
 export const paired = (s) => s === 'ring' || s === 'trinket';
 export const family = (s) => (s === 'ring2' ? 'ring' : s === 'trinket2' ? 'trinket' : s);
 export function destination(worn, s, other = false, target) {
@@ -238,6 +240,7 @@ const tones = {
   axe: 'fire',
 };
 const forged = new Map([
+  ...Array.from(kestrelPlans, ([name, plan]) => [name, plan.tone]),
   ['Hushblade', 'moon'],
   ['Alibi', 'shade'],
   ['Briarwatch Longbow', 'leaf'],

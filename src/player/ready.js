@@ -4,7 +4,8 @@ import { player, state } from '../core/state.js';
 import { sceneRunning } from '../encounters/rules.js';
 
 // In the world, on their feet, no menu open and no boss making its entrance.
-export const present = () => state.started && !state.dead && !state.talentsPaused && !state.shopOpen && !sceneRunning();
+export const present = () =>
+  state.started && !player.cable && !state.dead && !state.talentsPaused && !state.shopOpen && !sceneRunning();
 // Stunned by a bloodbound guard of the Blood Court (encounters/hemon.js).
 export const dazed = () => player.bloodDaze > state.time;
 // Free to fight, jump and dash.

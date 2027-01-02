@@ -24,6 +24,7 @@ const framing = {
   gun: [19, -2, 1.02, -0.71],
   crossbow: [21, -4, 0.93, -0.61],
   bow: [21, 0, 0.91, -0.78],
+  galehook: [21, 1, 0.8, -0.75],
   chalice: [15, -9, 1.22, 0.12],
   shoulders: [0, -16, 0.95, 0],
   legs: [0, 7, 1.35, 0.06],
@@ -77,7 +78,7 @@ function model(item, slot, id) {
     hemo: id === 'hemomancer',
   };
   let frame = slot;
-  if (slot === 'mainhand') frame = rig.form;
+  if (slot === 'mainhand') frame = piece.family === 'kestrel' && rig.form === 'bow' ? 'galehook' : rig.form;
   if (slot === 'offhand') frame = v.ranger ? 'brace' : v.stalker ? 'knife' : v.warrior ? 'offhand' : 'tome';
   const [x, y, zoom, angle] = framing[frame] || framing.sword;
   function paint(g) {

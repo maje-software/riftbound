@@ -218,6 +218,7 @@ const wasInAir = new WeakSet();
 function updateExploring(dt) {
   for (const id in exploring.mined) if (exploring.mined[id] <= state.time) delete exploring.mined[id];
   for (const s of alivePlayers()) {
+    if (s.avatar.cable) continue;
     const m = shaftAtFeet(s.avatar);
     if (s.avatar.rising) asPlayer(s, () => climbRope(dt));
     else if (s.avatar.dive) asPlayer(s, () => tickSection(dt));

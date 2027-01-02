@@ -2,7 +2,7 @@
 
 [Development context](../DEVELOPMENT_CONTEXT.md) · [Opening playtest](world-playtest.md#ranger-opening-hour) · [World](world.md) · [Checks](../TESTING.md)
 
-[Emberwatch release](https://github.com/maje-software/riftbound/commit/eed3f9d0408d927811140b572577dd45d27c1edb) · [Pages deployment](https://github.com/maje-software/riftbound/actions/runs/53190384994). Build and deployment succeeded. HTTP 403 from the local environment prevented a direct check of the public page. The changes below are a separate local playtest.
+[Roads and combat release fc72265](https://github.com/maje-software/riftbound/commit/fc7226597e4f61916d0f8a78b5a1d3860e1e0535) · [Pages deployment](https://github.com/maje-software/riftbound/actions/runs/53213869230). The build and deployment succeeded. The public game returned HTTP 200 and its linked bundle included The Unmarked Post, Keeper of Letters, The Flour Trail and Rookfall Pass. Work on the [first expedition](first-expedition.md) follows this release.
 
 ## The road to Hearthmere
 

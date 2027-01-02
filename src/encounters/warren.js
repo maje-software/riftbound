@@ -1,6 +1,7 @@
 // The Lantern Warren under Briarfall: three small bosses with big tricks. Tallow the candle imp hops and sets fires, the twin
 // moths Lumen and Dusksilk pair a cone with a ring (kill one and the other hurries), and the Brass Kestrel dives, sends out a
 // ring of gears with one gap, and at half health sweeps a turning beam.
+import { firstClear } from './firstJourney.js';
 import { sideHint, sideAction, strength } from './annexes.js';
 import { clearShapes, shape, shapes } from '../combat/shapes.js';
 import { BOSS_DAMAGE } from '../core/constants.js';
@@ -12,12 +13,25 @@ import { enemies } from '../world/map.js';
 import { warrenGate, halls, burrowStairs, warren } from '../world/warren.js';
 import { ahead, watchPlayers } from './predict.js';
 import { dungeonOf, near, setBeats } from './rooms.js';
-import { awardTreasure, bossFell, dropRelic } from '../items/gear.js';
+import { awardTreasure, bossFell, dropRelic, fitKeepsake } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { killXp } from '../player/progress.js';
 
 export { warren };
-export const ORRERY = { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } };
+const ORRERY = {
+  equipSlot: 'offhand',
+  name: 'Kestrel’s Orrery',
+  icon: '◆',
+  stats: { vitality: 14, attack: 9, haste: 4 },
+  lore: 'A brass bird’s clockwork heart. It still ticks when danger is near.',
+};
+const band = {
+  equipSlot: 'ring',
+  icon: '◌',
+  stats: { vitality: 5, crit: 3, haste: 3 },
+  lore: 'The smallest gear fits your finger. It turns a single tooth when danger is near.',
+};
+export const warrenRelic = () => fitKeepsake(ORRERY, band);
 const unit = (e) => e.kind === 'lanternling';
 const alive = () => enemies.filter((e) => unit(e) && e.hp > 0);
 // Who fights in each hall: [name, size, base health, speed].
@@ -301,9 +315,8 @@ function kill(e) {
     const gold = grantCurrency('coin', last ? 16 : 5);
     if (!last) return awardTreasure(e.role === 0 ? 'tallow' : 'twinMoths', e);
     if (bossFell('warren')) {
-      const it = dropRelic(e, ORRERY, 'Rare');
-      it.name = ORRERY.name; // without the word for its rarity
-      it.lore = 'A brass bird’s clockwork heart. It still ticks when danger is near.';
+      firstClear('warren');
+      dropRelic(e, warrenRelic(), 'Rare');
       toast('RARE · KESTREL’S ORRERY');
     } else {
       toast(`WARREN CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);

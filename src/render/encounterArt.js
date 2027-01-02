@@ -10,6 +10,7 @@ import { refugeKeeper, refugeGates } from '../encounters/refuges.draw.js';
 import { drawNightCreature, drawBurrows } from '../encounters/nocturne.draw.js';
 import { disputeSoldier } from './disputes.js';
 import { dragon, drawDens } from '../encounters/wyrm.draw.js';
+import { drawChime, drawChimeMarks } from '../encounters/chime.draw.js';
 import { drawRoadFoe } from '../encounters/roadwatch.draw.js';
 import { tideMob } from '../encounters/tide.draw.js';
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
@@ -62,6 +63,7 @@ export function encounterArt() {
     maw: { rigid:true, ground: drawMawGate, mob: drawMawMob, reach: 330 },
     // The arena paving must go underneath the shared telegraphs.
     arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog, reach: 148 },
+    chime: { front: drawChimeMarks, mob: drawChime, reach: 275 },
     nightKite: { mob: drawElite, reach: 300 },
     roadwatch: { mob: drawRoadFoe, reach: 198 },
     elites: { ground: () => drawShapes(inView), mob: drawElite, reach: 170 },

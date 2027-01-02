@@ -3,7 +3,7 @@ import { PATROL, patrolId } from './book/patrol.js';
 import { patrolTask, tickWatch, useWatch, watchPrompt, watchTarget } from './patrol.js';
 import { learned } from '../player/training.js';
 import { affinity } from '../items/attributes.js';
-import { grantPattern, addRelic } from '../items/gear.js';
+import { grantPattern, addRelic, fitKeepsake } from '../items/gear.js';
 import { closeEnough } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { CROSSROADS } from './book/crossroads.js';
@@ -247,7 +247,8 @@ export function accept(q) {
     p = progress();
   for (const id of q.attune || []) if (!p.waypoints.includes(id)) p.waypoints.push(id);
   // What was done before counts. Whoever knows three wind rings may find no three new ones, so that is enough.
-  if (first.deed === 'ring' && (p.rings || []).length >= 3) count(q, 3);
+  if (first.deed === 'hollowChime' && p.ringer?.wins) count(q);
+  else if (first.deed === 'ring' && (p.rings || []).length >= 3) count(q, 3);
   else if ((first.type === 'boss' && p.bosses.includes(first.boss)) || (first.type === 'deed' && p.events?.[first.deed] > 0))
     count(q);
   toast('NEW TASK · ' + q.title.toUpperCase());
@@ -340,7 +341,7 @@ export function questRelic(q) {
     lore: q.lore || `For “${q.title}”.`,
   };
   if (q.job) affinity(base, q.job);
-  return base;
+  return fitKeepsake(base, q.carry);
 }
 export function grantQuestRelic(q) {
   const base = questRelic(q);
@@ -360,12 +361,14 @@ export function trainingReward(id) {
 }
 export function rewardText(r, id) {
   const skill = trainingReward(id);
+  const q = r.relic && questById(id);
+  const slot = q?.carry && questRelic(q).equipSlot;
   const n = (v, word) => v && `${v} ${word}`;
   return [
     n(effectiveXP(r), 'XP'),
     n(rewardGold(r), 'gold'),
     r.firstWeapon && !progress().firstWeapon && firstWeapon().name,
-    r.relic && r.relic[1],
+    r.relic && (slot ? r.relic[1] + ' (' + (slot === 'offhand' ? 'off hand' : slot) + ')' : r.relic[1]),
     skill && skill.label + (skill.needs ? ' (' + skill.needs + ')' : ''),
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,

@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { carryRider } from '../player/cable.js';
 import { updatePatrol } from '../quests/journey.js';
 import { tickFirstFlight } from '../player/firstFlight.js';
 import { answerBreach } from '../encounters/muster.js';
@@ -192,6 +193,7 @@ function removeFallen() {
 function tickPlayers(dt) {
   for (const s of alivePlayers())
     asPlayer(s, () => {
+      if (player.cable) return carryRider();
       if (s.remote) holdAttack();
       else updateLocalPlayer(dt);
       tickFirstFlight(dt);

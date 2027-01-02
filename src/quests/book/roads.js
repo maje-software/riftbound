@@ -2,11 +2,10 @@
 import { MATRIARCH_DEN, far } from '../../core/constants.js';
 
 // What Envoy Sorrel tells everybody who comes to Hearthmere (also in homelands.js), after a greeting of their own.
-export const twoCities = (greeting, more = '') => [
+export const twoCities = (greeting) => [
   greeting,
   'Highcrown wants to close the Rift and burn it shut. Lumenfall wants it kept open, because their dead write back to them. Both are sure the other is mad.',
-  'I’ve opened both capital waystones for you. Press M and choose Highcrown or Lumenfall. Hear both rulers out before you pledge.' +
-    more,
+  'I can open both capital waystones for you. Pick a city on your map and hear its ruler out. Visiting costs you no oath.',
 ];
 export const ROADS = [
   // ---- Emberwatch, the starting area: where to go first, and on to Hearthmere -------------------------------------------
@@ -78,7 +77,6 @@ export const ROADS = [
         text: 'Find Envoy Sorrel at the fountain in Hearthmere',
         pages: twoCities(
           'You came through the Dawn Gate? Take a seat by the fountain. Both cities will be asking for your help soon.',
-          ' The survey patrol takes work here in town, too.',
         ),
       },
     ],
@@ -92,7 +90,8 @@ export const ROADS = [
     level: 1,
     intro: [
       'My daughter took the last boat across before the church went under. I know she made it. Her name was on the list.',
-      'The pages washed up along Saltwind Strand, west of here. Bring me the four that are left. There are families still waiting to hear.',
+      'Take the Dawn Gate south and turn west to Saltwind Strand. Four pages washed up there. There are families still waiting to hear.',
+      'Touch the waystone west of the papers. We’ll need to get back to the arch in a hurry.',
     ],
     steps: [
       {
@@ -101,6 +100,7 @@ export const ROADS = [
         spread: 250,
         count: 4,
         look: 'letter',
+        pickup: 'passenger list',
         text: 'Recover the passenger lists on Saltwind Strand',
       },
     ],
@@ -135,10 +135,23 @@ export const ROADS = [
       'You’ll find amber lights in Briarfall, southeast of camp. Five will see us through the night.',
     ],
     steps: [
-      { type: 'gather', at: [12340, 11640], spread: 580, count: 5, look: 'mote', text: 'Catch the amber lights in Briarfall' },
+      {
+        type: 'gather',
+        at: [12340, 11640],
+        spread: 580,
+        count: 5,
+        look: 'mote',
+        pickup: 'amber light',
+        text: 'Catch the amber lights in Briarfall',
+      },
     ],
     outro: ['See how it burns even under water? My girl used to put them in jars and keep them under her pillow.'],
     reward: { xp: 23, coin: 11, relic: ['offhand', 'Reed’s Storm Lantern', 'Rare'] },
+    carry: {
+      equipSlot: 'trinket',
+      stats: { vitality: 5, reduction: 2, haste: 2 },
+      lore: 'Nels bent the hook to fit your belt. A single amber light still circles inside.',
+    },
   },
   {
     id: 'warren',
@@ -151,7 +164,9 @@ export const ROADS = [
       'There’s a burrow in Briarfall with lanterns hung at its door. Go down, find whatever is hoarding the lights and stop it. They’re small, I hear, but don’t let that fool you.',
     ],
     steps: [{ type: 'boss', boss: 'warren', text: 'Clear the Lantern Warren under Briarfall' }],
-    outro: ['A brass bird? Built by someone, then, and left running. I wonder who wanted all that light, and what for.'],
+    outro: [
+      'A brass bird? Look at the three toes stamped into that gear. Dunstan’s sister signed her work like that. Her birds followed the lamps home. Nobody ever told them to stop.',
+    ],
     reward: { xp: 60, coin: 30, crystal: 2 },
   },
 
@@ -163,22 +178,42 @@ export const ROADS = [
     level: 3,
     intro: [
       'You want a horse? I’ve got one here who does nothing but eat. Nobody can get near her, though. She’s bitten two of my lads.',
-      'She does like apples. It has to be the small bitter ones that grow north of town, she won’t touch the sweet ones. Fetch me four of those and we’ll see if she warms up to you.',
+      'She spits the sweet apples straight back at me. The little bitter ones, though? She’d eat a whole barrel.',
+      'Take the north gate and turn left towards the river. Bring me four bitter apples from this bank. We’ll see if she warms up to you.',
     ],
     steps: [
       {
         type: 'gather',
-        at: [far(640), far(4300)],
+        at: [far(640), far(4420)], // Keep the northernmost fruit on this side of Hearthwater.
         spread: 420,
         count: 4,
         look: 'apple',
+        pickup: 'bitter apple',
         text: 'Gather bitter apples north of Hearthmere',
       },
     ],
     outro: [
-      'She ate the lot, and a bit of my sleeve. That’s the friendliest I’ve ever seen her. There’s one more thing in the way, so talk to me when you’re ready.',
+      'She ate the lot, and a bit of my sleeve. Now look at her ears. She’s listening for a bell that hasn’t rung in years.',
     ],
     reward: { xp: 25, coin: 15 },
+  },
+  {
+    id: 'kestrel',
+    title: 'Bring the Strays Home',
+    giver: 'dunstan',
+    needs: ['horse1'],
+    level: 3,
+    intro: [
+      'My little sister rang the Kestrel Bell when the hill went under. Every loose horse in the valley found its way home that night. She never did.',
+      'Go out the east gate, then north to the broken winch at Threshers’ Reach. Take three timber for the yoke, four stone and one iron for the forge below.',
+      'Ring it once for her. The brass bird that answers carries the heart of the lift. Her anvil can make a fine weapon of it, too.',
+    ],
+    steps: [{ type: 'deed', deed: 'hollowChime', text: 'Mend the bell and forge, then defeat the Hollow Chime' }],
+    outro: [
+      'Did you hear the second bell? That was the little one on my door. The mare took the rope between her teeth and rang it back.',
+      'Call it again if you need another heart. Nels Reed in Emberwatch knows the maker’s mark. He says he’s heard a bell under the sea.',
+    ],
+    reward: { xp: 80, coin: 29, rep: ['wardens', 160] },
   },
   {
     id: 'horse2',
@@ -188,7 +223,7 @@ export const ROADS = [
     level: 8,
     intro: [
       'She still won’t leave the paddock, and I know why. There’s a wild stag out on the western plains, a huge thing with white eyes. It’s killed three of my horses, and she can smell it when the wind turns.',
-      'It was a normal animal until it got too close to the Rift, and there’s no cure for that. Go out there and put it down. Make it quick, if you can.',
+      'It was a normal animal until it got too close to the Rift, and there’s no cure for that. Cross Hearthwater Bridge north of town. Turn northwest and put it down. Make it quick, if you can.',
     ],
     steps: [
       { type: 'slay', foe: 'thornstag', at: [far(520), far(3500)], text: 'Kill the Untamed, the stag on the western plains' },

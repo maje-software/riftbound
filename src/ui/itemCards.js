@@ -16,7 +16,7 @@ import { gear, player } from '../core/state.js';
 import { rarityColors } from '../items/gear.js';
 import { STATS, statLine, statUnit, affinity } from '../items/attributes.js';
 import { MOST_ENCHANTS, canSalvage, salvageGold } from '../items/forge.js';
-import { setPowers, legendaryPower } from '../items/powers.js';
+import { setPowers, itemPower } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
 import { TONICS } from '../items/tonics.js';
 import { arts, weaponType, ART_COST } from '../player/armory.js';
@@ -165,7 +165,7 @@ function bonuses(it, slot) {
     );
     html += line(art.text, 'equipPower');
   }
-  const power = legendaryPower(it);
+  const power = itemPower(it);
   if (power) {
     const shared = dual(player.classId, it) || it.equipSlot === 'trinket';
     html += line(power.text + (shared ? ' Matching copies share this effect.' : ''), 'equipPower');

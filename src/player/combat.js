@@ -6,7 +6,7 @@ import { recordHunt } from '../items/heirlooms.js';
 import { mechDamage } from '../world/helix.js';
 import { claimEmber } from './rush.js';
 import { assistsFor, engageEnemy } from './assists.js';
-import { setPowers, legendaryPower, recovery } from '../items/powers.js';
+import { setPowers, itemPower, recovery } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
 import { wears } from '../items/loadout.js';
 import { noteTitanHit } from '../encounters/titan.js';
@@ -14,7 +14,7 @@ import { defendSquad } from '../enemies/tactics.js';
 import { findEvidence } from '../items/field.js';
 import { wielded } from './cues.js';
 import { heightOf, canReach, closeEnough } from '../combat/altitude.js';
-import { gear, asPlayer, curSlot, player, skills, slots, state } from '../core/state.js';
+import { gear, asPlayer, curSlot, player, minions, skills, slots, state } from '../core/state.js';
 import { FLASH, HOURGLASS, RATES } from './buffs.js';
 import { mayAct } from './ready.js';
 import { flashFx, poison, slow } from './strike.js';
@@ -198,10 +198,10 @@ function chargedPowers() {
   const name = gear.head?.set;
   const set = name && tierSets.get(name);
   const full = set && (!set.order || set.order === player.classId) && setPieces(name) === set.size && setPowers[set.style];
-  const main = legendaryPower(gear.mainhand);
-  const off = gear.offhand?.weapon && legendaryPower(gear.offhand);
-  const charm = legendaryPower(gear.trinket);
-  const otherCharm = legendaryPower(gear.trinket2);
+  const main = itemPower(gear.mainhand);
+  const off = gear.offhand?.weapon && itemPower(gear.offhand);
+  const charm = itemPower(gear.trinket);
+  const otherCharm = itemPower(gear.trinket2);
   if (!full && !main && !off && !charm && !otherCharm) return;
   const counters = (curSlot.powerCounters ??= new Map());
   const ready = [];
@@ -223,7 +223,15 @@ function landPower(c, t) {
     emblem: p.style,
     pid: curSlot.id,
   });
+  if (p.style === 'kestrel') gameSfx('kestrelHit');
   switch (p.effect) {
+    case 'banner':
+      state.skillCooldowns[2] = Math.max(0, (state.skillCooldowns[2] || 0) - p.amount);
+      break;
+    case 'vigil':
+      for (const m of minions)
+        if (m.pid === curSlot.id && m.source === 'dead' && m.life > 0 && m.life < 25) m.life = Math.min(25, m.life + p.amount);
+      break;
     case 'trinity':
       player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.12);
       player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
@@ -236,7 +244,7 @@ function landPower(c, t) {
       player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
       break;
     case 'snare':
-      if (t.hp > 0) slow(t, 3);
+      if (t.hp > 0) slow(t, p.amount ?? 3);
       break;
     case 'venom':
       poison(t, player.shotDamage * 0.2, 4);
@@ -255,12 +263,12 @@ function landPower(c, t) {
       const origin = player;
       for (const s of alivePlayers())
         if (origin === s.avatar || closeEnough(origin, s.avatar, 330, 'heal')) {
-          asPlayer(s, () => receiveHealing(player.max * 0.04));
+          asPlayer(s, () => receiveHealing(player.max * (p.amount ?? 0.04)));
         }
       break;
     }
     case 'ember':
-      player.energy = Math.min(100, player.energy + 12);
+      player.energy = Math.min(100, player.energy + (p.amount ?? 12));
       break;
     case 'signature':
       if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 2);
@@ -269,7 +277,7 @@ function landPower(c, t) {
       if (player.artReady > state.time) player.artReady = Math.max(state.time, player.artReady - 2);
       break;
     case 'edge':
-      player.edges = Math.min(5, (player.edgeUntil > state.time ? player.edges || 0 : 0) + 2);
+      player.edges = Math.min(5, (player.edgeUntil > state.time ? player.edges || 0 : 0) + (p.amount ?? 2));
       player.edgeUntil = state.time + 10;
       break;
   }

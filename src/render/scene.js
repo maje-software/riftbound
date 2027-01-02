@@ -1,4 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { kestrelObjects } from './kestrel.js';
 import { drawWorks, showWork } from './homestead.js';
 import { building, drawBuilding } from '../ui/construction.js';
 import { breachedEarth, breachScenery } from './breachedEarth.js';
@@ -331,6 +332,7 @@ export function setupScene() {
   depthSource(hearthStandards);
   depthSource(provinceObjects);
   depthSource(swallowPosts);
+  depthSource(kestrelObjects);
   depthSource(flourObjects);
   depthSource(breachScenery);
   depthSource((add) => {

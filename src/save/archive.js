@@ -1,5 +1,6 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
 // What older records need to be brought up to date is in migrateHero(), save/hero.js.
+import { validKestrel, validRinger } from '../world/kestrel.js';
 import { validTreasure } from '../items/treasures.js';
 import { validHunts } from '../items/hunts.js';
 import { PATROL } from '../quests/book/patrol.js';
@@ -115,6 +116,8 @@ export function decodeCampaign(raw) {
   }
   if (d?.version !== 1 || !Number.isSafeInteger(d.seed) || !record(d.avatar) || !record(d.progress) || !fields(d)) return null;
   if (d.works != null && !validWorks(d.works)) return null;
+  if (d.kestrel !== undefined && !validKestrel(d.kestrel)) return null;
+  if (d.progress.ringer !== undefined && !validRinger(d.progress.ringer)) return null;
   if (d.cranePost !== undefined && !validPost(d.cranePost)) return null;
   if (d.flour !== undefined && !validFlourStage(d.flour)) return null;
   const a = d.avatar,

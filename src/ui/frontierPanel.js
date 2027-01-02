@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { trailStone } from './expedition.js';
 import { postLeads } from '../encounters/cranePost.js';
 import { signalCart } from '../world/emberwatch.js';
 import { showTreasures, refreshTreasures } from './treasureBook.js';
@@ -223,22 +224,34 @@ export function renderFrontPanel() {
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safe(id)}" ${disabled ? 'disabled' : ''}>${safe(label)}</button>`;
   if (frontTab === 'map') {
-    const legend = plan?.legend || (plan?.side
-        ? 'Follow the carpet to the crown for a royal audience. Stars mark exhibits. The arrow leads back to the city.'
-        : plan
-          ? 'Crossed swords mark the objective. Crosses mark infirmaries and arrows lead back to the capitals.' +
-            (chart === 'weir' ? ' Only dry bridges can be crossed.' : '')
-          : surfaceKey(chart)
-            ? '<b style="color:#ffdb88">● Valedorn</b> · <b style="color:#aef2ef">● Caelune</b> · Zoom into either capital for the palace and the two war routes. ' +
-              '<span style="color:#8dffe0">◆</span> Attuned waypoints allow safe travel. <span style="color:#ffd23c">! ?</span> Quests · <span style="color:#ffd477">◈</span> Shops · <span style="color:#d8ccff">✦</span> Priests · <span style="color:#ff9a3c">●</span> Rare beasts.'
-            : chart === 'sky'
-              ? '◆ Sanctum waypoint · ✦ Aeris · ⚑ Sky Relay. Follow the floating islands to find star lilies.'
-              : chart === 'deep'
-                ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
-                : 'Explore this area to find passages and exits.'),
-      tasks = records(true).filter((r) => r.target && onAtlas(r.target));
+    const legend =
+        plan?.legend ||
+        (plan?.side
+          ? 'Follow the carpet to the crown for a royal audience. Stars mark exhibits. The arrow leads back to the city.'
+          : plan
+            ? 'Crossed swords mark the objective. Crosses mark infirmaries and arrows lead back to the capitals.' +
+              (chart === 'weir' ? ' Only dry bridges can be crossed.' : '')
+            : surfaceKey(chart)
+              ? '<b style="color:#ffdb88">● Valedorn</b> · <b style="color:#aef2ef">● Caelune</b> · Zoom into either capital for the palace and the two war routes. ' +
+                '<span style="color:#8dffe0">◆</span> Attuned waypoints allow safe travel. <span style="color:#ffd23c">! ?</span> Quests · <span style="color:#ffd477">◈</span> Shops · <span style="color:#d8ccff">✦</span> Priests · <span style="color:#ff9a3c">●</span> Rare beasts.'
+              : chart === 'sky'
+                ? '◆ Sanctum waypoint · ✦ Aeris · ⚑ Sky Relay. Follow the floating islands to find star lilies.'
+                : chart === 'deep'
+                  ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
+                  : 'Explore this area to find passages and exits.'),
+      tasks = records(true).filter((r) => r.target && onAtlas(r.target)),
+      stone = !plan && surfaceKey(chart) && trailStone(pin.at),
+      travel =
+        (homePoint() ? btn('travel', 'homestead', '⚑ Return to home camp') : '') +
+        (stone
+          ? btn(
+              'travel',
+              stone.id,
+              '◆ Travel to ' + stone.name + (pin.at.giver === 'tavi' && stone.id === 'fen' ? ' · toward Tavi' : ' · near marker'),
+            )
+          : '');
     el.innerHTML =
-      (homePoint() ? '<div class="homeRoute">' + btn('travel', 'homestead', '⚑ Return to home camp') + '</div>' : '') +
+      (travel ? '<div class="homeRoute">' + travel + '</div>' : '') +
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset">Full map</button></div>' +
       '<p><b>Wheel</b> zooms. Drag or hover at an edge to pan. ' +
       (plan || surfaceKey(chart) || chart === 'sky' || chart === 'deep' ? 'Click to pin. ' : '') +

@@ -1,6 +1,8 @@
 // Entry point: builds the world in order, then starts the loop.
+import { answerBell } from './player/kestrel.js';
+import { placeBell } from './world/bellSite.js';
 import { clearMasonry } from './world/wallClearance.js';
-import { setupBuildAction, setupDebugGrant } from './core/actions.js';
+import { setupBellAction, setupBuildAction, setupDebugGrant } from './core/actions.js';
 import { townAction } from './player/settle.js';
 import { build, fitting, fittingHint, useFitting } from './player/build.js';
 import { setupFittings } from './player/interact.js';
@@ -150,6 +152,7 @@ setupCampaign();
 // Players: player 1 adopts everything built above.
 setupState(respawnPoint);
 setupDebugGrant(debugGrant, debugHelix);
+setupBellAction((a) => answerBell(a, (slot) => saveTransfer(slot, saveCampaign)));
 setupBuildAction(build, (order) => townAction(order, (slot) => saveTransfer(slot, saveCampaign)));
 setupFittings(fitting, fittingHint, useFitting);
 setupProfile();
@@ -186,6 +189,7 @@ setupWatchGrove();
 setupPractice(collides);
 setupSignalCart(supplies);
 setupBreach(releaseHorrors);
+placeBell();
 await buildStage('Painting the ground', 0.97);
 await groundReady();
 loading.remove();

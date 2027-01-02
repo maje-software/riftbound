@@ -125,7 +125,16 @@
   #quest h3{font-size:12px;margin:1px}
 }
 #destinations{display:flex;gap:7px}
+#destinations:has([data-giver="dunstan"]){display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#destinations [data-giver="dunstan"]{grid-column:1/-1}
+#destinations [data-giver="dunstan"]~button{margin-top:0}
+@media(min-width:481px){
+  #destinations:has(button+button) button::before{content:"◇  "}
+}
 #destinations button{margin-top:10px;padding:6px 2px;flex:1;font-size:13px;letter-spacing:.045em}
+@media(max-width:480px){
+  #destinations button[data-giver]{letter-spacing:0;padding-inline:1px}
+}
 @media(max-width:700px){
   #destinations{gap:2px;flex-wrap:wrap}
   #destinations button{font-size:11px;padding:3px;margin-top:3px}

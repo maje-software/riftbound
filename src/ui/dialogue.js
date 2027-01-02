@@ -75,7 +75,7 @@ export function openDialogue(e) {
     const pay = document.createElement('div');
     // Preview the actual class pattern without rolling an item or allocating a loot ID.
     const weapon = q.reward.firstWeapon && !progress().firstWeapon && firstWeapon();
-    const prize = weapon || ((q.id === 'ember2' || q.job) && questRelic(q));
+    const prize = weapon || ((q.id === 'ember2' || q.job || q.carry) && questRelic(q));
     if (prize) {
       const row = document.createElement('div');
       row.className = 'questWeapon';
@@ -84,7 +84,13 @@ export function openDialogue(e) {
       const label = document.createElement('strong');
       label.textContent = prize.name;
       const slot = document.createElement('small');
-      slot.textContent = weapon ? 'Main hand' : q.job ? 'Rare ring' : 'Trinket';
+      slot.textContent = q.carry
+        ? prize.rarity + ' · ' + { offhand: 'Off hand', trinket: 'Trinket', neck: 'Neck' }[prize.equipSlot]
+        : weapon
+          ? 'Main hand'
+          : q.job
+            ? 'Rare ring'
+            : 'Trinket';
       if (q.job) {
         const stats = document.createElement('span');
         stats.className = 'ringStats';
@@ -166,6 +172,16 @@ function showChoices() {
       n.textContent = o.note;
       b.lastChild.append(n);
     }
+    // An offer's recommended level should be visible before opening its contract.
+    const quest = o.op === 'hear' && questById(o.id);
+    if (quest?.level && !quest.prologue && !quest.job) {
+      const level = document.createElement('span');
+      level.className = 'questLevel' + (quest.level > player.level + 2 ? ' distant' : '');
+      level.textContent = 'Lv ' + quest.level;
+      level.title = 'Suggested level ' + quest.level + ' · Your level ' + player.level;
+      level.setAttribute('aria-label', level.title);
+      b.append(level);
+    }
     b.onclick = (e) => {
       e.stopPropagation();
       choose(i);
@@ -177,8 +193,14 @@ function choose(i) {
   const o = talk?.options[i];
   if (!o) return;
   const npc = talk.who.id;
+  // Keep a slow host's previous strike from looking like a fresh pair of options.
+  if (o.op === 'kestrel' && ['tip', 'heel', 'temper'].includes(o.id)) {
+    for (const b of choices.children) b.disabled = true;
+    const pressed = choices.children[i];
+    pressed.querySelector('span').textContent = 'Listening for the echo…';
+  }
   close(o.op !== 'bye');
-  if (o.op !== 'bye') queueAction({ type: 'talk', npc, op: o.op, id: o.id });
+  if (o.op !== 'bye') queueAction({ type: o.op === 'kestrel' ? 'kestrel' : 'talk', npc, op: o.op, id: o.id });
 }
 function close(reply = false) {
   if (!talk) return;
@@ -228,7 +250,31 @@ function paintTablet(g,side,t){
     g.beginPath();g.moveTo(0,93);g.lineTo(0,i%4?89:81);g.stroke();
   }
   g.shadowColor=ink;g.shadowBlur=2+1.5*Math.cos(2*t);
-  if (side === 'crane') {
+  if (side === 'kestrel') {
+    g.rotate(0.13 * Math.sin(t * 3));
+    g.lineWidth = 5;
+    g.strokeStyle = '#ffdd8a';
+    g.fillStyle = '#e39a45';
+    g.beginPath();
+    g.moveTo(-56, 32);
+    g.bezierCurveTo(-27, 12, -51, -44, 0, -50);
+    g.bezierCurveTo(51, -44, 27, 12, 56, 32);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 42, 11, 0, Math.PI * 2);
+    g.arc(0, -59, 8, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#6b342e';
+    g.beginPath();
+    g.moveTo(-30, 12);
+    g.lineTo(0, 1);
+    g.lineTo(30, 12);
+    g.moveTo(-42, 22);
+    g.lineTo(42, 22);
+    g.stroke();
+  } else if (side === 'crane') {
     g.shadowBlur = 0;
     g.translate(0, 58);
     g.scale(1.62, 1.62);

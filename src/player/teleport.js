@@ -12,6 +12,10 @@ import { dismount } from './mounts.js';
 // safety to look around. (tp: tells a network guest to accept the new place.)
 export function teleportTo(x, y) {
   clearControls();
+  if (player.cable) {
+    delete player.cable;
+    delete player.cableRise;
+  }
   // Travel and respawn can bypass the normal panel close.
   if (curSlot.townKey != null) {
     curSlot.boxKey = curSlot.townKey = null;

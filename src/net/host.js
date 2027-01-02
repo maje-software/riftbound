@@ -1,4 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
+import { kestrel } from '../world/kestrel.js';
 import { hasPatrolCompanion } from '../player/patrolCombat.js';
 import { wet } from '../world/soundings.js';
 import { swimFromBank } from '../encounters/tide.js';
@@ -178,7 +179,7 @@ function guestState(s, d) {
     return;
   }
   // While a charge is in flight the host advances it, then confirms the endpoint via tp.
-  if (a.shaftUntil || charging(a) || !follows || !pointOf(d)) return;
+  if (a.cable || a.shaftUntil || charging(a) || !follows || !pointOf(d)) return;
   // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
   // Flying up into the sky and falling back down keeps the place on the map (player/flight.js).
   const mayFly = s.progress.skyborne || freeFlight;
@@ -533,6 +534,8 @@ function buildSnapshot(g, events, shared) {
     if (d) (msg.enc ??= {})[id] = d;
   }
   packHazards(g, msg);
+  const towerChanges = enc.diff('kestrel', kestrel);
+  if (towerChanges) msg.kestrel = towerChanges;
   const works = sendWorks(g);
   if (works) msg.works = works;
   const chest = sendChest(g);

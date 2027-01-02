@@ -1,4 +1,5 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
+import { kestrelSound } from './kestrel.js';
 import { cue, spells, volume } from './foleyKeys.js';
 import { bossCues, bossSound } from './encounterCues.js';
 import { kilnSound } from './kiln.js';
@@ -15,7 +16,7 @@ for (let i = 0; i < wave.length; i++) wave[i] = Math.sin((i * tau) / wave.length
 // Bake the transients, material resonances and brief reflections together. The simulation RNG is never touched.
 function sample(ac, key) {
   const [name, type] = key.split('.');
-  const large = name === 'ultimate' || name === 'fell' || name === 'art';
+  const large = key === 'kestrel.bell' || name === 'ultimate' || name === 'fell' || name === 'art';
   const out = new Float32Array(rate * (large ? 3 : 2));
   let end = 0,
     seed = 123;
@@ -401,6 +402,9 @@ function sample(ac, key) {
     }
   }
   switch (name) {
+    case 'kestrel':
+      kestrelSound(type, { air, mode, wood, thud, ring });
+      break;
     case 'post':
       postSound(type, { air, mode, wood, thud, ring, roar, random, wave }, out, rate);
       break;

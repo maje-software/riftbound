@@ -321,6 +321,7 @@ export function postGoal() {
 export function postLeads() {
   if (!beyondCamp(curSlot)) return;
   const heard =
+    progress().story?.done?.secondmoon ||
     !due(dispatch) ||
     post.cut ||
     post.left ||

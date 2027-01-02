@@ -1,4 +1,5 @@
 // Ranger: a hunter with a bow, crossbow or firearm and a wolf. The pack pursues targets marked by Aimed Shot.
+import { brush } from '../../quests/callings.js';
 import { layerOf } from '../../world/layers.js';
 import { cue } from '../cues.js';
 import { loadShot, weaponSignature } from '../../items/loadout.js';
@@ -79,6 +80,7 @@ export const ranger = [
   },
   function briar({ tal, power, at }) {
     const { x, y } = at;
+    brush('barb', at, 135 + tal[0] * 24);
     for (const e of foesNear(x, y, 135 + tal[0] * 24, false, at)) {
       strike(e, (18 + tal[2] * 6) * power, 4);
       stun(e, 1.4 + tal[1] * 0.55);

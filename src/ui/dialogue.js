@@ -1,6 +1,7 @@
 // The conversation window: a portrait that talks, the whole text at once with the voice walking through it, and the answers.
 import './trade.css';
 import { showWeapon } from './earnedWeapon.js';
+import { roadPrize } from './postTrail.js';
 import { statLine } from '../items/attributes.js';
 import './helixRadio.css';
 import { drawPostCrane } from '../render/postCrane.js';
@@ -56,13 +57,13 @@ export function openDialogue(e) {
     const head = document.createElement('h3');
     head.textContent = claim
       ? 'Completed'
-      : q.job
+      : q.job || q.calling
         ? 'Class story · First step'
         : q.steps.length === 1
           ? 'Objective'
           : 'Objectives';
     details.append(head);
-    for (const s of q.job ? (claim ? q.steps.slice(-1) : q.steps.slice(0, 1)) : q.steps) {
+    for (const s of q.job || q.calling ? (claim ? q.steps.slice(-1) : q.steps.slice(0, 1)) : q.steps) {
       const li = document.createElement('div');
       li.className = 'questStep';
       li.textContent =
@@ -75,7 +76,8 @@ export function openDialogue(e) {
     const pay = document.createElement('div');
     // Preview the actual class pattern without rolling an item or allocating a loot ID.
     const weapon = q.reward.firstWeapon && !progress().firstWeapon && firstWeapon();
-    const prize = weapon || ((q.id === 'ember2' || q.job || q.carry) && questRelic(q));
+    const special = roadPrize(q);
+    const prize = weapon || special || ((q.id === 'ember2' || q.job || q.carry || q.steps[0]?.localHunt) && questRelic(q));
     if (prize) {
       const row = document.createElement('div');
       row.className = 'questWeapon';
@@ -84,14 +86,19 @@ export function openDialogue(e) {
       const label = document.createElement('strong');
       label.textContent = prize.name;
       const slot = document.createElement('small');
-      slot.textContent = q.carry
-        ? prize.rarity + ' · ' + { offhand: 'Off hand', trinket: 'Trinket', neck: 'Neck' }[prize.equipSlot]
-        : weapon
-          ? 'Main hand'
-          : q.job
-            ? 'Rare ring'
-            : 'Trinket';
-      if (q.job) {
+      slot.textContent =
+        special && !q.calling
+          ? 'First clear · Epic'
+          : q.steps[0]?.localHunt
+            ? prize.rarity + ' · ' + prize.equipSlot
+            : q.carry
+              ? prize.rarity + ' · ' + { offhand: 'Off hand', trinket: 'Trinket', neck: 'Neck' }[prize.equipSlot]
+              : weapon
+                ? 'Main hand'
+                : q.job
+                  ? 'Rare ring'
+                  : 'Trinket';
+      if (q.job || q.calling || q.steps[0]?.localHunt) {
         const stats = document.createElement('span');
         stats.className = 'ringStats';
         stats.textContent = statLine(prize.stats);
@@ -119,7 +126,7 @@ export function openDialogue(e) {
     const otherRewards = { ...q.reward };
     if (weapon) delete otherRewards.firstWeapon;
     else if (prize) delete otherRewards.relic;
-    pay.textContent = rewardText(otherRewards);
+    pay.textContent = rewardText(otherRewards, q.id);
     details.append(pay);
     if (claim) {
       if (q.job !== 'necromancer') claim.label = 'Claim rewards';

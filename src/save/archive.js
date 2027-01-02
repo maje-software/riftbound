@@ -4,6 +4,9 @@ import { validKestrel, validRinger } from '../world/kestrel.js';
 import { validTreasure } from '../items/treasures.js';
 import { validHunts } from '../items/hunts.js';
 import { PATROL } from '../quests/book/patrol.js';
+import { callings } from '../quests/book/callings.js';
+import { deadLetters } from '../quests/book/deadLetters.js';
+import { postHunts } from '../quests/book/postHunts.js';
 import { BAG_LIMIT, nonnegative, numbers, record, validItem as item } from '../core/validation.js';
 import { validKey, validWorks } from '../world/earthworks.js';
 import { validPost } from '../world/cranePost.js';
@@ -79,6 +82,34 @@ function invalidPatrol(story, job) {
   }
   return false;
 }
+// Only the new road contracts use these limits. Other entries can be from an older quest book.
+const contracts = [...callings, ...deadLetters, ...postHunts];
+function invalidRoad(p, job) {
+  const { on, done, choices } = p.story;
+  for (const q of contracts) {
+    const active = on[q.id];
+    const paid = done[q.id];
+    const choice = choices?.[q.id];
+    if (!active && paid === undefined && choice === undefined) continue;
+    if (choices !== undefined && !record(choices)) return true;
+    if (paid !== undefined && (paid !== 1 || active)) return true;
+    if (active) {
+      const { step, have, got } = active;
+      if (step > q.steps.length || !Number.isSafeInteger(have) || have < 0 || have >= (q.steps[step]?.count || 1)) return true;
+      if (got !== undefined && (!Array.isArray(got) || got.length)) return true;
+    }
+    // A debug level change can lower a hero's level, and a debug seal can be ahead of their lessons.
+    if (q.calling) {
+      if (job !== q.calling || q.needs.some((id) => done[id] !== 1)) return true;
+      if ((p.classSeal?.stage || 0) < (paid ? q.rank : q.rank - 1)) return true;
+    }
+    // Sending records the recipient at the same time as the final stamp, before reporting back.
+    const routes = q.id === 'blankLetter' ? ['wardens', 'circle'] : q.steps.at(-1).routes?.map(([, id]) => id);
+    const sent = paid || active?.step === q.steps.length;
+    if (sent && routes ? !routes.includes(choice) : choice !== undefined) return true;
+  }
+  return false;
+}
 // Only serialized equipment earned by this hero can follow them to a new checkpoint.
 // Do not hydrate world positions, quest pickups, timers or copies of already carried gear.
 function validDrops(d) {
@@ -149,6 +180,10 @@ export function decodeCampaign(raw) {
   )
     return null;
   if (
+    (p.classSeal !== undefined &&
+      (!record(p.classSeal) ||
+        ![1, 2, 3].includes(p.classSeal.stage) ||
+        !(p.classSeal.cut === 0 || (p.classSeal.cut === 1 && p.classSeal.stage >= 2)))) ||
     (p.treasure !== undefined && (!p.hunts || !validTreasure(p.treasure))) ||
     (p.hunts !== undefined && !validHunts(p.hunts)) ||
     (p.training !== undefined &&
@@ -174,7 +209,8 @@ export function decodeCampaign(raw) {
       (!record(p.story.done) ||
         !record(p.story.on) ||
         Object.values(p.story.on).some((s) => !record(s) || !Number.isSafeInteger(s.step) || s.step < 0) ||
-        invalidPatrol(p.story, a.classId)))
+        invalidPatrol(p.story, a.classId) ||
+        invalidRoad(p, a.classId)))
   )
     return null;
   return d;

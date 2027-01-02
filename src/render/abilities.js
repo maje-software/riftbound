@@ -1,4 +1,5 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { answeringCut } from './sealJewels.js';
 import { impact } from './insignia.js';
 import { weaponLight } from './weaponEffects.js';
 import { drawElements, elementArts } from './elements.js';
@@ -684,7 +685,7 @@ function swing(f, k) {
     ctx.stroke();
   }
 }
-const OWN_FADE = { ...shadeArts, ...elementArts };
+const OWN_FADE = { sealCut: (f, k) => answeringCut(ctx, f, k), ...shadeArts, ...elementArts };
 export function drawAbilityFx(visible) {
   for (const f of frostNovaFx) {
     const at = f.z ? project(f.x, f.y, f.z) : f;

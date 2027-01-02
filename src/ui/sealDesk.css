@@ -1,0 +1,192 @@
+/* Personal seal, its two engraved faces and the current signature in the talent book. */
+#talentcard .sealDesk {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(185px, 0.9fr) repeat(2, minmax(0, 1fr));
+  grid-gap: 8px;
+  border: 1px solid #776142;
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: radial-gradient(ellipse at left center, color-mix(in srgb, var(--cut) 11%, transparent), transparent 50%), #09111d;
+  color: #d1e2ed;
+  font: 12px/1.38 system-ui;
+  min-width: 0;
+}
+.sealStamp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#talentcard .sealStamp .relicIcon {
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+.sealStamp strong {
+  display: block;
+  font:
+    bold 16px/1.24 Georgia,
+    serif;
+  color: #ffe1a4;
+}
+.sealSockets {
+  display: flex;
+  gap: 3px 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+#talentcard .sealSockets button {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+#talentcard .sealDesk small {
+  font: 600 11px/1.3 system-ui;
+  color: #a6bbc8;
+}
+#talentcard .sealDesk .wornSeal {
+  color: var(--cut);
+}
+#talentcard .sealDesk .cutOption {
+  padding: 8px 12px;
+  min-width: 0;
+  text-align: left;
+  background: #101c2b;
+  border: 1px solid #626775;
+  border-radius: 4px;
+  color: #e1ecf4;
+  text-transform: none;
+  font: 12px/1.36 system-ui;
+  letter-spacing: normal;
+  white-space: normal;
+}
+#talentcard .cutOption[disabled] {
+  opacity: 1;
+  cursor: default;
+  filter: none;
+}
+#talentcard .cutOption span {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+#talentcard .cutOption b {
+  color: #ffe1a4;
+  font:
+    bold 15px/1.21 Georgia,
+    serif;
+}
+#talentcard .sealDesk .cutOption:enabled small {
+  color: #ffdc89;
+}
+#talentcard .sealDesk .cutOption:enabled:hover,
+#talentcard .sealDesk .cutOption[aria-pressed='true'] {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--cut) 12%, #07121d), #101c2b);
+  border-color: var(--cut);
+}
+#talentcard .sealDesk .cutOption[aria-pressed='true'] small {
+  color: var(--cut);
+}
+#talentcard .sealDesk .cutOption[disabled][aria-pressed='false'] {
+  background: #0b1422;
+  border-style: dashed;
+  color: #a3b1c7;
+}
+#talentcard .sealDesk .sealHelp {
+  grid-column: 1/-1;
+  font-weight: 400;
+}
+@media (max-width: 900px) {
+  #talentcard .sealDesk {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sealStamp {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 560px) {
+  #talentcard .sealDesk {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+    gap: 6px;
+  }
+  #talentcard .sealDesk .cutOption {
+    padding: 7px 8px;
+  }
+}
+
+#frontPanel .callingPath {
+  display: grid;
+  grid-template-columns: 1.14fr repeat(3, 1fr);
+  gap: 5px;
+  border: 1px solid #796346;
+  padding: 5px;
+  margin: 0 0 9px;
+  background: linear-gradient(100deg, #22243a, #111624);
+  border-radius: 5px;
+  text-align: left;
+}
+#frontPanel .callingPath > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px;
+  color: #ffd690;
+}
+#frontPanel .callingPath .relicIcon {
+  flex: 0 0 36px;
+  height: 36px;
+  width: 36px;
+}
+#frontPanel .callingPath button {
+  padding: 7px 8px;
+  text-align: left;
+  font: inherit;
+  margin: 0;
+  min-width: 0;
+}
+#frontPanel .callingPath b {
+  font:
+    bold 14px/1.25 Georgia,
+    serif;
+}
+#frontPanel .callingPath small {
+  display: block;
+  font: 12px/1.3 system-ui;
+  margin-top: 2px;
+  color: #d0d9ee;
+}
+#frontPanel .callingPath button:disabled {
+  opacity: 1;
+  cursor: default;
+  color: #b9bbcf;
+  background: #171c2a;
+  border-color: #424456;
+}
+#frontPanel .callingPath .earned:disabled {
+  color: #a6e6c5;
+  background: #152b2b;
+  border-color: #446961;
+}
+#frontPanel .callingPath .current {
+  color: #ffe099;
+  border-color: #daa65c;
+  background: linear-gradient(#48372a, #2c2230);
+}
+#frontPanel .callingPath .current:hover {
+  border-color: #fff6cd;
+  filter: brightness(1.25);
+}
+@media (max-width: 850px) {
+  #frontPanel .callingPath {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #frontPanel .callingPath .relicIcon {
+    display: none;
+  }
+  #frontPanel .callingPath button {
+    padding: 5px;
+  }
+}

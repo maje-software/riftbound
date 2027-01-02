@@ -73,6 +73,7 @@ import { setupVortex } from './world/vortexSurvey.js';
 import { setupEmberwatch, setupForestBandits, setupSignalCart } from './world/emberwatch.js';
 import { respawnPoint, setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
+import { installPostRoad } from './world/postRoad.js';
 import { setupWaypoints } from './world/waypoints.js';
 
 import { setupCuttings } from './world/cuttings.js';
@@ -138,6 +139,7 @@ setupChests();
 setupDiscoveries();
 await buildStage('Raising the strongholds', 0.72);
 setupWildDecor();
+installPostRoad();
 setupFrontierDraw();
 await buildStage('Lighting the waystones', 0.93);
 

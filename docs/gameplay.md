@@ -4,6 +4,10 @@
 
 ## Character identity
 
+**Class seals.** [Dead Letter Road](dead-letter-road.md) starts with Tavi Reed. Chapters open at 13, 20 and 27. Equip the trinket in either slot, then use the leading talent tree’s signature. Either court or an unpledged character can use the civilian mail route.
+
+**Cattle.** A [cow](../src/enemies/cows.js) can kick, drop loot and pay XP once. A kill grants no healing and shows no vitality notice. The Warren still owns rabbit respawns.
+
 **Keeping a prize.** [Permanent equipment](treasure.md) left on the ground returns as a personal pickup at the checkpoint after a save and reload. Temporary loot expires as usual.
 
 **Shared hunts.** [Rare finds](treasure.md#rare-finds) give the finisher and each eligible assistant a personal 0.1% chance at a wolf whistle or payroll map on their respective hunts. Check Quests → Rare finds to see your count, use the whistle or mark the cart. The finisher keeps ordinary loot and Ember Rush. Other living heroes within 900 units in the same instance earn ordinary kill XP for [recent participation](../src/player/assists.js). A hit, control or drawing a locked attack counts for ten seconds. Healing, shielding or covering a participant with a banner also counts. Each hero’s XP uses their own level rules. Quest credit keeps its existing proximity rules. Registered encounters keep their own rewards.

@@ -1,4 +1,6 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { postPrompt, usePostWork } from '../quests/postWork.js';
+import { callingPrompt, useCalling } from '../quests/callings.js';
 import { bellHere, bellHint, readBell } from './kestrel.js';
 import { hunts } from '../items/hunts.js';
 import { grantCurrency } from '../items/loot.js';
@@ -76,6 +78,8 @@ const USES = [
   // Quest items can share a pickup radius with a chest or a discovery. The active objective goes first, E reaches the ordinary
   // object on the next press.
   { find: () => repairSite(), hint: () => 'E · MEND CART & LIGHT SIGNAL', use: () => lightSignal() },
+  { find: postPrompt, hint: (text) => 'E · ' + text, use: usePostWork },
+  { find: callingPrompt, hint: (text) => 'E · ' + text, use: useCalling },
   { find: patrolPrompt, hint: (text) => 'E · ' + text, use: usePatrol },
   {
     find() {

@@ -54,7 +54,7 @@ function ear(g, b, v, s) {
   if (s === 1 && side > 0.91) return;
   g.save();
   if (s < 0) {
-    g.translate((race === 'human' ? 7.25 : 5.25) * side * side - 0.75 * side, side * 0.8);
+    g.translate((race === 'human' ? 6 : 4.9) * side * side - 0.75 * side, side * 0.8);
     g.scale(1 - side * 0.1, 1 - side * 0.12);
   } else g.scale(1 - side * 0.89, 1);
   g.scale(s, 1);
@@ -170,8 +170,8 @@ function expression(g, b, v, nose, far, near) {
   const stone = race === 'stonekin',
     born = race === 'dreadborn';
   g.save();
-  g.translate(nose * 0.5, 0.2);
-  g.scale(1 - nose * 0.033, 1);
+  g.translate(nose * (0.5 - 0.13 * v.side), 0.2);
+  g.scale(1 - nose * 0.026, 1);
   const shortBeard = !fem && ((race === 'human' && [0, 3].includes(v.cut)) || (born && v.cut === 2));
   if (shortBeard) {
     path(g, 'M-13 -3L-10 -2Q-9 6 -2 7L4 7Q12 5 12 -2L13 4L12 8L9 11L8 10L5 13L-3 14L-10 11L-13 5Z', hair, null);
@@ -202,7 +202,7 @@ function expression(g, b, v, nose, far, near) {
     const w = s > 0 ? far : near;
     if (w < 0.06) continue;
     g.save();
-    g.translate(s > 0 ? nose * 1.05 : nose - 1.8 * (1 - near), 0.2);
+    g.translate(s > 0 ? nose * 1.05 : nose - 1.45 * v.side - 1.8 * (1 - near), 0.2);
     g.scale(s * w, 1);
     p('#51143527', [1, 1, 7, -2, 11, 1, 8, 5, 4, 4], null);
     p('#fff9c54d', [4, 3, 11, 1, 10, 3, 7, 4], null);
@@ -236,6 +236,9 @@ function expression(g, b, v, nose, far, near) {
     p('#5b193a80', [-0.45, 1.9, 1.55, 3.5, -1.1, 4.3], null);
     p('#ffe1b0ad', [-0.2, 1.9, 1, 2.9, -1.3, 2.8], null);
   }
+  // The lips turn under the cheek before the bridge of the nose reaches the silhouette.
+  g.translate(-5 * v.side, 0);
+  g.scale(1 + 0.95 * v.side, 1);
   if (v.swing > 0.4) {
     path(g, 'M-3.2 6Q-.5 5.7 3.8 6L2 9L-2 9Z', ink, null);
     p(cream, [-2, 6.6, 2, 6.6, 1.3, 7.4, -1.5, 7.4], null);
@@ -251,12 +254,7 @@ function expression(g, b, v, nose, far, near) {
     path(g, 'M-3.7 6.6Q-.5 7.7 4.4 5.6Q1.1 10 -3.7 6.6Z', race === 'tidekin' ? '#2b4765' : '#8d334a', ink, 0.45);
     p('#ffd3a8bb', [-1.1, 8, 2, 7.5, 0.9, 8.33], null);
   } else {
-    path(
-      g,
-      shortBeard ? 'M-4 6Q.1 7.5 5.4 5.5Q2 9 -2 8Z' : 'M-4 6Q1 7.3 5.2 5.6Q4.3 9.6 -.5 9Q-3.5 8.6 -4 6Z',
-      ink,
-      null,
-    );
+    path(g, shortBeard ? 'M-4 6Q.1 7.5 5.4 5.5Q2 9 -2 8Z' : 'M-4 6Q1 7.3 5.2 5.6Q4.3 9.6 -.5 9Q-3.5 8.6 -4 6Z', ink, null);
     path(g, 'M-3 6.8Q.2 7.5 4 6.55Q1 8.3 -2 7.8Z', cream, null);
   }
   if (born) p(cream, [1.3, 6.9, 3.8, 6.4, 2.5, 9.6], ink, 0.36);
@@ -275,6 +273,7 @@ function locks(g, b, v) {
     // motion while keeping the visible length above the player's hands.
     for (const s of [-1, 1]) {
       g.save();
+      g.translate(-5 * v.side * (s > 0 ? 2 : 0.38), 0);
       g.scale(s, 1);
       g.rotate(-s * drift * 0.022);
       if (v.race === 'sylvan') {
@@ -328,6 +327,7 @@ function locks(g, b, v) {
   if (cut === 1 || cut === 4 || (fem && cut === 0 && v.race === 'human')) {
     for (const s of [-1, 1]) {
       g.save();
+      g.translate(-5 * v.side * (s > 0 ? 2 : 0.38), 0);
       g.scale(s, 1);
       g.rotate(-s * drift * 0.019);
       const ends = cut === 4 ? (fem ? 15 : 8) : fem ? 22 : 14;
@@ -496,7 +496,8 @@ function crown(g, b, v, helm) {
     { fem, race, skin, eye, t } = v;
   for (const s of [-1, 1]) {
     g.save();
-    g.scale(s, 1);
+    g.translate(-2.4 * v.side, -1.4 * v.side);
+    g.scale(s * (1 - v.side * (s > 0 ? 0.32 : 0.16)), 1);
     if (race === 'dreadborn') {
       // Tall barbed horns or a heavy spiral with a broken ivory tip.
       const horn = ramp(10, -4, 9, -16, '#48203e', '#87374a', '#cb673f', '#ffe6ad');
@@ -787,7 +788,8 @@ export function faceArt(g, b, v, helm) {
   }
   if (v.cut !== 3 || !helm) locks(g, b, v);
   const { side, depth } = v;
-  const temple = Math.min(1, Math.max(0, (0.79 - depth) / 1.35));
+  // Carry the rear hair across the cheek only after the head turns away.
+  const temple = Math.min(1, Math.max(0, (0.79 - depth) / 1.35)) - 0.145 * side * side * Math.max(0, Math.min(1, 1 + depth * 2));
   const exposed = temple < 1;
   const earOver = !helm && side > 0.39;
   if (!earOver) ear(g, b, v, -1);
@@ -802,14 +804,21 @@ export function faceArt(g, b, v, helm) {
     path(g, 'M-14 0Q-10 10 1 12Q10 10 12 3L15 0L11 14L-3 17L-13 10Z', '#4514334a', null);
     path(g, 'M-10 2L-6 4L-8 7L-11 4Z', '#fff5c436', null);
     g.restore();
-    const nose = Math.min(fem ? 11 : 12, Math.max(0, 10.8 * (1 - depth)));
+    const nose = Math.min(fem ? 11.4 : 12, Math.max(0, 11.35 * (1 - depth)));
     const far = Math.max(0, Math.min(1, (depth - 0.12) * 1.44));
-    const near = Math.min(1, Math.max(0, 0.93 + depth * 1.85));
+    const near = Math.min(1, Math.max(0, 0.81 + depth * 1.42));
     if (near > 0.28) expression(g, b, v, nose, far, near);
     if (side > 0.53 && depth > -0.21) {
       const x = (fem ? 12.3 : 13.6) + (race === 'stonekin' ? 1 : race === 'sylvan' ? -1 : 0);
-      const tip = x + (side - 0.53) * (fem ? 2.1 : 3.5);
-      b.p(skin, [x - 0.6, -0.3, tip, 3, x - 1.3, 4.7], ink, 0.92);
+      const tip = x + (side - 0.53) * (fem ? 1.9 : 3.2);
+      b.p(skin, [x - 1.7, -0.2, x - 0.4, -0.4, tip, 3, x - 2.3, 4.6], null);
+      g.beginPath();
+      g.moveTo(x - 0.2, -0.4);
+      g.lineTo(tip, 3);
+      g.lineTo(x - 1.2, 4.1);
+      g.strokeStyle = ink;
+      g.lineWidth = 1.23;
+      g.stroke();
       b.p('#ffe6a481', [x - 1, 1.8, tip - 0.45, 2.8, x - 1.3, 3.25], null);
     }
   }
@@ -817,7 +826,9 @@ export function faceArt(g, b, v, helm) {
   // occlusion under the brim, even when the design itself has no rear plate.
   if (exposed && !helm) {
     g.save();
-    g.translate(0.7 * side, 0);
+    // Sweep the far bang up over the brow as the head turns, keeping the near eye clear.
+    const sweep = side * side;
+    g.transform(1, -0.07 * sweep, 0.18 * sweep, 1 - 0.32 * sweep, 1.25 * sweep, -5.7 * sweep);
     fringe(g, b, v, false);
     g.restore();
   }
@@ -837,17 +848,23 @@ export function faceArt(g, b, v, helm) {
   // The clasp sits on the nape. A braided cord hangs below an enclosed helmet
   // without changing the selected haircut or concealing the race silhouette.
   if (helm && back) {
-    const k=v.kit.head;
+    const k = v.kit.head;
     g.save();
-    g.translate(0,9);
-    if(fem){
-      g.rotate(.14*Math.sin(v.t*2.4)+.21*v.rig.step);
-      path(g,'M-4 -3Q-4 3 2 5L-3 14L3 12L0 22L7 18L6 9L5 4L4 -2Z',b.ramp(-4,0,9,0,k.shade,v.dye,k.rim,v.dye,k.shade),ink,1);
-      b.p(k.rim,[-1,4,5,2,6,5,1,7],ink,.6);
-      b.jewel(1,0,2.3,k.gem);
-    }else{
-      path(g,'M-9 -1L0 2L9 -1L7 3L0 6L-7 3Z',k.rim,ink,.84);
-      b.p(k.shade,[-5,1,0,3,5,1,0,5],null);
+    g.translate(0, 9);
+    if (fem) {
+      g.rotate(0.14 * Math.sin(v.t * 2.4) + 0.21 * v.rig.step);
+      path(
+        g,
+        'M-4 -3Q-4 3 2 5L-3 14L3 12L0 22L7 18L6 9L5 4L4 -2Z',
+        b.ramp(-4, 0, 9, 0, k.shade, v.dye, k.rim, v.dye, k.shade),
+        ink,
+        1,
+      );
+      b.p(k.rim, [-1, 4, 5, 2, 6, 5, 1, 7], ink, 0.6);
+      b.jewel(1, 0, 2.3, k.gem);
+    } else {
+      path(g, 'M-9 -1L0 2L9 -1L7 3L0 6L-7 3Z', k.rim, ink, 0.84);
+      b.p(k.shade, [-5, 1, 0, 3, 5, 1, 0, 5], null);
     }
     g.restore();
   }

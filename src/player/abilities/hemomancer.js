@@ -1,4 +1,5 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
+import { brush, releaseInk } from '../../quests/callings.js';
 import { patrolScout } from '../patrolCombat.js';
 import { soak } from '../../combat/elements.js';
 import { supportAlly } from '../assists.js';
@@ -186,6 +187,7 @@ function release() {
   c.bank = null;
   // The reservoir stays on its own surface when its caster moves away.
   for (const p of team()) if (p.hp > 0 && linked(b, p, b.r)) recover(p, b.base + b.stored * 0.56, 'release', b);
+  releaseInk(b);
   flashFx('crest', b.x, b.y, b.r, 0.75, { arms: 9, color: '#ff4a71', z: b.z });
   gameSfx('heal');
   state.skillCooldowns[4] = Math.max(1, state.skillCooldowns[4]);
@@ -283,6 +285,17 @@ export const hemomancer = [
     toast('RESERVOIR · CAST AGAIN TO RELEASE');
   },
 ];
+// A seal speeds up the next mastered cast or stitches one larger shell on the weakest visible ally.
+export function sealPulse(cut, amount) {
+  if (!cut) {
+    const c = crimson();
+    c.casts = Math.min(4, c.casts + amount);
+    return;
+  }
+  const target = active().reduce((p, q) => (q.hp / q.max < p.hp / p.max ? q : p), a);
+  ward(target, (target.max * amount) / 100, 0.65);
+  return target;
+}
 export function bloodArt(id) {
   const c = crimson();
   if (id === 'pulse') for (const p of active()) recover(p, 0.12 * p.max);
@@ -408,6 +421,7 @@ export function tickCrimson(dt) {
     if (d < 10 && f.age > 0.19) {
       const before = p.hp;
       recover(p, f.amount);
+      brush('orb', p, 82, true);
       if (p.hp > before) learnTechnique('primary');
       const victim =
         foesNear(p.x, p.y, 240, false, p, 'spell').find((t) => t.ai?.state === 'combat' || t.boss || t.dungeonBoss) ||
@@ -433,6 +447,7 @@ export function tickCrimson(dt) {
       const hp = ch.ally.hp,
         shell = ch.ally.shell || 0;
       recover(ch.ally, ch.amount);
+      if (!ch.scout) brush('stream', ch.ally, 82, true);
       // Overhealing can protect a healthy target. Only credit a real gain to the caster.
       if (ch.scout) {
         if (ch.ally.hp > hp) curSlot.patrol.channel = true;

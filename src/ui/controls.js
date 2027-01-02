@@ -1,5 +1,6 @@
 // Keyboard, mouse and touch input.
 import { building, setupBuilding, toggleBuilding, buildDown, buildUp, buildKey, moveTool } from './construction.js';
+import { selectCut } from './sealDesk.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
@@ -310,6 +311,8 @@ export function setupControls() {
       queueAction({ type: 'resetTalents' });
       return;
     }
+    const cut = e.target.closest('[data-carve], [data-socket-seal]');
+    if (cut) return selectCut(cut);
     const b = e.target.closest('[data-learn]');
     if (b) queueAction({ type: 'talent', id: b.dataset.learn });
   });

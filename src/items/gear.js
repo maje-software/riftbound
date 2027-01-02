@@ -127,6 +127,7 @@ export function equipRelic(i, other = false, target) {
   wear(changes);
   bag.splice(i, 1, ...displaced);
   notifyKit('EQUIPPED · ' + it.name);
+  if (it.classSeal && state.talentsPaused) uiChanged('talents');
 }
 // The empty slot stays empty on the host, joining guests and restored campaigns.
 export function removeCloak() {

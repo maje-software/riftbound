@@ -24,7 +24,56 @@ function prize(name, equipSlot, stats, lore, rarity = 'Rare') {
 }
 // Amathis and N’Zhaloth stay defeated. Describe their actual first relics in the journal.
 // Their existing random stat modifiers, set membership and collection rules stay in gear.js.
+const postal = {
+  ...bosses,
+  odds: 1,
+  pity: 1,
+  direct: true,
+  base: 'First victory gives personal armour. Repeat for gold and XP.',
+};
 export const worldTreasures = {
+  spool: {
+    ...postal,
+    name: 'Brassjaw, the Wire Thief',
+    area: 'West of Ashguard',
+    mark: 'coil',
+    color: '#f99449',
+    item: prize(
+      'Spoolwright’s Pauldrons',
+      'shoulders',
+      { vitality: 16, attack: 5, haste: 3 },
+      'Two small drums wind up the slack as you lift your arms.',
+      'Epic',
+    ),
+  },
+  shutter: {
+    ...postal,
+    name: 'The Walking Lantern',
+    area: 'Rimeglass road',
+    mark: 'eye',
+    color: '#78f1ff',
+    item: prize(
+      'Northlight Visor',
+      'head',
+      { vitality: 17, attack: 6, crit: 4 },
+      'Three shutters inside the rim. Close your eyes and see the way home.',
+      'Epic',
+    ),
+  },
+  inkwake: {
+    ...postal,
+    name: 'Morrow, the Last Scribe',
+    area: 'South-east of Mosslight',
+    mark: 'feather',
+    color: '#dc96ff',
+    item: prize(
+      'A Thousand Unsent Letters',
+      'chest',
+      { vitality: 24, attack: 8, defense: 6 },
+      'Each scale is a folded sheet of paper. Someone has written your name inside.',
+      'Epic',
+    ),
+  },
   nightKite: {
     group: 'Boss',
     owner: 'Local heroes still inside their starting ward',

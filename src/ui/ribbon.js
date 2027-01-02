@@ -1,4 +1,6 @@
 // Character portrait, quick actions, world directions, cooldown feedback and equipment preview.
+import { dispatch, fieldRadius } from '../encounters/dispatch.js';
+import { dispatchSites } from '../world/dispatchSites.js';
 import { chimeActive } from '../encounters/chime.js';
 import { wingSigil } from '../player/appearance.js';
 import { medallion, crest } from './medallions.js';
@@ -108,7 +110,9 @@ export function destinations(lead, outing) {
         ? [[lead.giver, destinationLabel(lead)]]
         : !progress().war?.side
           ? [...(outing ? [[outing.giver, localLabel]] : []), ['edda', 'Highcrown'], ['ysolde', 'Lumenfall']]
-          : [];
+          : outing
+            ? [[outing.giver, localLabel]]
+            : [];
   const key = JSON.stringify([lead?.id, outing?.id, options]);
   if (previous !== key) {
     previous = key;
@@ -260,7 +264,9 @@ export function updateRibbon() {
   el('top').classList.toggle('danger', player.hp < player.max * 0.28 && !state.dead);
   const bearing = el('bearing');
   const atBell = chimeActive() && (pin.at?.task === 'kestrel' || pin.at?.bell) && Math.abs(player.y - pin.at.y) < 850;
-  bearing.toggleAttribute('hidden', !pin.at || !onMap() || !state.started || atBell);
+  const site = dispatchSites[dispatch.id];
+  const atHunt = site && Math.hypot(player.x - site.x, player.y - site.y) < fieldRadius;
+  bearing.toggleAttribute('hidden', !pin.at || !onMap() || !state.started || atBell || !!atHunt);
   if (!bearing.hidden) {
     const route = roadDirection(pin.at);
     const aim = route?.aim || pin.at;

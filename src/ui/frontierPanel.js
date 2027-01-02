@@ -5,6 +5,8 @@ import { signalCart } from '../world/emberwatch.js';
 import { showTreasures, refreshTreasures } from './treasureBook.js';
 import { findButton, showFinds } from './huntBook.js';
 import { refreshHall, orderFor, selectStation, stationTitle } from './townHall.js';
+import { personById } from '../quests/people.js';
+import { postJourney, callingStrip } from './postTrail.js';
 import { homePoint } from '../world/waypoints.js';
 import { playSfx } from '../audio/audio.js';
 import { cycleLength, cycleLengths, phase, setCycle, setHour } from '../world/day.js';
@@ -240,14 +242,22 @@ export function renderFrontPanel() {
                   ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
                   : 'Explore this area to find passages and exits.'),
       tasks = records(true).filter((r) => r.target && onAtlas(r.target)),
-      stone = !plan && surfaceKey(chart) && trailStone(pin.at),
+      road = !pin.at && postJourney(),
+      goal = pin.at || (road && { ...personById(road.giver), giver: road.giver }),
+      stone = !plan && surfaceKey(chart) && trailStone(goal),
       travel =
         (homePoint() ? btn('travel', 'homestead', '⚑ Return to home camp') : '') +
         (stone
           ? btn(
               'travel',
               stone.id,
-              '◆ Travel to ' + stone.name + (pin.at.giver === 'tavi' && stone.id === 'fen' ? ' · toward Tavi' : ' · near marker'),
+              '◆ Travel to ' +
+                stone.name +
+                (goal.giver === 'tavi' && stone.id === 'fen'
+                  ? ' · toward Tavi'
+                  : pin.at
+                    ? ' · near marker'
+                    : ' · ' + personById(road.giver).name),
             )
           : '');
     el.innerHTML =
@@ -272,13 +282,16 @@ export function renderFrontPanel() {
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
     el.innerHTML =
-      postCard() +
-      taskBook() +
+      callingStrip() +
+      (postJourney() ? taskBook() + postCard() : postCard() + taskBook()) +
       (homePoint()
         ? '<article class="campEntry"><div><b>⚑ Home camp</b><p>Your banner is attuned. Return here when safe.</p></div>' +
-          btn('travel', 'homestead', 'Return to camp') + '</article>'
-        : '<article class="campEntry"><div><b>⚑ Build a home camp</b><p>Open Build with ' + keyHtml('7') +
-          ' and place a banner, hearth and workbench together. Press ' + keyHtml('e') +
+          btn('travel', 'homestead', 'Return to camp') +
+          '</article>'
+        : '<article class="campEntry"><div><b>⚑ Build a home camp</b><p>Open Build with ' +
+          keyHtml('7') +
+          ' and place a banner, hearth and workbench together. Press ' +
+          keyHtml('e') +
           ' by the banner to unlock fast travel.</p></div></article>') +
       '<details class="leads"><summary>Encounter guide</summary>' +
       fights()
@@ -287,7 +300,9 @@ export function renderFrontPanel() {
         .map((j) => `<article><div><b>${safe(j.title)}</b><p>${safe(j.text)}</p></div></article>`)
         .join('') +
       '</details><details class="leads"><summary>Exploration milestones · ' +
-      frontQuests.filter((q) => p.claimed.includes(q.id)).length + '/' + frontQuests.length +
+      frontQuests.filter((q) => p.claimed.includes(q.id)).length +
+      '/' +
+      frontQuests.length +
       '</summary><p>Earn these bonuses automatically as you explore.</p>' +
       frontQuests
         .map(
@@ -298,9 +313,7 @@ export function renderFrontPanel() {
       `</details><details class="leads"><summary>Field notes · ${discovered().length}/${discoveries.length}</summary>${
         discoveries
           .filter((o) => discovered().includes(o.id))
-          .map(
-            (o) => `<article><div><b style="color:${o.color}">${safe(o.name)}</b><p>${safe(o.lore)}</p></div></article>`,
-          )
+          .map((o) => `<article><div><b style="color:${o.color}">${safe(o.name)}</b><p>${safe(o.lore)}</p></div></article>`)
           .join('') || `<p>Discover ancient relics with ${keyHtml('e')} to record their stories here.</p>`
       }</details>`;
   if (frontTab === 'forge') el.innerHTML = forgeView(btn);

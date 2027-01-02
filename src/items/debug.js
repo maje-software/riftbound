@@ -1,6 +1,6 @@
 // Testing catalogue. Only local recipe IDs cross the wire, never stats, quantities or a target player.
 import { treasures, treasureItem } from './treasures.js';
-import { bag, gear, newPlayerTemplate, player, state } from '../core/state.js';
+import { bag, curSlot, gear, newPlayerTemplate, player, state } from '../core/state.js';
 import { BAG_LIMIT } from '../core/validation.js';
 import { emit, uiChanged } from '../core/events.js';
 import { trimTalents } from '../player/talents.js';
@@ -34,6 +34,7 @@ import { spareKnife, twoHanded } from './loadout.js';
 import { relicName } from './identities.js';
 import { ABYSS, tierSets, greatWeapons } from './sets.js';
 import { giveTonic, TONICS } from './tonics.js';
+import { learnSeal, sealItem } from './classSeals.js';
 import { kestrelWeapon } from './kestrelPlans.js';
 import { VENDORS } from './vendors.js';
 
@@ -82,6 +83,18 @@ export function debugItems() {
     );
     fixed(firstWeapon(origin), 'Common', origin.name);
     fixed(kestrelWeapon(id), 'Rare', 'Kestrel Bell · ' + origin.name);
+    for (const stage of [1, 3]) {
+      add(
+        sealItem(id, stage),
+        'Class trials · ' + origin.name,
+        () => learnSeal(stage),
+        'trinket',
+        () => {
+          if (player.classId !== id) return 'Requires ' + origin.name;
+          if (curSlot.progress.classSeal?.stage >= stage) return 'Already learned';
+        },
+      );
+    }
     for (const slot of orderSlots) {
       const base = pattern(id, slot);
       fixed(base, base.rarity, origin.name);

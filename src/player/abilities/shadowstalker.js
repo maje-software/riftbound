@@ -1,4 +1,5 @@
 // Nightblades build Edges by landing hits. Death Mark cashes them in and prepares the next ambush.
+import { brush, paperTarget, strikePaper } from '../../quests/callings.js';
 import { patrolFan } from '../patrolCombat.js';
 import { weaponSignature } from '../../items/loadout.js';
 import { elementHit } from '../../combat/elements.js';
@@ -43,7 +44,9 @@ function open() {
 }
 export function markTarget(tal) {
   const r = 440 + tal[0] * 50;
-  return foeAtCursor(r) || foesNear(a.x, a.y, r, false, a, 'spell')[0];
+  const paper = paperTarget('mark', r);
+  if (paper?.aimed) return paper;
+  return foeAtCursor(r) || foesNear(a.x, a.y, r, false, a, 'spell')[0] || paper;
 }
 export const shadowstalker = [
   function nightblades({ tal, scenery }) {
@@ -55,6 +58,7 @@ export const shadowstalker = [
     const empowered = open(),
       ambush = empowered && !(a.ambushRest > state.time);
     if (ambush) a.ambushRest = state.time + 9;
+    if (empowered) brush('ambush', a, 99);
     // Active twin cuts replace incidental blade contact on this swing.
     a.bladeTick = Math.max(a.bladeTick || 0, state.skillCooldowns[0] + 0.05);
     const d = (a.shotDamage + tal[0] * 7 + tal[2] * 5) * (ambush ? 2.5 : empowered ? RATES.opener : 1);
@@ -96,6 +100,7 @@ export const shadowstalker = [
     // Damage at the hub stops enemies slipping through the gaps between the thrown blades.
     const radius = 110;
     if (curSlot.patrol) patrolFan(radius);
+    brush('fan', a, radius);
     const near = foesNear(a.x, a.y, radius, false, a, 'melee');
     for (const t of near) {
       strike(t, (10 + tal[1] * 4) * power * bonus, 2);
@@ -114,6 +119,7 @@ export const shadowstalker = [
       });
   },
   function crimsonRecall({ heal, power }) {
+    brush('recall', a, 300);
     const prey = foesNear(a.x, a.y, 300, false, a).slice(0, 6);
     const to = prey.map((t) => [t.x, t.y, heightOf(t)]);
     let venom = 0;
@@ -137,6 +143,7 @@ export const shadowstalker = [
     flashFx('fork', a.x, a.y, 640, 0.32, { dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e), color: '#cd76ff', look: 'shade' });
     a.edges = 0;
     a.edgeUntil = 0;
+    if (strikePaper(e)) return vanish(1.4 + tal[1] * 0.45);
     elementHit(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.36) * (execute ? 1.85 : 1), 4, 'impact');
     if (e.hp > 0) stun(e, 0.5 + points * 0.12);
     else {

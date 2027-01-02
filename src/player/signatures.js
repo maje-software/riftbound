@@ -1,4 +1,5 @@
 // An active skill for each leading talent tree. All share one cooldown, even after changing specialisation.
+import { answerSeal } from './sealArts.js';
 import { elementHit } from '../combat/elements.js';
 import { quenchArea, smashArea } from '../world/breakables.js';
 import { cue } from './cues.js';
@@ -174,6 +175,7 @@ export function unleash() {
   }
   flashFx('crest', x, y, r, 0.71, { color, arms: id === 'fire' ? 12 : id === 'frost' ? 6 : 8 });
   burst(x, y, color, 21);
+  answerSeal(centre);
   cue(6);
   toast(name.toUpperCase());
 }

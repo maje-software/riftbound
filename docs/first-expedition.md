@@ -2,6 +2,8 @@
 
 [Development context](../DEVELOPMENT_CONTEXT.md) · [Direction](direction.md#sandbox-and-rpg-progression) · [Road to Hearthmere](beyond-the-gate.md)
 
+The Bell expedition shipped in [3ec467e](https://github.com/maje-software/riftbound/commit/3ec467ed5c17f19f696e4355623cf15f1ff4816a). [Pages deployed the build](https://github.com/maje-software/riftbound/actions/runs/53319188884) and the public bundle contained the bell, forged equipment and revision 43. The journal observations below describe that build. Continue with [Dead Letter Road](dead-letter-road.md) for the new handoff after the Glasswing.
+
 ## Hearthmere at level 2
 
 Playtest baseline at [fc72265](https://github.com/maje-software/riftbound/commit/fc7226597e4f61916d0f8a78b5a1d3860e1e0535). A new Human Ranger on seed 12345 reached Envoy Sorrel at level 2. The envoy suggested speaking to the survey patrol. Captain Elira's first three offers recommend levels 31, 35 and 42. The HUD offered the two capitals. A player who wanted local work had to guess who to speak to and open each contract to see its level.

@@ -1,4 +1,6 @@
 // Joint-local metalwork, pendants, matched rings and belt relics, shared with the inventory studies.
+import { sealJewel } from './sealJewels.js';
+import { sealLabels } from '../items/sealPlans.js';
 import { inlay } from './treasureDyes.js';
 import { path, disk, star, ivory, ink, white } from './enamel.js';
 import { linear } from './gradients.js';
@@ -109,6 +111,8 @@ export function locket(g, a, t) {
   g.restore();
 }
 export function charm(g, a, t) {
+  const seal = sealLabels.get(a.label);
+  if (seal) return sealJewel(g, seal, t);
   if (a.label === 'ORISON’s Heart') return machineHeart(g, t);
   const trim = metal(a);
   if (a.label === 'Cinderscale Reliquary') {

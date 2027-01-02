@@ -1,5 +1,6 @@
 // The faction cities, the stories, the gods, the shops, mounts, secrets and rare beasts. Play every shared quest from start to
-// finish. patrol.mjs and patrol-pursuit.mjs exercise all six mutually exclusive class stories. Needs `npm run dev` and `npm run relay`.
+// finish. patrol.mjs, patrol-pursuit.mjs and callings.mjs play the mutually exclusive class stories.
+// Needs `npm run dev` and `npm run relay`.
 //   node tests/factions.mjs [baseUrl] [--relay ws://...] [--only solo|online]
 import puppeteer, { base, relayQuery, runParts, startCampaign, wait } from './browser.mjs';
 
@@ -22,6 +23,8 @@ async function open(b, query) {
   await p.evaluate(async () => {
     const { signalCart } = await import('/src/world/emberwatch.js');
     const { watchTimber } = await import('/src/world/breakables.js');
+    const { postalScene } = await import('/src/quests/postWork.js');
+    const { interactHint } = await import('/src/player/interact.js');
     const { findQuest } = await import('/tests/collect.mjs');
     const D = window.__riftboundDebug,
       dt = 1 / 60;
@@ -66,6 +69,34 @@ async function open(b, query) {
         D.step(dt);
         return p;
       },
+      // Read the plate in order. For moving and timed targets, let the game clock advance until
+      // the window opens and check that the prompt agrees with what we can see on the ground.
+      fieldwork(q, step, at) {
+        for (let i = 0; i < step.count; i++) {
+          let s = postalScene(q);
+          if (s.row && i === 0) {
+            const wrong = s.marks.find((m) => m.j !== s.row[s.index]);
+            H.put(wrong.x, wrong.y);
+            H.calm();
+            D.interact();
+            D.step(dt);
+            if (at().have || at().step) return 'wrong symbol counted';
+          }
+          for (let t = 0; t < 50 && s.ready === false; t++) {
+            D.step(dt, 6);
+            s = postalScene(q);
+          }
+          if (s.ready === false) return 'no usable window';
+          const mark = s.end ? s.marks[1] : s.row ? s.marks[s.row[s.index]] : s.aim;
+          if (!mark || D.collides(mark.x, mark.y, 14)) return 'missing or obstructed mark';
+          H.put(mark.x, mark.y);
+          H.calm();
+          if (!interactHint().includes(mark.name.toUpperCase())) return 'wrong prompt for ' + mark.name + ': ' + interactHint();
+          D.interact();
+          D.step(dt);
+          if (i + 1 === step.count ? !at().step : at().have !== i + 1) return mark.name + ' failed on stamp ' + (i + 1);
+        }
+      },
       // Plays one quest to the end, through the same doors as a player.
       quest(q) {
         const P = D.peek(),
@@ -92,7 +123,13 @@ async function open(b, query) {
               D.interact();
               D.step(dt);
             }
-          else if (s.type === 'timber') {
+          else if (s.type === 'fieldwork') {
+            const problem = H.fieldwork(q, s, at);
+            if (problem) {
+              H.bad.push(q.id + ': ' + problem);
+              return false;
+            }
+          } else if (s.type === 'timber') {
             const tree = watchTimber()[0];
             H.put(tree.x + 55, tree.y);
             H.calm();
@@ -114,7 +151,12 @@ async function open(b, query) {
             P.player.shotDamage = 1e7;
             D.step(dt, 3);
             const e = P.enemies.find(
-              (e) => e.kind === 'elite' && e.type === s.foe && e.hp > 0 && Math.hypot(e.x - s.at[0], e.y - s.at[1]) < 2400,
+              (e) =>
+                e.kind === 'elite' &&
+                e.type === s.foe &&
+                e.hp > 0 &&
+                (!s.localHunt || e.quest === s.localHunt) &&
+                Math.hypot(e.x - s.at[0], e.y - s.at[1]) < 2400,
             );
             if (!e) {
               H.bad.push(`${q.id}: ${s.foe} did not come`);
@@ -181,6 +223,12 @@ async function open(b, query) {
         }
         H.visit(q.giver);
         H.say(q.giver, 'finish', q.id);
+        if (q.steps[0].localHunt) {
+          const [, name, rarity] = q.reward.relic;
+          const gear = [...P.bag, ...(P.slots[0].progress.pendingItems || [])];
+          if (gear.filter((o) => o.name === name && o.rarity === rarity).length !== 1)
+            H.bad.push(q.id + ': missing or duplicate bounty ' + name);
+        }
         if (!story().done[q.id]) {
           H.bad.push(q.id + ': could not be handed in');
           return false;
@@ -246,7 +294,7 @@ async function solo() {
     // is switched off.
     out.shops = Object.keys(P.VENDORS).filter((v) => !P.VENDORS[v].travelling && !P.people.some((p) => p.vendor === v));
     // Both stories and everything on the roads.
-    const all = P.quests.BOOK.filter((q) => !q.job),
+    const all = P.quests.BOOK.filter((q) => !q.job && !q.calling),
       run = (list) => list.filter((q) => T.quest(q)).length;
     out.roads = [0, all.filter((q) => !q.side).length];
     for (const side of ['sun', 'moon']) {
@@ -278,6 +326,14 @@ async function solo() {
     out.patrols = patrols.filter((q) => prog.story.on[q.id]).map((q) => q.id);
     if (patrols.length !== 6 || !own || out.patrols.length !== 1 || out.patrols[0] !== own.id)
       T.bad.push('Hale offered the wrong class story');
+    const chapters = P.quests.BOOK.filter((q) => q.calling);
+    for (const q of chapters.filter((q) => q.rank === 1)) {
+      T.visit(q.giver);
+      T.say(q.giver, 'accept', q.id);
+    }
+    const active = chapters.filter((q) => prog.story.on[q.id]);
+    if (chapters.length !== 18 || active.length !== 1 || active[0].calling !== me.classId)
+      T.bad.push('Tavi offered the wrong class story');
     prog.stable ??= { have: [], use: null, shoes: 0 };
     prog.said ??= {};
     out.mounts = [...prog.stable.have];

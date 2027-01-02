@@ -1,4 +1,5 @@
 // Warrior: fights up close. Cleave (with a close finisher every third swing), Earthshatter, War Banner, Second Wind, Charge.
+import { brush } from '../../quests/callings.js';
 import { patrolCounter } from '../patrolCombat.js';
 import { smashArea } from '../../world/breakables.js';
 import { RATES } from '../buffs.js';
@@ -29,6 +30,7 @@ export const warrior = [
       hit = true;
       if (finisher && t.hp > 0) stun(t, 0.38);
     }
+    if (finisher) brush('sweep', player, radius);
     if (riposte && curSlot.patrol && patrolCounter(radius)) hit = true;
     flashFx('cleave', player.x, player.y, radius, finisher ? 0.4 : 0.24, {
       finisher,

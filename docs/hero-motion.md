@@ -8,6 +8,10 @@ Walk east through Emberwatch while aiming west. Turn toward the mountains, aim a
 
 The [leg solver](../src/render/kinematics.js) now holds the planted foot against steady ground travel, then returns it along a curve. [Shoulders and carried gear](../src/render/hero.js) turn around the torso. The eyes, ears, hair and [helmet panels](../src/render/headTurn.js) change angle separately. Shields stay on the outside arm. The bow and chalice can pass behind the cheek. The [field clothes](../src/render/roadKit.js) distinguish the six classes before the first drop, from the Warrior's frayed standard to the Mage's split cuffs. Keep the same equipment fields for old saves, merchants, portraits and remote players. These are presentation changes. Weapons still use their existing grip, attack and simulation events.
 
+## Left and right profiles
+
+At full horizontal aim, [the head](../src/render/ancestry.js) shows the near eye and cheek. Hair covers the far cheek and follows the nape as the head turns back. The brow, horns and braid turn with it. Compare both directions, diagonals and the front pose across all five ancestries. Inspect bare heads, an open cowl and a closed crown. These are drawing changes only. The pose, aim and hit geometry stay the same.
+
 ## What was checked
 
 Local Chromium on a working copy based on `f625d9a`. Before refers to the pending campaign and treasure changes just before the hero work. Fixtures below are automated. A visual inspection is separate from the numerical checks.

@@ -1,4 +1,5 @@
 // Charge follows a reachable enemy over several ticks. The host alone resolves shield contact.
+import { paperTarget, strikePaper } from '../quests/callings.js';
 import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
 import { emit, shakeAtLeast } from '../core/events.js';
 import { NET } from '../core/session.js';
@@ -53,7 +54,10 @@ export function nearestCharge(tal) {
   if ((player.jumpT || player.alt) && (inChasm(player.x, player.y, player.r) || riskyDeck(player.x, player.y, state.time)))
     return null;
   const max = chargeRange(tal);
-  for (const target of foesNear(player.x, player.y, max, false, player, 'spell')) {
+  const targets = foesNear(player.x, player.y, max, false, player, 'spell');
+  const paper = paperTarget('ram', max);
+  if (paper && (paper.aimed || !targets.length)) targets.unshift(paper);
+  for (const target of targets) {
     const dx = target.x - player.x,
       dy = target.y - player.y;
     const dist = Math.hypot(dx, dy);
@@ -148,6 +152,7 @@ function stop(q, hit) {
   shakeAtLeast(3.6);
   player.combo = 2;
   player.comboUntil = state.time + 3;
+  if (strikePaper(t)) return;
   strike(t, q.damage, 4);
   if (t.hp > 0) {
     stun(t, 0.8);

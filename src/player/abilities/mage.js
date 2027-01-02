@@ -1,4 +1,5 @@
 // Mage: area magic from a distance. Arcane Bolt (splash), Deep Freeze, Meteor, Arcane Ward (shield), Blink.
+import { brush, crossRing } from '../../quests/callings.js';
 import { patrolFreeze } from '../patrolCombat.js';
 import { heightOf } from '../../combat/altitude.js';
 import { elementHit } from '../../combat/elements.js';
@@ -25,6 +26,7 @@ export const mage = [
   function deepFreeze({ tal, power }) {
     const radius = deepFreezeRadius(tal);
     if (curSlot.patrol) patrolFreeze(radius);
+    brush('freeze', player, radius);
     quenchArea(player, radius);
     for (const t of practiceFoes(player.x, player.y, radius)) {
       elementHit(t, (18 + tal[1] * 8) * power, 1, 'frost', 'cast');
@@ -56,6 +58,9 @@ export const mage = [
       flashFx('frost', at.x, at.y, radius, 0.4, { z: heightOf(at) });
     };
     blast(player); // a burst of frost where you were, and another where you appear
-    blast(move());
+    const from = { x: player.x, y: player.y, z: heightOf(player), surfaceId: player.surfaceId };
+    const to = move();
+    blast(to);
+    crossRing(from, to);
   },
 ];

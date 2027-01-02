@@ -122,7 +122,7 @@ const show = (p, pages, options = [], opening = false, weapon) =>
 function menu(p) {
   const options = [];
   // Keep active work ahead of far-future offers. Preserve authored order within each group.
-  const priority = (q) => (ready(q) ? 0 : q.level > player.level + 3 && !isActive(q) ? 2 : 1);
+  const priority = (q) => (ready(q) ? 0 : q.calling ? 0.5 : q.level > player.level + 3 && !isActive(q) ? 2 : 1);
   const offers = partOf(p.id).gives;
   for (const q of offers.slice().sort((a, b) => priority(a) - priority(b))) {
     if (ready(q)) {
@@ -135,7 +135,10 @@ function menu(p) {
       options.push({
         op: 'hear',
         id: q.id,
-        label: q.job ? CLASS_DEFS[q.job].name + ' · ' + q.title : `${q.chapter ? `Chapter ${q.chapter}: ` : ''}${q.title}`,
+        label:
+          q.job || q.calling
+            ? CLASS_DEFS[q.job || q.calling].name + ' · ' + q.title
+            : `${q.chapter ? `Chapter ${q.chapter}: ` : ''}${q.title}`,
         tone: 'quest',
       });
     else if (isActive(q)) options.push({ op: 'remind', id: q.id, label: `About “${q.title}”…`, tone: 'dim' });
@@ -295,7 +298,7 @@ const OPS = {
     if (step)
       show(
         p,
-        q.job ? [step.journal] : [q.intro.at(-1), `(${step.text}.)`],
+        q.job || q.calling ? [step.journal] : [q.intro.at(-1), `(${step.text}.)`],
         menu(p).filter((o) => o.id !== q.id),
       );
   },
@@ -303,6 +306,25 @@ const OPS = {
     const receipt = {};
     if (!q || q.giver !== p.id || !finish(q, receipt)) return;
     const pages = [...q.outro];
+    if (q.id === 'blankLetter') {
+      const circle = story().choices?.blankLetter === 'circle';
+      const reply = questById(circle ? 'reedbed' : 'rite');
+      if (available(reply))
+        pages.push(
+          circle
+            ? 'The Circle sent a mushroom back with the mail. There’s a letter growing inside it. Take it to Mira on the west side of Hearthmere.'
+            : 'The Wardens heard something knocking under the road. Captain Elira is collecting reports on the east side of Hearthmere.',
+        );
+    }
+    if (receipt.post) pages.push('Mail road open to ' + receipt.post + '. Use the atlas to travel when safe.');
+    if (receipt.seal)
+      pages.push(
+        receipt.seal === 'held'
+          ? 'Your seal is waiting for bag space. Make room to collect it.'
+          : q.rank === 1
+            ? 'Equip your seal as a trinket. Your talent signature will wake the engraving.'
+            : 'Open Talents to change your engraving. You can switch again when you’re safe.',
+      );
     if (q.id === 'ember2' && available(questById(patrolId(player.classId))))
       pages.push('There’s a memory caught in the light. Will you look, before you leave for Hearthmere?');
     if (q.job === 'necromancer') {

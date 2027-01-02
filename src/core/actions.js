@@ -26,6 +26,7 @@ import { jump } from '../player/jump.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents } from '../player/progress.js';
 import { learnTalent, refundTalent, resetTalents } from '../player/talents.js';
+import { chooseSeal } from '../items/classSeals.js';
 import { debugStrike, toggleGodMode } from '../player/cheats.js';
 import { dazed } from '../player/ready.js';
 import { cast, castSlot } from '../player/spells.js';
@@ -105,6 +106,7 @@ const ACTIONS = {
   talent: { run: (a) => learnTalent(a.id) },
   refundTalent: { run: (a) => refundTalent(a.id) },
   resetTalents: { run: () => resetTalents() },
+  chooseSeal: { run: (a) => chooseSeal(a.cut) },
   openTalents: { run: () => openTalents() },
   closeTalents: { run: () => closeTalents() },
   boon: { run: chooseBoon },

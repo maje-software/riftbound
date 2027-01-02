@@ -133,6 +133,26 @@ try {
     book.innerHTML = taskBook();
     const offer = book.querySelector('.entries .selected').dataset.book;
     check(questById(offer).level <= 15, 'a useful contract after the Glasswing');
+    const { openFrontPanel, closeFrontPanel } = await import('/src/ui/frontierPanel.js');
+    const { postJourney } = await import('/src/ui/postTrail.js');
+    const { callingId } = await import('/src/quests/book/callings.js');
+    const lesson = callingId('ranger', 1);
+    const p = S.localSlot.progress;
+    const war = p.war;
+    const { serviceOf } = await import('/src/player/service.js');
+    for (const side of ['', 'sun', 'moon']) {
+      p.war = { ...serviceOf(p), side };
+      check(postJourney()?.id === lesson, 'missing class lead for ' + (side || 'neutral'));
+      openFrontPanel('quests');
+      const strip = document.querySelector('#frontPanel .callingPath');
+      check(strip?.querySelectorAll('button:disabled').length === 2, 'both future chapters visible');
+      check(strip.querySelector('button.current').dataset.book === lesson, 'level 13 class story');
+      strip.querySelector('button.current').click();
+      const sheet = document.querySelector('#frontPanel .parchment');
+      check(sheet.textContent.includes('Gale Spindle') && sheet.textContent.includes('XP per skill'), 'class rewards visible');
+      closeFrontPanel();
+    }
+    p.war = war;
     const later = Array.from(book.querySelectorAll('.worldLeads [data-book]')).find((b) => {
       const q = questById(b.dataset.book);
       return q.giver === 'tavi' && q.level === 60;

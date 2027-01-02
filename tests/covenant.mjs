@@ -212,6 +212,21 @@ async function worldRules() {
             D.step(dt, 60);
             if (e.hp <= 0) kills.push([kind, total() - before]);
           }
+        // A livestock kill still pays XP and respawns, but never doubles as a healing potion.
+        const { simEvents } = await import('/src/core/events.js');
+        const { cows } = await import('/src/world/map.js');
+        const { damageCow } = await import('/src/enemies/cows.js');
+        const cow = cows.find((c) => c.kind !== 'rabbit' && c.hp > 0);
+        const start = simEvents.length;
+        me.hp = 50;
+        me.xp = 0;
+        damageCow(cow, cow.hp * 2);
+        const paid = me.xp;
+        damageCow(cow, 1);
+        if (me.hp !== 50 || simEvents.slice(start).some((event) => /vitality/i.test(event.text || event.n?.text)))
+          throw Error('Cow paid vitality');
+        if (!paid || me.xp !== paid || cow.hp || cow.respawn !== cow.respawnDelay) throw Error('Cow XP or respawn');
+        me.hp = me.max;
         const sky = {};
         for (const [name, x, y] of [
           ['plains', D.far(700), D.far(3000)],

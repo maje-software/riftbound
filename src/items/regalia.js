@@ -210,6 +210,7 @@ for (const [id, order] of Object.entries(orders)) {
 // Every dungeon and world boss. bossFell() (items/gear.js) records one under its id and complains about an id missing here.
 // (The same record also holds other things done once: vows, letters, pennants.)
 export const bossIds = [
+  'spool', 'shutter', 'inkwake',
   ...['belfry', 'mine', 'warren', 'verdant', 'blood', 'horror', 'matriarch', 'void', 'maw', 'nhal'],
   ...['orun', 'orryx', 'hemon', 'greenbell', 'bluebell', 'vaelrath', 'vorrakai', 'beacon', 'briar', 'gravemaw', 'orison'],
 ];

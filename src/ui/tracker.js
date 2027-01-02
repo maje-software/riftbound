@@ -1,4 +1,11 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
+import { inCity } from '../world/city.js';
+import { postName, postDirection } from '../world/postRoad.js';
+import { ashDirection } from '../world/ashRoad.js';
+import { roadPrize, isPostal, fieldHint, postSuggestions, postJourney } from './postTrail.js';
+import { postalScene } from '../quests/postWork.js';
+import { callingTarget } from '../quests/callings.js';
+import { dispatchSites } from '../world/dispatchSites.js';
 import { huntDirection, caravanDirection } from '../world/huntingRoad.js';
 import { courtDirection } from '../world/courtRoad.js';
 import { courtLead, expeditionLead, nearbyStone, passageHint, dungeonReward } from './expedition.js';
@@ -92,6 +99,11 @@ export function roadDirection(at) {
         leg: 'ferryGate',
       };
   }
+  const ash = ashDirection(player, at);
+  if (ash) return ash;
+  const task = at.task && questById(at.task);
+  const gate = postDirection(player, at, at.giver || (isPostal(task) ? task.giver : null));
+  if (gate) return gate;
   if (!at.post) return;
   const points = spineRoute(player, at, !watch.open);
   if (!points.length) return;
@@ -196,6 +208,9 @@ function huntingGround({ match, at }) {
 function locate(q, s, items) {
   if (q.id === 'kestrel') return [bellDestination(player, progress().ringer, !s, personById(q.giver))];
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
+  if (s.type === 'fieldwork') return [postalScene(q).aim];
+  if (s.type === 'calling') return [callingTarget(q)];
+  if (s.type === 'boss' && dispatchSites[s.boss]) return [dispatchSites[s.boss]];
   if (s.type === 'watch') return [watchTarget(signalCart())];
   if (s.type === 'timber') return [watchTree()];
   if (s.type === 'repair') return [signalCart()];
@@ -209,7 +224,10 @@ function locate(q, s, items) {
     }
     return huntingGround(s);
   }
-  if (s.type === 'slay') return [nearest(enemies, 1, (e) => e.type === s.foe && e.hp > 0)[0] || { x: s.at[0], y: s.at[1] }];
+  if (s.type === 'slay') {
+    const match = (e) => e.type === s.foe && e.hp > 0 && (!s.localHunt || e.quest === s.localHunt);
+    return [nearest(enemies, 1, match)[0] || { x: s.at[0], y: s.at[1] }];
+  }
   const line = pilotMark(s.boss);
   if (line) return [line.points[line.order[story().on[q.id]?.pulled || 0]]];
   return PLACES[s.boss || s.deed]?.() || [];
@@ -248,13 +266,15 @@ export function records(force = false) {
                 .map((o) => [o.x + '-' + o.y, o]),
             ).values(),
           ).sort((a, b) => distance(a) - distance(b));
-    const text = room
-      ? room.text
-      : q.id === 'kestrel' && layerOf(player.y) === 'deep'
-        ? 'Reach the Feather Forge and climb the ladder to the bell.'
-        : s
-          ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
-          : 'Return to ' + personById(q.giver).name;
+    const text =
+      fieldHint(q) ||
+      (room
+        ? room.text
+        : q.id === 'kestrel' && layerOf(player.y) === 'deep'
+          ? 'Reach the Feather Forge and climb the ladder to the bell.'
+          : s
+            ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
+            : 'Return to ' + personById(q.giver).name);
     return { q, s, points, text, have: a.have, num: i + 1, target: points[0], active: tracking.id === q.id };
   });
   if (tracking.id && !tracking.records.some((r) => r.active)) tracking.id = '';
@@ -285,7 +305,16 @@ export function follow(pin) {
     const target = chartTarget(personById(pin.at.giver));
     if (target) Object.assign(pin.at, { x: target.x, y: target.y, name: target.name });
   }
-  const r = records().find((r) => r.active);
+  const log = records();
+  let r = log.find((r) => r.active);
+  if (!r && pin.at?.giver && distance(pin.at) < 145) {
+    // A journal pin on this quest giver can follow the work you just accepted.
+    const start = log.find((r) => r.s && isPostal(r.q) && r.q.giver === pin.at.giver);
+    if (start?.target) {
+      showTarget(start, pin);
+      r = start;
+    }
+  }
   if (pin.at?.task && !r) pin.at = null;
   if (r?.target && (!pin.at || pin.at.task))
     Object.assign((pin.at ??= {}), { x: r.target.x, y: r.target.y, name: r.q.title, task: r.q.id });
@@ -303,6 +332,8 @@ function zone(o) {
   if (pocketAt(o.x, o.y) === 'tide') return coast(o.x, o.y)?.name || 'Vesperra';
   if (layerOf(o.y) === 'deep') return 'Underroads';
   if (layerOf(o.y) === 'sky') return 'Skyreach';
+  if (o.provinceId) return postName(o.provinceId) || regionAt(o.x, o.y).name;
+  if (inCity(o.x, o.y)) return 'Hearthmere';
   return (districtAt(o.x, o.y) || regionAt(o.x, o.y)).name;
 }
 export function taskBook() {
@@ -315,7 +346,7 @@ export function taskBook() {
   // Keep every unlocked lead accessible, even when the suggested route is much shorter.
   const here = pocketAt(player.x, player.y);
   const campaign = offered.includes(lead) ? [lead] : [];
-  const trail = [expeditionLead(), courtLead()].filter((q) => q && offered.includes(q));
+  const trail = [...new Set([...postSuggestions(), expeditionLead(), courtLead()])].filter((q) => q && offered.includes(q));
   const local = offered
     .filter((q) => {
       const giver = personById(q.giver);
@@ -338,7 +369,9 @@ export function taskBook() {
   }
   const more = offered.filter((q) => q !== lead && !trail.includes(q) && !local.includes(q));
   const open = [...list.map((r) => r.q), ...campaign, ...trail, ...local, ...more];
-  const q = open.find((q) => q.id === selected) || list.find((r) => r.active)?.q || open[0];
+  const recommended = postJourney();
+  const q =
+    open.find((q) => q.id === selected) || list.find((r) => r.active)?.q || open.find((q) => q === recommended) || open[0];
   const button = (choice, mark, detail) =>
     '<button data-book="' +
     choice.id +
@@ -349,7 +382,7 @@ export function taskBook() {
     '</i><span>' +
     safe(choice.title) +
     '<small>' +
-    (choice === lead ? 'Campaign · ' : '') +
+    (choice === lead ? 'Campaign · ' : choice.calling ? 'Class · ' : choice.steps[0]?.localHunt ? 'Hunt · ' : '') +
     safe(detail) +
     '</small></span></button>';
   const offer = (quest) => {
@@ -389,7 +422,8 @@ export function taskBook() {
       (place?.name?.startsWith('Ferry to ') ? place.name + ' · ' : '') +
       (rec ? rec.text : 'Speak to ' + giver.name + ' to take this quest.');
     const stage = rec && rec.s ? story().on[q.id].step + 1 : null;
-    const prize = q.reward.relic && questRelic(q);
+    const special = roadPrize(q);
+    const prize = special || (q.reward.relic && questRelic(q));
     const actions = rec
       ? '<button data-track="' +
         q.id +
@@ -419,7 +453,7 @@ export function taskBook() {
       icon(14) +
       (prize ? itemArt(prize) : '') +
       '<b>' +
-      safe(rewardText(q.reward, q.id) + dungeonReward(q)) +
+      safe(rewardText(q.reward, q.id) + dungeonReward(q) + (special && !q.calling ? ' · First clear · ' + special.name : '')) +
       '</b></div><div class="questActions">' +
       actions +
       '</div></div>';

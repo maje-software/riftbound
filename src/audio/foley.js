@@ -1,4 +1,5 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
+import { dispatchSound } from './dispatch.js';
 import { kestrelSound } from './kestrel.js';
 import { cue, spells, volume } from './foleyKeys.js';
 import { bossCues, bossSound } from './encounterCues.js';
@@ -402,6 +403,9 @@ function sample(ac, key) {
     }
   }
   switch (name) {
+    case 'dispatch':
+      dispatchSound(type, { air, mode, wood, thud, ring });
+      break;
     case 'kestrel':
       kestrelSound(type, { air, mode, wood, thud, ring });
       break;
@@ -747,7 +751,6 @@ function sample(ac, key) {
   }
   return buffer;
 }
-
 // One shared pair of short, dark reflections. The soft ceiling is before the existing FX volume and master mute.
 function rack(ac, fx) {
   const input = ac.createGain(),
@@ -777,7 +780,6 @@ function rack(ac, fx) {
   ceiling.connect(fx);
   return { input, clips: new Map(), last: new Map(), active: 0 };
 }
-
 const interval = {
   ...Object.fromEntries(Object.keys(postCues).map((name) => [name, isChime(name) ? 0.085 : 0.32])),
   ...Object.fromEntries(Object.keys(bossCues).map((name) => [name, 0.15])),
@@ -801,7 +803,6 @@ const interval = {
 function delta(a, b) {
   return Number.isFinite(a) && Number.isFinite(b) ? a - b : 0;
 }
-
 function clip(ac, mix, key) {
   const buffer = mix.clips.get(key) || sample(ac, key);
   // The one that has not been used for longest stands first, and goes when there are too many.
@@ -810,7 +811,6 @@ function clip(ac, mix, key) {
   mix.clips.set(key, buffer);
   return buffer;
 }
-
 // During idle frames prepare the local hero's common actions and the costliest layered cues.
 // Even on browsers without idle callbacks, every clip remains available on first use.
 export function prepareFoley(audio, classId) {

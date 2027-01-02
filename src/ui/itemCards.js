@@ -16,6 +16,8 @@ import { gear, player } from '../core/state.js';
 import { rarityColors } from '../items/gear.js';
 import { STATS, statLine, statUnit, affinity } from '../items/attributes.js';
 import { MOST_ENCHANTS, canSalvage, salvageGold } from '../items/forge.js';
+import { progress } from '../core/record.js';
+import { engraving, sealPlan } from '../items/sealPlans.js';
 import { setPowers, itemPower } from '../items/powers.js';
 import { tierSets } from '../items/sets.js';
 import { TONICS } from '../items/tonics.js';
@@ -165,6 +167,16 @@ function bonuses(it, slot) {
     );
     html += line(art.text, 'equipPower');
   }
+  if (it.classSeal && sealPlan(it.classSeal)) {
+    const s = progress().classSeal;
+    const stage = it.rarity === 'Epic' ? 3 : s?.stage === 2 ? 2 : 1;
+    const cut = stage === 1 ? 0 : s?.cut || 0;
+    const a = engraving(it.classSeal, stage, cut);
+    const b = engraving(it.classSeal, stage, 1 - cut);
+    html += line(prettyKey('v') + ' · On signature · ' + a.title, 'weaponArt') + line(a.text, 'equipPower');
+    html += line((stage === 1 ? 'Trial II · Lv 20 · ' : 'Alternate · ') + b.title + ' · ' + b.text, 'inspectHint');
+    html += line('Personal seal · ' + prettyKey('t') + ' to inspect engravings outside combat.', 'inspectHint');
+  }
   const power = itemPower(it);
   if (power) {
     const shared = dual(player.classId, it) || it.equipSlot === 'trinket';
@@ -174,7 +186,7 @@ function bonuses(it, slot) {
   return html;
 }
 function useHint(it, mode, slot, pick) {
-  if (mode === 'store') return 'Click to store in the shared chest';
+  if (mode === 'store') return it.classSeal ? 'Cannot share this personal seal' : 'Click to store in the shared chest';
   if (mode === 'take') return 'Click to take from the shared chest';
   if (mode === 'worn') {
     const remove = paired(family(slot)) || slot === 'offhand' || slot === 'cloak';

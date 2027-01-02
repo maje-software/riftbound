@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { isReply, isPostal, postAdvice, postJourney } from './postTrail.js';
 import { lanternLead, paintLantern } from './patrol.js';
 import { building, buildingPrompt, updateBuilding } from './construction.js';
 import { setupFirstFlight, updateFirstFlight } from './firstFlight.js';
@@ -102,6 +103,7 @@ function campaignGoal(outing) {
       `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districts.find((o) => o.id === home)?.name || home}.`,
     ];
   }
+  if (isPostal(outing) || isReply(outing)) return postAdvice(outing);
   if (outing?.id === 'kestrel')
     return [
       'Bring the Strays Home',
@@ -173,9 +175,12 @@ function campaignGoal(outing) {
   ];
 }
 function sayPurpose({ goal, advice, kicker }) {
-  setText(purposeTitle.previousElementSibling, kicker || 'Campaign');
-  const tracked = follow(pin), // before anything else: the pin follows its quest wherever the hero is
-    stone = tracked && trailStone(pin.at),
+  const tracked = follow(pin);
+  const post = !tracked && !advice && (!goal || kicker) ? postJourney() : null;
+  const onRoad = isPostal(tracked?.q) || (post && isActive(post));
+  if (kicker && onRoad) goal = kicker = null;
+  setText(purposeTitle.previousElementSibling, kicker || (onRoad ? 'Dead Letter Road' : 'Campaign'));
+  const stone = tracked && trailStone(pin.at),
     bearing = tracked && roadDirection(pin.at),
     road =
       tracked &&
@@ -183,9 +188,15 @@ function sayPurpose({ goal, advice, kicker }) {
     quest = tracked && [tracked.num + ' · ' + tracked.q.title, road || tracked.text];
   const lantern = paintLantern(!goal && lanternLead());
   const free = !goal && !advice && !lantern && !quest;
-  const lead = free ? campaignLead() : null;
-  const local = free && !lead && !progress().war?.side && expeditionLead();
-  const outing = local && (inCity(player.x, player.y) || story().done.kestrel || isActive(local)) ? local : null;
+  const campaign = free ? campaignLead() : null;
+  const lead = free
+    ? post && (isActive(post) || (post.calling && (!campaign || !isActive(campaign)) && !campaign?.prologue))
+      ? undefined
+      : campaign
+    : null;
+  const local = free && !lead && (post || (!progress().war?.side && expeditionLead()));
+  const outing =
+    local && (local === post || inCity(player.x, player.y) || story().done.kestrel || isActive(local)) ? local : null;
   const [head, words] = goal || lantern || quest || advice || campaignGoal(outing);
   const route = outing && pin.at?.giver === 'tavi' && roadAdvice(roadDirection(pin.at), player);
   destinations(lead, outing);

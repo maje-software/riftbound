@@ -7,6 +7,7 @@ import { labels, title, unit, tierNote, itemCard, itemHoverTip, previewPattern }
 import { watchDrop } from '../render/fieldDrops.js';
 import { pointer } from '../render/pointer.js';
 import { canvas } from '../render/canvas.js';
+import { sealDesk } from './sealDesk.js';
 import { talentPauseHint, spentTotal } from '../player/talents.js';
 import { prettyKey, withKeys } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
@@ -311,7 +312,7 @@ export function renderGear() {
 }
 export function renderTalents() {
   hideTooltip();
-  document.getElementById('talentgrid').innerHTML = talentWindow();
+  document.getElementById('talentgrid').innerHTML = sealDesk() + talentWindow();
   renderTalentStatus();
 }
 export function renderTalentStatus() {

@@ -1,14 +1,13 @@
 // Cows: wandering and grazing, fighting back with a telegraphed kick, being hit, stunned and slowed like any creature.
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { world } from '../core/constants.js';
-import { addDamageNumber, burst, toast } from '../core/events.js';
+import { addDamageNumber, burst } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 import { spawnLoot } from '../items/loot.js';
 import { criticalDamage } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
-import { receiveHealing } from '../player/healing.js';
 import { killXp } from '../player/progress.js';
 import { setSupport } from '../world/elevation.js';
 import { collides, moveEntity } from '../world/collision.js';
@@ -33,7 +32,7 @@ export function damageCow(cow, amount) {
   }
   burst(cow.x, cow.y - 8, '#f1dfbd', 5);
   if (cow.hp <= 0 && cow.kind === 'rabbit') {
-    // The warren owns its respawn timer. No cattle loot, milk or heal for a rabbit.
+    // The warren owns its respawn timer. No cattle loot or milk for a rabbit.
     if (!cow.rewarded) killXp(cow, 1);
     cow.rewarded = true;
     return;
@@ -44,14 +43,11 @@ export function damageCow(cow, amount) {
       cow.rewarded = true;
       killXp(cow);
       spawnLoot({ kind: 'prairieProwler', x: cow.x, y: cow.y });
-      receiveHealing(5);
-      burst(player.x, player.y, '#8bffbd', 7);
     }
     cow.respawn = cow.respawnDelay;
     cow.ai.state = 'neutral';
     cow.ai.returnX = null;
     cow.ai.returnY = null;
-    toast('COW DOWN · +5 VITALITY (UP TO MAX)');
   }
 }
 // Somewhere near home that it can walk to in a straight line.

@@ -113,7 +113,7 @@ export function talentPauseHint() {
   const left = remaining(wait);
   return left ? 'Refunds and reset in ' + Math.ceil(left) + 's' : '';
 }
-function cannotRefund(verb) {
+export function cannotRefund(verb) {
   if (personallyEngaged()) return 'LEAVE COMBAT TO ' + verb + ' TALENTS';
   const left = remaining(waits.get(player));
   if (left > 0) return verb + ' AVAILABLE IN ' + Math.ceil(Math.min(6, left)) + 's';

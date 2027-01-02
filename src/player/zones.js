@@ -1,4 +1,5 @@
 // Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Rain of Arrows, Meteor, Smoke Bomb.
+import { tagInk, touchInk } from '../quests/callings.js';
 import { patrolField, trial } from './patrolCombat.js';
 import { elementHit } from '../combat/elements.js';
 import { supportAlly } from './assists.js';
@@ -15,6 +16,7 @@ export function addZone(style, x, y, radius, duration, extra) {
   const point = groundPoint(x, y, player);
   const z = { pid: curSlot.id, style, ...point, radius, duration, age: 0, tickIn: 0, ...extra };
   if (curSlot.patrol && (style === 'banner' || style === 'meteor')) z[trial] = curSlot.patrol;
+  tagInk(z);
   stormZones.push(z);
 }
 const ZONES = {
@@ -33,6 +35,7 @@ const ZONES = {
         break;
       }
       z.done++;
+      touchInk(z, next);
       smashArea(next, z.radius, 2);
       for (const t of practiceFoes(x, y, z.radius, true, next)) {
         if (z.hit.includes(eidOf(t))) continue;
@@ -52,12 +55,14 @@ const ZONES = {
       s.avatar.bannerUntil = state.time + 0.25;
     }
     if (!due(z, 1)) return;
+    touchInk(z);
     if (z[trial]) patrolField(z);
     for (const t of foesNear(z.x, z.y, z.radius, true, z)) strike(t, z.damage, 2);
   },
   // Skeletal hands hold everything that isn't a boss.
   graves(z) {
     if (!due(z, 0.5)) return;
+    touchInk(z);
     for (const t of practiceFoes(z.x, z.y, z.radius, true, z)) {
       strike(t, z.damage, 1, 'cast');
       stun(t, 0.6);
@@ -66,6 +71,7 @@ const ZONES = {
   // Arrows fall all over the circle, a volley every 0.4 s.
   arrows(z) {
     if (!due(z, 0.4)) return;
+    touchInk(z);
     quenchArea(z, z.radius);
     if (!z.battered) {
       smashArea(z, z.radius, 2);
@@ -77,6 +83,7 @@ const ZONES = {
     if (z.age < z.delay) return;
     if (!z.landed) {
       z.landed = true;
+      touchInk(z);
       if (z[trial]) patrolField(z);
       smashArea(z, z.radius, 2, true);
       z.tickIn = 1;

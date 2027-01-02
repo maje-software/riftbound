@@ -1,4 +1,5 @@
 // Resolve presentation cues to stable bank keys for ranged weapons, movement and encounters.
+import { dispatchCues } from './dispatch.js';
 import { kestrelCues } from './kestrel.js';
 import { bossCues } from './encounterCues.js';
 import { kilnCues } from './kiln.js';
@@ -6,6 +7,15 @@ import { stepKey } from './steps.js';
 import { figCues } from './fig.js';
 import { postCues } from './post.js';
 export const volume = {
+  spoolCast: 0.49,
+  wireSnap: 0.48,
+  shutterCast: 0.43,
+  shutterFlash: 0.41,
+  inkCast: 0.5,
+  inkWash: 0.36,
+  callingStep: 0.38,
+  callingStar: 0.48,
+  callingMiss: 0.32,
   kestrelBell: 0.59,
   chimeWindup: 0.38,
   kestrelHit: 0.26,
@@ -96,6 +106,7 @@ const aliases = {
   ...figCues,
   ...postCues,
   ...kestrelCues,
+  ...dispatchCues,
   bearRoar: 'bear',
   spiritRoar: 'spirit',
 };

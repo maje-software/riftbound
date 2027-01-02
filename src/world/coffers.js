@@ -18,7 +18,7 @@ export function chestChanged(box) {
 }
 export const stackable = (it) => !!it.tonic;
 export const storable = (it) =>
-  !!it && !it.quest && !it.lootType && (!!it.equipSlot || it.id === 'item_potion_001' || stackable(it));
+  !!it && !it.classSeal && !it.quest && !it.lootType && (!!it.equipSlot || it.id === 'item_potion_001' || stackable(it));
 export const sameStack = (a, b) => stackable(a) && a.id === b.id && a.tonic === b.tonic;
 export function saveChests() {
   const records = [];

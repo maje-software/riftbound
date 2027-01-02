@@ -21,8 +21,8 @@ import { goldPrice, grantCurrency } from '../items/loot.js';
 //   { type: 'timber' } a real Gather harvest    { type: 'repair' } a personal signal on the patrol cart
 //   { type: 'talk', who, pages }          { type: 'deed', deed, count }  (see didDeed)          { type: 'boss', boss }
 // reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity], rep: [faction, n] }
-import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
-import { asPlayer, curSlot, player, skills, slots } from '../core/state.js';
+import { addDamageNumber, burst, gameSfx, toast, uiChanged } from '../core/events.js';
+import { asPlayer, curSlot, player, skills, slots, state } from '../core/state.js';
 import { makeElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { addDevotion, pleases } from '../player/faith.js';
@@ -47,6 +47,12 @@ import { HOME_FACTIONS, addRep, repForKill } from '../player/standing.js';
 import { inCity } from '../world/city.js';
 import { palaceDoor } from '../world/states.js';
 
+import { postId, postName } from '../world/postRoad.js';
+import { deadLetters } from './book/deadLetters.js';
+import { postHunts } from './book/postHunts.js';
+import { callings } from './book/callings.js';
+import { learnSeal } from '../items/classSeals.js';
+import { sealName } from '../items/sealPlans.js';
 import { CIVIL_TASKS } from './book/provinces.js';
 import { FINDS } from './book/finds.js';
 import { classOf } from '../player/origins.js';
@@ -61,6 +67,9 @@ export const BOOK = [
   ...LETTERS,
   ...CROSSROADS,
   ...CIVIL_TASKS,
+  ...callings,
+  ...deadLetters,
+  ...postHunts,
 ];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
@@ -77,6 +86,7 @@ function homeRoad(q) {
 export function available(q) {
   const s = story();
   if (s.done[q.id] || s.on[q.id] || (q.find && !s.finds?.[q.id])) return false;
+  if (q.calling && (player.classId !== q.calling || player.level < q.level)) return false;
   if (q.job && (player.classId !== q.job || !learned(3))) return false;
   if (q.side && progress().war?.side !== q.side) return false;
   if (q.chapter > 1 && !s.done[q.id.slice(0, -1) + (q.chapter - 1)]) return false;
@@ -129,12 +139,37 @@ export function pickThing(o) {
 }
 
 // ---- Progress ----------------------------------------------------------------------------------------------------------------
+// Each field action is a permanent, personal quest step. Repeating a fight cannot repay it.
+const lessonXP = [0, 85, 145, 198];
+const fieldXP = (amount, share = 0.33) => Math.min(amount, Math.round(player.nextXp * share));
+function stampXP(label, amount, share) {
+  const xp = fieldXP(amount, share);
+  gainXp(xp);
+  addDamageNumber({
+    x: player.x,
+    y: player.y - 86,
+    personal: true,
+    text: label + ' · +' + xp + ' XP',
+    life: 1.5,
+    max: 1.5,
+    vy: -29,
+    flash: 0,
+    color: '#ffdf98',
+  });
+}
+export function stampLetter(q) {
+  const step = stepOf(q);
+  if (step?.type !== 'fieldwork') return;
+  count(q);
+  stampXP('Postage', step.xp);
+}
 function count(q, n = 1) {
   const at = story().on[q.id],
     step = q.steps[at.step],
     goal = step.count || 1;
   at.have = Math.min(goal, (at.have || 0) + n);
   if (at.have < goal) return toast(`${step.text.toUpperCase()} · ${at.have}/${goal}`);
+  if (step.localHunt) stampXP('Bounty', q.level * 13);
   at.step++;
   at.have = 0;
   at.got = [];
@@ -147,6 +182,16 @@ function count(q, n = 1) {
   );
   gameSfx(next ? 'ui' : 'heal');
   uiChanged('frontRefresh');
+}
+// Advance only the active hero’s own field lesson.
+export function countCalling(q) {
+  if (!q?.calling || q.calling !== player.classId || stepOf(q)?.type !== 'calling') return;
+  // Pay for each resolved skill, independently of how many casts a trial took.
+  const step = stepOf(q);
+  count(q);
+  if (!['open', 'collect', 'send'].includes(step.art)) {
+    stampXP('Impression', lessonXP[q.rank], 0.25);
+  }
 }
 const each = (type, test) => {
   for (const q of activeQuests()) {
@@ -222,7 +267,7 @@ export function killCounts(e) {
   // A homeland's faction thanks its hunters anywhere in its region of the Southern Reaches, not only near the camp.
   if (inTheOpen(e)) repForKill(districtAt(e.x, e.y)?.id || regionAt(e.x, e.y).id);
   each('kill', (s) => (s.match === 'soldier' ? e.kind === 'soldier' : huntTarget(s.match, e)));
-  if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
+  if (e.kind === 'elite') each('slay', (s) => s.foe === e.type && (!s.localHunt || e.quest === s.localHunt));
 }
 // The current player did something notable: banner, rare, boss names...
 export function didDeed(deed) {
@@ -258,7 +303,7 @@ export function accept(q) {
 }
 export const ALLY_REP = 175; // the standing with the community that was chosen in a task
 export function finish(q, receipt) {
-  if (!ready(q) || (q.job && q.job !== player.classId)) return false;
+  if (!ready(q) || (q.job && q.job !== player.classId) || (q.calling && q.calling !== player.classId)) return false;
   delete story().on[q.id];
   story().done[q.id] = 1;
   if (trainingSlot(q.id) && progress().training) uiChanged('skills');
@@ -268,6 +313,15 @@ export function finish(q, receipt) {
     const item = grantPattern(tool, 'Common');
     if (receipt) receipt.weapon = { id: item.id, stats: item.stats, held: !!progress().pendingItems?.includes(item) };
     progress().firstWeapon = true;
+  }
+  const nextPost = onward(q);
+  if (nextPost && !progress().waypoints.includes(postId(nextPost))) {
+    progress().waypoints.push(postId(nextPost));
+    if (receipt) receipt.post = postName(nextPost);
+  }
+  if (q.calling) {
+    const seal = learnSeal(q.rank);
+    if (receipt && seal) receipt.seal = progress().pendingItems?.includes(seal) ? 'held' : 'ready';
   }
   if (r.relic) grantQuestRelic(q);
   for (const [key, item] of Object.entries({
@@ -323,6 +377,7 @@ export function questRelic(q) {
   const [equipSlot, name, rarity] = q.reward.relic;
   const icon = {
     ring: '◌',
+    cloak: '◒',
     trinket: '◆',
     neck: '◇',
     head: '♜',
@@ -341,11 +396,12 @@ export function questRelic(q) {
     lore: q.lore || `For “${q.title}”.`,
   };
   if (q.job) affinity(base, q.job);
+  else if (q.steps[0]?.localHunt) affinity(base, player.classId);
   return fitKeepsake(base, q.carry);
 }
 export function grantQuestRelic(q) {
   const base = questRelic(q);
-  if (q.job) return grantPattern(base, base.rarity);
+  if (q.job || q.steps[0]?.localHunt) return grantPattern(base, base.rarity);
   addRelic(base, base.rarity).name = base.name;
 }
 export function firstWeapon(origin = classOf()) {
@@ -359,14 +415,25 @@ export function trainingReward(id) {
   if (!slot || learned(slot)) return null;
   return { slot, label: 'Learn ' + skills[slot].name, needs: learned(1) ? '' : 'Requires a basic hit or level 2' };
 }
+export const onward = (q) => (q?.calling && q.rank === 1 ? 'toll' : q?.nextPost);
+function fieldReward(q) {
+  if (!q || ready(q)) return;
+  const first = q.steps[0];
+  if (first?.type === 'fieldwork') return fieldXP(first.xp) + ' XP per stamp';
+  if (first?.localHunt) return fieldXP(q.level * 13) + ' XP bounty';
+  if (q.calling) return fieldXP(lessonXP[q.rank], 0.25) + ' XP per skill';
+}
 export function rewardText(r, id) {
   const skill = trainingReward(id);
-  const q = r.relic && questById(id);
+  const q = id && questById(id);
   const slot = q?.carry && questRelic(q).equipSlot;
   const n = (v, word) => v && `${v} ${word}`;
   return [
     n(effectiveXP(r), 'XP'),
+    fieldReward(q),
     n(rewardGold(r), 'gold'),
+    onward(q) && 'Travel to ' + postName(onward(q)),
+    q?.calling && (q.rank === 2 ? 'Reverse cut · Talents' : sealName(q.calling, q.rank)),
     r.firstWeapon && !progress().firstWeapon && firstWeapon().name,
     r.relic && (slot ? r.relic[1] + ' (' + (slot === 'offhand' ? 'off hand' : slot) + ')' : r.relic[1]),
     skill && skill.label + (skill.needs ? ' (' + skill.needs + ')' : ''),
@@ -382,6 +449,7 @@ export function rewardText(r, id) {
 // ---- Foes of a step appear when somebody on that task comes close ------------------------------------------------------------
 // Check arrival immediately. Only repeat the enemy search for a nearby objective every quarter second, across the party.
 const checked = new Set();
+const missedHunt = new WeakMap();
 let untilLook = 0;
 function checkObjectives() {
   const { on } = story();
@@ -389,12 +457,36 @@ function checkObjectives() {
     const step = questById(id)?.steps[on[id].step];
     if (step?.type !== 'slay' || checked.has(step)) continue;
     const [x, y] = step.at;
-    if (Math.hypot(x - player.x, y - player.y) > 900) continue;
+    if (Math.hypot(x - player.x, y - player.y) > (step.localHunt ? 600 : 900)) continue;
+    if (step.localHunt) {
+      const missed = missedHunt.get(on[id]);
+      if (missed && (missed.until > state.time || Math.hypot(player.x - missed.x, player.y - missed.y) < 80)) continue;
+    }
     checked.add(step);
-    if (enemies.some((e) => e.kind === 'elite' && e.type === step.foe && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < 2400))
+    if (
+      enemies.some(
+        (e) =>
+          e.kind === 'elite' &&
+          e.type === step.foe &&
+          e.hp > 0 &&
+          (step.localHunt ? e.quest === id : Math.hypot(e.x - x, e.y - y) < 2400),
+      )
+    )
       continue;
     const at = freeSpot(x, y, ROSTER[step.foe].r + 8);
-    enemies.push(makeElite(step.foe, at.x, at.y, { quest: id }));
+    const foe = makeElite(step.foe, at.x, at.y, { quest: id });
+    // Normally the kill advances every nearby hunter. If the party lured the beast away from
+    // a waiting hunter, give them time to regroup instead of continually replacing it at their feet.
+    if (step.localHunt)
+      foe.onDeath = () => {
+        for (const slot of slots) {
+          const at = slot.progress.story?.on[id];
+          if (at?.step !== 0 || Math.hypot(slot.avatar.x - x, slot.avatar.y - y) > 900) continue;
+          missedHunt.set(at, { x: slot.avatar.x, y: slot.avatar.y, until: state.time + 30 });
+          asPlayer(slot, () => toast('OUT OF RANGE · MOVE A FEW PACES TO RETRY IN 30s'));
+        }
+      };
+    enemies.push(foe);
     toast(ROSTER[step.foe].name.toUpperCase() + ' IS NEAR');
     gameSfx('horn');
   }

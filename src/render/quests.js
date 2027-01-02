@@ -1,4 +1,6 @@
 // The people on the map with the signs over their heads, things to pick up for a task.
+import { drawPostWork } from './postWork.js';
+import { drawCallings } from './callings.js';
 import { ctx, inView } from './canvas.js';
 import { light } from './gradients.js';
 import { line, oval, shape } from './horses.js';
@@ -15,6 +17,10 @@ const marks = new Map();
 let nextLook = 0;
 // The direct pass puts actors and quest markers above projection and the night tint.
 export function drawPeople(projected = false, labels) {
+  if (projected === true) {
+    drawPostWork();
+    drawCallings();
+  }
   const direct = projected === true;
   if (state.time > nextLook || state.time < nextLook - 2) {
     nextLook = state.time + 0.4;

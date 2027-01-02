@@ -65,7 +65,7 @@ try {
     const { defeatEnemy } = await import('/src/player/combat.js');
     const { eliteSource, eliteTreasures } = await import('/src/items/eliteTreasures.js');
     const { treasureRoll } = await import('/src/items/treasures.js');
-    const { BOOK, story, accept, ready, questById } = await import('/src/quests/journey.js');
+    const { BOOK, story, accept, ready, questById, killCounts } = await import('/src/quests/journey.js');
     const { rareTypes } = await import('/src/enemies/rares.js');
     const { BAG_LIMIT } = await import('/src/core/validation.js');
     const check = (ok, msg) => {
@@ -142,11 +142,35 @@ try {
         restored.progress.treasure[id]?.won && restored.earnedDrops.filter((d) => d.treasureId === id).length === 1,
         'Lost history or drop ' + id,
       );
-    const slays = BOOK.flatMap((q) => q.steps.filter((s) => s.type === 'slay').map((s) => [q.id, s.foe]));
+    const slays = [];
+    for (const q of BOOK)
+      for (const s of q.steps) {
+        if (s.type !== 'slay') continue;
+        slays.push([q.id, s.foe, s.localHunt]);
+        if (!s.localHunt) continue;
+        // Even at the same coordinates, a wild sighting does not complete a local bounty.
+        check(accept(q), 'Cannot take bounty ' + q.id);
+        const wild = { kind: 'elite', type: s.foe, rare: true, x: s.at[0], y: s.at[1] };
+        killCounts(wild);
+        check(!ready(q), 'Wild kill counted for ' + q.id);
+        killCounts({ ...wild, rare: false, quest: q.id });
+        check(ready(q), 'Local kill missed ' + q.id);
+      }
     return { wins, rareTypes, slays };
   });
   for (const type of result.rareTypes) included(type, { rare: true });
-  for (const [quest, type] of result.slays) assert.equal(eliteTreasures[included(type, { quest })].odds, 1);
+  const bounties = [];
+  for (const [quest, type, localHunt] of result.slays) {
+    if (localHunt) {
+      // These pay a guaranteed relic at hand-in (factions.mjs). They must never roll a wild keepsake as well.
+      assert.equal(localHunt, quest);
+      bounties.push(type);
+      excluded(type, { quest }, /spawn/);
+      excluded(type, { quest, rare: true }, /spawn/);
+      assert.ok(eliteTreasures[included(type, { rare: true })].odds < 1);
+    } else assert.equal(eliteTreasures[included(type, { quest })].odds, 1);
+  }
+  assert.deepEqual(bounties.sort(), ['lanternjaw', 'oldspore', 'snowblind', 'twinflame']);
   assert.deepEqual(covered, new Set(Object.keys(ROSTER)));
   assert.deepEqual(keys, new Set(Object.keys(eliteTreasures)));
   assert.equal(new Set(Object.values(eliteTreasures).map((t) => t.item.name)).size, keys.size);
